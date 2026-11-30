@@ -79,6 +79,10 @@ class SymmetricEncryptionAdapter implements EncryptionInterface
         $encryptedData = base64_decode($data[0]);
         $iv = base64_decode($data[1]);
 
+        if (strlen($iv) !== openssl_cipher_iv_length(self::CIPHER_METHOD)) {
+            throw CryptorException::invalidCipher();
+        }
+
         $decrypted = openssl_decrypt($encryptedData, self::CIPHER_METHOD, $this->appKey, 0, $iv);
 
         if ($decrypted === false) {

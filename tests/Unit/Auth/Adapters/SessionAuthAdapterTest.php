@@ -16,6 +16,7 @@ use ArgumentCountError;
 use Quantum\Auth\User;
 use ReflectionMethod;
 use RuntimeException;
+use ErrorException;
 use Mockery;
 
 class SessionAuthAdapterTest extends AuthTestCase
@@ -96,6 +97,14 @@ class SessionAuthAdapterTest extends AuthTestCase
         });
 
         return $mailer;
+    }
+
+    /**
+     * A cookie value that is valid base64 but does not decrypt, as after APP_KEY changed
+     */
+    private function undecryptableCookie(): string
+    {
+        return base64_encode(base64_encode('garbage') . '::' . base64_encode('1234567890123456'));
     }
 
     private function storedRememberToken(): string
@@ -216,6 +225,73 @@ class SessionAuthAdapterTest extends AuthTestCase
         cookie()->set('remember_token', $rememberCookie);
 
         $this->assertNull($this->sessionAuth->user());
+    }
+
+    public function testWebUserForgetsARememberCookieThatMatchesNoUser(): void
+    {
+        cookie()->set('remember_token', 'no-such-token');
+
+        $this->assertNull($this->sessionAuth->user());
+        $this->assertFalse(cookie()->has('remember_token'));
+    }
+
+    public function testWebUserForgetsARememberCookieThatCannotBeDecrypted(): void
+    {
+        $_COOKIE['remember_token'] = $this->undecryptableCookie();
+
+        try {
+            $this->assertNull($this->sessionAuth->user());
+            $this->assertFalse(cookie()->has('remember_token'));
+        } finally {
+            unset($_COOKIE['remember_token']);
+        }
+    }
+
+    public function testWebUserForgetsARememberCookieWithAnIvOfTheWrongLengthWhenWarningsThrow(): void
+    {
+        $_COOKIE['remember_token'] = base64_encode(base64_encode('eA==') . '::' . base64_encode('short'));
+
+        $errorReporting = error_reporting(E_ALL);
+        set_error_handler(static function (int $severity, string $message): bool {
+            throw new ErrorException($message, 0, $severity);
+        });
+
+        try {
+            $this->assertNull($this->sessionAuth->user());
+            $this->assertFalse(cookie()->has('remember_token'));
+        } finally {
+            restore_error_handler();
+            error_reporting($errorReporting);
+            unset($_COOKIE['remember_token']);
+        }
+    }
+
+    public function testWebSignoutForgetsARememberCookieThatCannotBeDecrypted(): void
+    {
+        $_COOKIE['remember_token'] = $this->undecryptableCookie();
+
+        try {
+            $this->assertFalse($this->sessionAuth->signout());
+            $this->assertFalse(cookie()->has('remember_token'));
+        } finally {
+            unset($_COOKIE['remember_token']);
+        }
+    }
+
+    public function testWebUserKeepsARememberCookieWhileAnOtpIsPending(): void
+    {
+        $this->sessionAuth->signin('admin@qt.com', 'qwerty', true);
+        $this->enableTwoFactor();
+
+        session()->delete('auth_user');
+        $this->authService->update('email', 'admin@qt.com', ['otp_token' => 'pending-otp-token']);
+
+        $this->assertNull($this->sessionAuth->user());
+        $this->assertTrue(cookie()->has('remember_token'));
+
+        $this->authService->update('email', 'admin@qt.com', ['otp_token' => '']);
+
+        $this->assertNotNull($this->sessionAuth->user());
     }
 
     public function testWebSignout(): void

@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Quantum\Auth\Adapters;
 
 use Quantum\Auth\Contracts\AuthenticatableInterface;
+use Quantum\Encryption\Exceptions\CryptorException;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Auth\Contracts\AuthServiceInterface;
 use Quantum\Session\Exceptions\SessionException;
@@ -205,12 +206,16 @@ class SessionAuthAdapter implements AuthenticatableInterface
      */
     private function checkRememberToken(): false|\Quantum\Auth\User
     {
-        $user = $this->authService->get(
-            $this->keyFields[AuthKeys::REMEMBER_TOKEN->value],
-            cookie()->get($this->keyFields[AuthKeys::REMEMBER_TOKEN->value])
-        );
+        $rememberToken = $this->rememberCookieToken();
+
+        if ($rememberToken === null) {
+            return false;
+        }
+
+        $user = $this->authService->get($this->keyFields[AuthKeys::REMEMBER_TOKEN->value], $rememberToken);
 
         if (!$user) {
+            cookie()->delete($this->keyFields[AuthKeys::REMEMBER_TOKEN->value]);
             return false;
         }
 
@@ -251,21 +256,47 @@ class SessionAuthAdapter implements AuthenticatableInterface
      */
     private function removeRememberToken(): void
     {
-        if (cookie()->has($this->keyFields[AuthKeys::REMEMBER_TOKEN->value])) {
-            $user = $this->authService->get(
-                $this->keyFields[AuthKeys::REMEMBER_TOKEN->value],
-                cookie()->get($this->keyFields[AuthKeys::REMEMBER_TOKEN->value])
-            );
+        $rememberToken = $this->rememberCookieToken();
 
-            if ($user) {
-                $this->authService->update(
-                    $this->keyFields[AuthKeys::REMEMBER_TOKEN->value],
-                    $user->getFieldValue($this->keyFields[AuthKeys::REMEMBER_TOKEN->value]),
-                    [$this->keyFields[AuthKeys::REMEMBER_TOKEN->value] => '']
-                );
-            }
-
-            cookie()->delete($this->keyFields[AuthKeys::REMEMBER_TOKEN->value]);
+        if ($rememberToken === null) {
+            return;
         }
+
+        $user = $this->authService->get($this->keyFields[AuthKeys::REMEMBER_TOKEN->value], $rememberToken);
+
+        if ($user) {
+            $this->authService->update(
+                $this->keyFields[AuthKeys::REMEMBER_TOKEN->value],
+                $user->getFieldValue($this->keyFields[AuthKeys::REMEMBER_TOKEN->value]),
+                [$this->keyFields[AuthKeys::REMEMBER_TOKEN->value] => '']
+            );
+        }
+
+        cookie()->delete($this->keyFields[AuthKeys::REMEMBER_TOKEN->value]);
+    }
+
+    /**
+     * Reads the token from the remember cookie; a cookie that cannot be decrypted or holds no token is deleted
+     */
+    private function rememberCookieToken(): ?string
+    {
+        $cookieName = $this->keyFields[AuthKeys::REMEMBER_TOKEN->value];
+
+        if (!cookie()->has($cookieName)) {
+            return null;
+        }
+
+        try {
+            $rememberToken = cookie()->get($cookieName);
+        } catch (CryptorException) {
+            $rememberToken = null;
+        }
+
+        if (!is_string($rememberToken) || $rememberToken === '') {
+            cookie()->delete($cookieName);
+            return null;
+        }
+
+        return $rememberToken;
     }
 }
