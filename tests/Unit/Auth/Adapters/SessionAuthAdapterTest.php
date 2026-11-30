@@ -202,6 +202,22 @@ class SessionAuthAdapterTest extends AuthTestCase
         $this->assertFalse(cookie()->has('remember_token'));
     }
 
+    public function testWebSignoutRemovesRememberCookieAlsoWhenTheSessionHasNoUser(): void
+    {
+        $this->sessionAuth->signin('admin@qt.com', 'qwerty', true);
+        $rememberCookie = cookie()->get('remember_token');
+
+        session()->delete('auth_user');
+
+        $this->assertFalse($this->sessionAuth->signout());
+        $this->assertFalse(cookie()->has('remember_token'));
+        $this->assertSame('', $this->storedRememberToken());
+
+        cookie()->set('remember_token', $rememberCookie);
+
+        $this->assertNull($this->sessionAuth->user());
+    }
+
     public function testWebSignout(): void
     {
         $this->assertFalse($this->sessionAuth->check());

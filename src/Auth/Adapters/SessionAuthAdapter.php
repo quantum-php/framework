@@ -111,17 +111,17 @@ class SessionAuthAdapter implements AuthenticatableInterface
      */
     public function signout(): bool
     {
-        session()->delete(self::AUTH_REMEMBER);
+        $signedIn = session()->has(self::AUTH_USER);
 
-        if (session()->has(self::AUTH_USER)) {
+        if ($signedIn) {
             session()->delete(self::AUTH_USER);
             session()->regenerateId();
-            $this->removeRememberToken();
-
-            return true;
         }
 
-        return false;
+        $this->removeRememberToken();
+        session()->delete(self::AUTH_REMEMBER);
+
+        return $signedIn;
     }
 
     /**
