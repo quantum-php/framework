@@ -264,6 +264,34 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
     }
 
+    public function testIdiormOrCriteriasWithExpression(): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $eventsModel->criterias([
+            ['started_at', '>=', new Expression('date("now")')],
+            ['title', '=', 'Music'],
+        ])->get();
+
+        $expectedQuery = "SELECT * FROM `events` WHERE (`started_at` >= date(\"now\") OR `title` = 'Music')";
+
+        $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
+    }
+
+    public function testIdiormOrCriteriasRejectsArrayValue(): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('An array value is supported only with the `IN` and `NOT IN` operators, not with `=`');
+
+        $eventsModel->criterias([
+            ['title', '=', ['fn' => "'' OR 1=1"]],
+            ['title', '=', 'Music'],
+        ]);
+    }
+
     public function testIdiormOrCriteriasRejectsInvalidOperator(): void
     {
         $eventsModel = new IdiormDbal('events');

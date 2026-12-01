@@ -102,10 +102,21 @@ trait Criteria
         } elseif ($value instanceof Expression) {
             $this->validateColumnName($column);
             $this->getOrmModel()->where_raw($column . ' ' . $operator . ' ' . $value->getExpression());
-        } elseif (is_array($value) && !in_array($operator, ['IN', 'NOT IN'], true)) {
-            throw DatabaseException::arrayValueNotSupported($operator);
         } else {
+            $this->validateArrayValue($operator, $value);
             $this->getOrmModel()->$func($column, $value);
+        }
+    }
+
+    /**
+     * Checks that an array value is used only with the IN and NOT IN operators
+     * @param mixed $value
+     * @throws DatabaseException
+     */
+    private function validateArrayValue(string $operator, $value): void
+    {
+        if (is_array($value) && !in_array($operator, ['IN', 'NOT IN'], true)) {
+            throw DatabaseException::arrayValueNotSupported($operator);
         }
     }
 
@@ -143,15 +154,21 @@ trait Criteria
 
             $this->validateColumnName($criteria[0]);
 
-            $clause .= '`' . str_replace('.', '`.`', $criteria[0]) . '` ' . $criteria[1] . ' ?';
+            $clause .= '`' . str_replace('.', '`.`', $criteria[0]) . '` ' . $criteria[1] . ' ';
+
+            if ($criteria[2] instanceof Expression) {
+                $clause .= $criteria[2]->getExpression();
+            } else {
+                $this->validateArrayValue($criteria[1], $criteria[2]);
+                $clause .= '?';
+                $params[] = $criteria[2];
+            }
 
             if ($index === array_key_last($orCriterias)) {
                 $clause .= ')';
             } else {
                 $clause .= ' OR ';
             }
-
-            $params[] = $criteria[2];
         }
 
         $this->getOrmModel()->where_raw($clause, $params);
