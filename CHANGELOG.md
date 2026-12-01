@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog.
 
+## [Unreleased]
+
+### Added
+- `csrf(bool $enabled = true)` on routes and route groups: `->csrf(false)` switches CSRF verification off for a route or group, `->csrf()` switches it on, also for a controller that switches it off. The route's setting decides before the controller's `$csrfVerification` (GHSA-m6hv-x52f-vp2m)
+
+### Changed
+- **BREAKING:** A controller that does not declare `$csrfVerification` is checked for a CSRF token again on `POST`, `PUT`, `PATCH` and `DELETE`, as it was before 3.0.0. A controller route that receives such requests without a token, such as an API route or a webhook, must switch it off with `->csrf(false)` on the route or its group; `public bool $csrfVerification = false;` on the controller still works but is deprecated. Forms that send `csrf_token()`, as the `DemoWeb` templates do, need no change (GHSA-m6hv-x52f-vp2m)
+- **BREAKING:** Closure routes are checked for a CSRF token on `POST`, `PUT`, `PATCH` and `DELETE`. A closure route that receives such requests without a token, such as an API route or a webhook, must add `->csrf(false)` (GHSA-m6hv-x52f-vp2m)
+- The `DemoApi` module template switches CSRF verification off with `->csrf(false)` on its route groups, and the `DemoApi` and `DefaultApi` controllers no longer declare `$csrfVerification`. Modules generated before keep the property, which still works until 3.2.0 (GHSA-m6hv-x52f-vp2m)
+
+### Deprecated
+- The controller property `$csrfVerification` is deprecated and is removed in 3.2.0. Use `->csrf(false)` on the route or route group instead of `public bool $csrfVerification = false;` (GHSA-m6hv-x52f-vp2m)
+
+### Fixed
+- **Security:** CSRF verification was off for every controller that did not declare `$csrfVerification = true`: the routing rewrite in 3.0.0 removed the base controller that switched it on by default, so a wrong or missing token was accepted on web forms (GHSA-m6hv-x52f-vp2m)
+- **Security:** Closure routes were never checked for a CSRF token, and there was no way to switch the check on for them (GHSA-m6hv-x52f-vp2m)
+
 ## [3.1.2] - 2026-11-19
 
 ### Added
