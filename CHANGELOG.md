@@ -1,3 +1,11 @@
+## [Unreleased]
+
+### Changed
+- **BREAKING:** A controller that does not declare `$csrfVerification` is checked for a CSRF token again on `POST`, `PUT`, `PATCH` and `DELETE`, as it was before 3.0.0. A controller that receives such requests without a token, such as an API controller or a webhook, must declare `public bool $csrfVerification = false;` (the API module templates already do). Forms that send `csrf_token()`, as the `DemoWeb` templates do, need no change (GHSA-m6hv-x52f-vp2m)
+
+### Fixed
+- **Security:** CSRF verification was off for every controller that did not declare `$csrfVerification = true`: the routing rewrite in 3.0.0 removed the base controller that switched it on by default, so a wrong or missing token was accepted on web forms (GHSA-m6hv-x52f-vp2m)
+
 ## [3.0.3] - 2026-07-10
 
 ### Changed

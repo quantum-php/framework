@@ -133,18 +133,20 @@ final class RouteDispatcher
     }
 
     /**
-     * Verify CSRF token if controller requires it and request method applies.
+     * Verify the CSRF token of a request that changes data.
+     * It is checked by default; a controller switches it off with `$csrfVerification = false`.
      * @throws CsrfException
      */
     private function verifyCsrf(?object $controller, Request $request): void
     {
-        if (
-            $controller !== null &&
-            property_exists($controller, 'csrfVerification') &&
-            $controller->csrfVerification === true &&
-            in_array($request->getMethod(), Csrf::METHODS, true)
-        ) {
-            csrf()->checkToken($request);
+        if (!in_array($request->getMethod(), Csrf::METHODS, true)) {
+            return;
         }
+
+        if ($controller !== null && property_exists($controller, 'csrfVerification') && $controller->csrfVerification === false) {
+            return;
+        }
+
+        csrf()->checkToken($request);
     }
 }
