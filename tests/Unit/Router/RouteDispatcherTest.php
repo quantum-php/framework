@@ -46,6 +46,7 @@ class RouteDispatcherTest extends AppTestCase
         $dispatcher = new RouteDispatcher();
 
         $request = Mockery::mock(Request::class);
+        $request->shouldReceive('getMethod')->andReturn('GET');
         $response = $dispatcher->dispatch($matched, $request);
 
         $this->assertSame($expectedResponse, $response);
@@ -163,6 +164,7 @@ class RouteDispatcherTest extends AppTestCase
         $dispatcher = new RouteDispatcher();
 
         $request = Mockery::mock(Request::class);
+        $request->shouldReceive('getMethod')->andReturn('GET');
 
         $dispatcher->dispatch($matched, $request);
     }
@@ -312,6 +314,106 @@ class RouteDispatcherTest extends AppTestCase
 
         $csrf = Mockery::mock(Csrf::class);
         $csrf->shouldNotReceive('checkToken');
+
+        Di::set(Csrf::class, $csrf);
+
+        $response = (new RouteDispatcher())->dispatch($matched, $request);
+
+        $this->assertInstanceOf(Response::class, $response);
+    }
+
+    public function testDispatchRejectsAClosurePostWithoutCsrfToken(): void
+    {
+        $route = new Route(['POST'], '/submit', null, null, function (Response $response): Response {
+            return $response;
+        });
+
+        $matched = new MatchedRoute($route, []);
+
+        csrf()->generateToken('test-key');
+
+        $request = Mockery::mock(Request::class);
+        $request->shouldReceive('getMethod')->andReturn('POST');
+        $request->shouldReceive('has')->with(Csrf::TOKEN_KEY)->andReturn(false);
+
+        $this->expectException(CsrfException::class);
+
+        (new RouteDispatcher())->dispatch($matched, $request);
+    }
+
+    public function testDispatchSkipsCsrfForAClosureRouteSwitchedOff(): void
+    {
+        $route = new Route(['POST'], '/hook', null, null, function (Response $response): Response {
+            return $response;
+        });
+
+        $route->csrf(false);
+
+        $matched = new MatchedRoute($route, []);
+
+        $request = Mockery::mock(Request::class);
+        $request->shouldReceive('getMethod')->andReturn('POST');
+
+        $csrf = Mockery::mock(Csrf::class);
+        $csrf->shouldNotReceive('checkToken');
+
+        Di::set(Csrf::class, $csrf);
+
+        $response = (new RouteDispatcher())->dispatch($matched, $request);
+
+        $this->assertInstanceOf(Response::class, $response);
+    }
+
+    public function testDispatchRouteSettingSwitchesCsrfOffForAController(): void
+    {
+        $controllerClass = new class () {
+            public function receive(Response $response): Response
+            {
+                return $response;
+            }
+        };
+
+        $route = new Route(['POST'], '[:alpha:2]?/hook', get_class($controllerClass), 'receive');
+
+        $route->csrf(false);
+
+        $matched = new MatchedRoute($route, []);
+
+        $request = Mockery::mock(Request::class);
+        $request->shouldReceive('getMethod')->andReturn('POST');
+
+        $csrf = Mockery::mock(Csrf::class);
+        $csrf->shouldNotReceive('checkToken');
+
+        Di::set(Csrf::class, $csrf);
+
+        $response = (new RouteDispatcher())->dispatch($matched, $request);
+
+        $this->assertInstanceOf(Response::class, $response);
+    }
+
+    public function testDispatchRouteSettingSwitchesCsrfOnOverTheController(): void
+    {
+        $controllerClass = new class () {
+            public bool $csrfVerification = false;
+
+            public function submit(Response $response): Response
+            {
+                return $response;
+            }
+        };
+
+        $route = new Route(['POST'], '[:alpha:2]?/submit', get_class($controllerClass), 'submit');
+
+        $route->csrf();
+
+        $matched = new MatchedRoute($route, []);
+
+        $request = Mockery::mock(Request::class);
+        $request->shouldReceive('getMethod')->andReturn('POST');
+
+        $csrf = Mockery::mock(Csrf::class);
+        $csrf->shouldReceive('checkToken')->once()->with($request)->andReturn(true);
 
         Di::set(Csrf::class, $csrf);
 
