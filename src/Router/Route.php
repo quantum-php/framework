@@ -70,6 +70,11 @@ final class Route
     protected ?array $rateLimit = null;
 
     /**
+     * CSRF verification set on the route; null when the route does not set it
+     */
+    protected ?bool $csrf = null;
+
+    /**
      * @var string|null
      */
     protected ?string $compiledPattern = null;
@@ -141,6 +146,25 @@ final class Route
     public function getCache(): ?array
     {
         return $this->cache;
+    }
+
+    /**
+     * Switch CSRF verification on or off for this route.
+     * @return $this
+     */
+    public function csrf(bool $enabled = true): self
+    {
+        $this->csrf = $enabled;
+
+        return $this;
+    }
+
+    /**
+     * Return the CSRF verification set on this route, or null when it is not set.
+     */
+    public function getCsrf(): ?bool
+    {
+        return $this->csrf;
     }
 
     /**
@@ -364,6 +388,7 @@ final class Route
             'prefix' => $this->prefix,
             'cache' => $this->cache,
             'rateLimit' => $this->rateLimit,
+            'csrf' => $this->csrf,
         ];
     }
 }
