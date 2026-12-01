@@ -1,3 +1,8 @@
+## [Unreleased]
+
+### Fixed
+- **Security:** `response()->jsonp()` accepts only a JavaScript function name as the callback, such as `handleData` or `app.handlers.done`, and throws `HttpException::invalidJsonpCallback()` for anything else. The callback was written into the response as given, so a callback taken from the request, such as `?callback=...`, could run any script on the site (GHSA-xj95-vqxx-66qw)
+
 ## [3.0.3] - 2026-07-10
 
 ### Changed
