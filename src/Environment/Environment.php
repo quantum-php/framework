@@ -52,6 +52,20 @@ class Environment implements EnvironmentInterface
     }
 
     /**
+     * Sets the environment to load
+     * @throws EnvException
+     */
+    public function setAppEnv(string $appEnv): Environment
+    {
+        if ($this->loaded) {
+            throw EnvException::environmentAlreadyLoaded();
+        }
+
+        $this->appEnv = $appEnv;
+        return $this;
+    }
+
+    /**
      * Loads environment variables from file
      * @throws EnvException|InvalidFileException|DiException|BaseException
      */
@@ -71,20 +85,18 @@ class Environment implements EnvironmentInterface
 
     /**
      * @return array{string, string}
-     * @throws BaseException
+     * @throws EnvException|BaseException
      */
     private function resolveEnvironmentFile(): array
     {
         $baseDir = App::getBaseDir();
 
-        $filePath = $baseDir . DS . 'shared' . DS . 'config' . DS . 'env.php';
+        $appEnv = $this->resolveAppEnv();
 
-        if (!file_exists($filePath)) {
-            throw EnvException::fileNotFound($filePath);
+        if (!$this->isValidAppEnv($appEnv)) {
+            throw EnvException::invalidEnvironmentName($appEnv);
         }
 
-        $envConfig = require $filePath;
-        $appEnv = $envConfig['app_env'] ?? Env::PRODUCTION;
         $envFile = $this->getEnvFileName($appEnv);
 
         if (!file_exists($baseDir . DS . $envFile)) {
@@ -92,6 +104,49 @@ class Environment implements EnvironmentInterface
         }
 
         return [$appEnv, $envFile];
+    }
+
+    private function resolveAppEnv(): string
+    {
+        if ($this->appEnv !== Env::PRODUCTION) {
+            return $this->appEnv;
+        }
+
+        $appEnv = getenv('APP_ENV');
+
+        if ($appEnv !== false && $appEnv !== '') {
+            return $appEnv;
+        }
+
+        $appEnv = $_SERVER['APP_ENV'] ?? null;
+
+        if (is_string($appEnv) && $appEnv !== '') {
+            return $appEnv;
+        }
+
+        return $this->getAppEnvFromConfig();
+    }
+
+    private function getAppEnvFromConfig(): string
+    {
+        $filePath = App::getBaseDir() . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        if (!file_exists($filePath)) {
+            return Env::PRODUCTION;
+        }
+
+        $envConfig = require $filePath;
+
+        return $envConfig['app_env'] ?? Env::PRODUCTION;
+    }
+
+    private function isValidAppEnv(string $appEnv): bool
+    {
+        if ($appEnv === '' || str_contains($appEnv, '..')) {
+            return false;
+        }
+
+        return !str_contains($appEnv, '/') && !str_contains($appEnv, '\\') && !str_contains($appEnv, "\0");
     }
 
     /**
