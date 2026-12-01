@@ -218,11 +218,14 @@ class EnvCommandTest extends AppTestCase
     public function testExecUsesTheEnvFileOfEnvConfigWithoutAppEnv(): void
     {
         $envFile = base_dir() . DS . '.env.testing';
+        $envConfig = base_dir() . DS . 'shared' . DS . 'config' . DS . 'env.php';
         $content = file_get_contents($envFile);
 
         putenv('APP_ENV');
 
         try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => 'testing'];\n");
+
             $this->command->setHelperSet(new HelperSet(['question' => new QuestionHelper()]));
             $this->tester->setInputs(['no']);
             $this->tester->execute([]);
@@ -230,8 +233,10 @@ class EnvCommandTest extends AppTestCase
             $this->assertStringContainsString('existing .env.testing', $this->tester->getDisplay());
             $this->assertStringContainsString('Operation was canceled!', $this->tester->getDisplay());
         } finally {
-            $this->assertSame($content, file_get_contents($envFile));
+            $this->removeFile($envConfig);
             $this->removeFile(base_dir() . DS . '.env');
+
+            $this->assertSame($content, file_get_contents($envFile));
         }
     }
 

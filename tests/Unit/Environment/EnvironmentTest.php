@@ -133,21 +133,37 @@ class EnvironmentTest extends AppTestCase
 
     public function testLoadUsesEnvConfigWithoutAppEnv(): void
     {
-        $environment = new Environment();
-        $environment->load();
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
 
-        $this->assertSame('testing', $environment->getAppEnv());
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => 'testing'];\n");
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('testing', $environment->getAppEnv());
+        } finally {
+            $this->removeFile($envConfig);
+        }
     }
 
     public function testLoadIgnoresEmptyAppEnv(): void
     {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
         putenv('APP_ENV=');
         $_SERVER['APP_ENV'] = '';
 
-        $environment = new Environment();
-        $environment->load();
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => 'testing'];\n");
 
-        $this->assertSame('testing', $environment->getAppEnv());
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('testing', $environment->getAppEnv());
+        } finally {
+            $this->removeFile($envConfig);
+        }
     }
 
     public function testLoadPrefersAppEnvOverEnvConfig(): void
@@ -273,10 +289,12 @@ class EnvironmentTest extends AppTestCase
 
     public function testLoadIgnoresModuleBootstrapConfig(): void
     {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
         $moduleConfig = PROJECT_ROOT . DS . 'modules' . DS . 'Test' . DS . 'config' . DS . 'env.php';
         $this->assertFileDoesNotExist($moduleConfig);
 
         try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => 'testing'];\n");
             $this->createFile($moduleConfig, "<?php\n\nreturn ['app_env' => 'staging'];\n");
             $this->testRequest('/');
 
@@ -286,11 +304,14 @@ class EnvironmentTest extends AppTestCase
             $this->assertSame('testing', $environment->getAppEnv());
         } finally {
             $this->removeFile($moduleConfig);
+            $this->removeFile($envConfig);
         }
     }
 
     public function testLoadDoesNotReadBootstrapAgain(): void
     {
+        putenv('APP_ENV=testing');
+
         $environment = new Environment();
         $environment->load();
         $context = App::getContext();
