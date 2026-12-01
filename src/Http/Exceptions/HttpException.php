@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Quantum\Http\Exceptions;
 
 use Quantum\App\Exceptions\BaseException;
+use Quantum\Http\Enums\ExceptionMessages;
 
 /**
  * Class HttpException
@@ -19,4 +20,11 @@ use Quantum\App\Exceptions\BaseException;
  */
 class HttpException extends BaseException
 {
+    public static function invalidJsonpCallback(): self
+    {
+        return new self(
+            ExceptionMessages::INVALID_JSONP_CALLBACK,
+            E_WARNING
+        );
+    }
 }
