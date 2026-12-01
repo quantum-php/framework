@@ -13,6 +13,7 @@ namespace Quantum\Database\Adapters\Idiorm\Statements;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Contracts\DbalInterface;
 use Quantum\App\Exceptions\BaseException;
+use Quantum\Database\Expression;
 
 /**
  * Trait Criteria
@@ -96,8 +97,10 @@ trait Criteria
     {
         if ($operator === '#=#') {
             $this->getOrmModel()->where_raw($column . ' = ' . $value);
-        } elseif (is_array($value) && count($value) === 1 && key($value) == 'fn') {
-            $this->getOrmModel()->where_raw($column . ' ' . $operator . ' ' . $value['fn']);
+        } elseif ($value instanceof Expression) {
+            $this->getOrmModel()->where_raw($column . ' ' . $operator . ' ' . $value->getExpression());
+        } elseif (is_array($value) && !in_array($operator, ['IN', 'NOT IN'], true)) {
+            throw DatabaseException::arrayValueNotSupported($operator);
         } else {
             $this->getOrmModel()->$func($column, $value);
         }

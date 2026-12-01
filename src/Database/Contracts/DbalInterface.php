@@ -66,6 +66,7 @@ interface DbalInterface
 
     /**
      * Adds a criteria to query
+     * The value is bound as a parameter; an Expression (db()->expression()) is added to the query as written
      * @param mixed|null $value
      */
     public function criteria(string $column, string $operator, $value = null): DbalInterface;

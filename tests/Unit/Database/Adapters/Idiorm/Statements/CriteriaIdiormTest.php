@@ -3,7 +3,9 @@
 namespace Quantum\Tests\Unit\Database\Adapters\Idiorm\Statements;
 
 use Quantum\Tests\Unit\Database\Adapters\Idiorm\IdiormDbalTestCase;
+use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Adapters\Idiorm\IdiormDbal;
+use Quantum\Database\Expression;
 
 class CriteriaIdiormTest extends IdiormDbalTestCase
 {
@@ -124,17 +126,28 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $this->assertEquals('Jane', $users[1]->prop('firstname'));
     }
 
-    public function testIdiormCriteriaWithFunction(): void
+    public function testIdiormCriteriaWithExpression(): void
     {
         $now = '2035-01-01 00:00:00';
 
         $eventModel = new IdiormDbal('events');
 
-        $events = $eventModel->criteria('started_at', '>=', ['fn' => "'$now'"])->get();
+        $events = $eventModel->criteria('started_at', '>=', new Expression("'$now'"))->get();
 
         $this->assertCount(1, $events);
 
         $this->assertEquals('2040-02-14 10:15:12', $events[0]->prop('started_at'));
+    }
+
+    public function testIdiormCriteriaArrayValueIsNotRawSql(): void
+    {
+        $eventModel = new IdiormDbal('events');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('An array value is supported only with the `IN` and `NOT IN` operators, not with `>=`');
+
+        $eventModel->criteria('started_at', '>=', ['fn' => "'' OR 1=1"]);
     }
 
     public function testIdiormCriteriaColumnsEqual(): void
@@ -158,7 +171,7 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $eventsModel->criterias(
             ['title', '=', 'Music'],
             ['country', '=', 'Island'],
-            ['started_at', '>=', ['fn' => 'date("now")']]
+            ['started_at', '>=', new Expression('date("now")')]
         )->get();
 
         $expectedQuery = "SELECT * FROM `events` WHERE `title` = 'Music' AND `country` = 'Island' AND started_at >= date(\"now\")";

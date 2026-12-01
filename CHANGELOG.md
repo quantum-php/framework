@@ -1,3 +1,8 @@
+## [Unreleased]
+
+### Fixed
+- **Security, BREAKING:** A criteria value shaped like `['fn' => '...']` is no longer added to the SQL as written: the Idiorm adapter took any one-element array with an `fn` key as raw SQL, and such an array can come from request input. A raw SQL value is now made with the new `Database::expression()`, which returns a `Quantum\Database\Expression` object that request data cannot produce: `->criteria('started_at', '>=', ['fn' => 'NOW()'])` must become `->criteria('started_at', '>=', db()->expression('NOW()'))`. An array value with an operator other than `IN` or `NOT IN` throws `DatabaseException::arrayValueNotSupported()`; it went into the SQL or failed inside PDO. The SleekDB adapter has no SQL and throws `DatabaseException::expressionNotSupported()` for an expression (GHSA-7pcj-h7j4-rgpg)
+
 ## [3.0.3] - 2026-07-10
 
 ### Changed

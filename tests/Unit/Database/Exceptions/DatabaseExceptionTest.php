@@ -25,6 +25,24 @@ class DatabaseExceptionTest extends AppTestCase
         $this->assertSame(E_WARNING, $exception->getCode());
     }
 
+    public function testArrayValueNotSupported(): void
+    {
+        $exception = DatabaseException::arrayValueNotSupported('=');
+
+        $this->assertInstanceOf(DatabaseException::class, $exception);
+        $this->assertSame('An array value is supported only with the `IN` and `NOT IN` operators, not with `=`', $exception->getMessage());
+        $this->assertSame(E_WARNING, $exception->getCode());
+    }
+
+    public function testExpressionNotSupported(): void
+    {
+        $exception = DatabaseException::expressionNotSupported('SleekDB');
+
+        $this->assertInstanceOf(DatabaseException::class, $exception);
+        $this->assertSame('Expressions are not supported by the SleekDB adapter', $exception->getMessage());
+        $this->assertSame(E_WARNING, $exception->getCode());
+    }
+
     public function testTableAlreadyExists(): void
     {
         $exception = DatabaseException::tableAlreadyExists('users');
