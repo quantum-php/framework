@@ -4,20 +4,34 @@ namespace Quantum\Tests\Unit\App\Adapters\Console\Stages\Boot;
 
 use Quantum\Tests\Unit\App\Adapters\Console\Stages\ConsoleStageTestCase;
 use Quantum\App\Adapters\Console\Stages\Boot\ResolveEnvironmentStage;
+use Symfony\Component\Console\Input\InputInterface;
 use Quantum\Environment\Exceptions\EnvException;
 use Quantum\Tests\Helpers\UsesTemporaryAppRoot;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Console\Input\ArgvInput;
+use Quantum\App\Stages\Boot\LoadHelpersStage;
 use Dotenv\Exception\InvalidFileException;
 use Symfony\Component\Console\Application;
+use Quantum\Environment\Environment;
 use Quantum\Console\CliCommand;
+use Quantum\App\Enums\AppType;
+use Quantum\Di\Di;
 
 class ResolveEnvironmentStageTest extends ConsoleStageTestCase
 {
     use UsesTemporaryAppRoot;
 
+    public function setUp(): void
+    {
+        // A console context without a booted app, so no environment is registered yet
+        $this->context = $this->createContext(AppType::CONSOLE);
+
+        (new LoadHelpersStage())->process($this->context);
+    }
+
     public function tearDown(): void
     {
-        parent::tearDown();
+        $this->clearAppContext();
         $this->removeTemporaryAppRoot();
     }
 
@@ -28,6 +42,49 @@ class ResolveEnvironmentStageTest extends ConsoleStageTestCase
         (new ResolveEnvironmentStage())->process($context);
 
         $this->assertFalse($context->isStopped());
+    }
+
+    public function testResolveEnvironmentStageRegistersTheEnvironment(): void
+    {
+        $context = $this->createConsoleContext(['command' => 'needs:env'], $this->createApplication());
+
+        (new ResolveEnvironmentStage())->process($context);
+
+        $this->assertTrue(Di::has(Environment::class));
+        $this->assertSame('testing', Di::get(Environment::class)->getAppEnv());
+    }
+
+    public function testResolveEnvironmentStageLoadsTheEnvironmentOfTheEnvOption(): void
+    {
+        $context = $this->createConsoleContext(['command' => 'needs:env', '--env' => 'staging'], $this->createApplication());
+
+        copy($this->appBaseDir() . DS . '.env.testing', $this->appBaseDir() . DS . '.env.staging');
+
+        (new ResolveEnvironmentStage())->process($context);
+
+        $this->assertSame('staging', Di::get(Environment::class)->getAppEnv());
+    }
+
+    public function testResolveEnvironmentStageAddsTheEnvOption(): void
+    {
+        $context = $this->createConsoleContext(['command' => 'needs:env'], $this->createApplication());
+
+        (new ResolveEnvironmentStage())->process($context);
+
+        $this->assertTrue(Di::get(Application::class)->getDefinition()->hasOption('env'));
+    }
+
+    public function testResolveEnvironmentStageReadsTheCommandAfterTheEnvValue(): void
+    {
+        Di::set(Application::class, $this->createApplication());
+        Di::set(InputInterface::class, new ArgvInput(['qt', '--env', 'staging', 'needs:env']));
+
+        copy($this->appBaseDir() . DS . '.env.testing', $this->appBaseDir() . DS . '.env.staging');
+
+        (new ResolveEnvironmentStage())->process($this->context);
+
+        $this->assertSame('needs:env', Di::get(InputInterface::class)->getFirstArgument());
+        $this->assertSame('staging', Di::get(Environment::class)->getAppEnv());
     }
 
     #[DataProvider('commandsThatRunWithoutTheEnvironment')]

@@ -20,6 +20,10 @@ use Quantum\Di\Di;
 
 /**
  * Class LoadEnvironmentStage
+ *
+ * Loads the environment that is already registered instead of creating one:
+ * the console boot registers the environment of the --env option in ResolveEnvironmentStage.
+ *
  * @implements StageInterface<AppContext>
  * @package Quantum\App
  */
@@ -30,6 +34,11 @@ class LoadEnvironmentStage implements StageInterface
      */
     public function process(AppContext $context): void
     {
+        if (Di::has(Environment::class)) {
+            Di::get(Environment::class)->load();
+            return;
+        }
+
         $environment = new Environment();
 
         $environment->load();
