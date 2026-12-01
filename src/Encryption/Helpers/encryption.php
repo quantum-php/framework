@@ -23,16 +23,23 @@ function crypto_encode($data, string $type = CryptorType::SYMMETRIC): string
 }
 
 /**
+ * Decodes the data cryptographically
+ * A value that is not encrypted is returned as it is, never unserialized.
+ * Asymmetric data is unserialized without objects: anyone with the public key can encrypt it.
  * @return mixed|string
  * @throws BaseException|ReflectionException
  */
 function crypto_decode(string $encryptedData, string $type = CryptorType::SYMMETRIC)
 {
+    if (!valid_base64($encryptedData)) {
+        return $encryptedData;
+    }
+
     $cryptor = CryptorFactory::get($type);
 
     $decryptedData = $cryptor->decrypt($encryptedData);
 
-    $unSerializedData = @unserialize($decryptedData);
+    $unSerializedData = @unserialize($decryptedData, ['allowed_classes' => $type !== CryptorType::ASYMMETRIC]);
 
     if ($unSerializedData !== false) {
         return $unSerializedData;

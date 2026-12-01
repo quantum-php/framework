@@ -63,6 +63,19 @@ class CookieTest extends AppTestCase
         $this->assertNull($this->cookie->get('auth'));
     }
 
+    public function testCookieGetReturnsAnUnencryptedSerializedObjectAsText(): void
+    {
+        $serializedObject = 'O:8:"stdClass":1:{s:1:"a";s:1:"b";}';
+
+        $storage = ['remember_token' => $serializedObject];
+
+        $cookie = new Cookie($storage);
+
+        $this->assertSame($serializedObject, $cookie->get('remember_token'));
+
+        $this->assertSame($serializedObject, $cookie->all()['remember_token']);
+    }
+
     public function testCookieFlush(): void
     {
         $this->cookie->set('test', 'Test data');
