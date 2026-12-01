@@ -3,7 +3,9 @@
 namespace Quantum\Tests\Unit\Cookie;
 
 use Quantum\Tests\Unit\AppTestCase;
+use __PHP_Incomplete_Class;
 use Quantum\Cookie\Cookie;
+use stdClass;
 
 class CookieTest extends AppTestCase
 {
@@ -74,6 +76,27 @@ class CookieTest extends AppTestCase
         $this->assertSame($serializedObject, $cookie->get('remember_token'));
 
         $this->assertSame($serializedObject, $cookie->all()['remember_token']);
+    }
+
+    public function testCookieGetDoesNotBuildObjectsFromEncryptedValues(): void
+    {
+        $objectValue = new stdClass();
+        $objectValue->key = 'value';
+
+        $storage = ['remember_token' => crypto_encode($objectValue)];
+
+        $cookie = new Cookie($storage);
+
+        $this->assertInstanceOf(__PHP_Incomplete_Class::class, $cookie->get('remember_token'));
+
+        $this->assertInstanceOf(__PHP_Incomplete_Class::class, $cookie->all()['remember_token']);
+    }
+
+    public function testCookieGetReturnsEncryptedArrays(): void
+    {
+        $this->cookie->set('user', ['username' => 'test@unit.com']);
+
+        $this->assertSame(['username' => 'test@unit.com'], $this->cookie->get('user'));
     }
 
     public function testCookieFlush(): void

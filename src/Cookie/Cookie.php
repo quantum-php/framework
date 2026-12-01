@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Quantum\Cookie;
 
 use Quantum\Cookie\Contracts\CookieStorageInterface;
+use Quantum\Encryption\Enums\CryptorType;
 use Quantum\App\Exceptions\BaseException;
 
 /**
@@ -43,7 +44,7 @@ class Cookie implements CookieStorageInterface
         $allCookies = [];
 
         foreach ($this->storage as $key => $value) {
-            $allCookies[$key] = crypto_decode($value);
+            $allCookies[$key] = crypto_decode($value, CryptorType::SYMMETRIC, false);
         }
 
         return $allCookies;
@@ -63,7 +64,7 @@ class Cookie implements CookieStorageInterface
      */
     public function get(string $key)
     {
-        return $this->has($key) ? crypto_decode($this->storage[$key]) : null;
+        return $this->has($key) ? crypto_decode($this->storage[$key], CryptorType::SYMMETRIC, false) : null;
     }
 
     /**
