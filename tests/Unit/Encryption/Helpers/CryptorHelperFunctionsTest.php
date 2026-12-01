@@ -2,8 +2,10 @@
 
 namespace Quantum\Tests\Unit\Encryption\Helpers;
 
+use Quantum\Encryption\Factories\CryptorFactory;
 use Quantum\Encryption\Enums\CryptorType;
 use Quantum\Tests\Unit\AppTestCase;
+use __PHP_Incomplete_Class;
 use stdClass;
 
 class CryptorHelperFunctionsTest extends AppTestCase
@@ -91,18 +93,18 @@ class CryptorHelperFunctionsTest extends AppTestCase
 
         $this->assertIsArray($decryptedData);
         $this->assertEquals($data, $decryptedData);
+    }
 
+    public function testCryptoDecodeWithAsymmetricEncryptionDoesNotBuildObjects(): void
+    {
         $objectValue = new stdClass();
         $objectValue->key = 'value';
 
-        $encryptedObject = crypto_encode($objectValue, CryptorType::ASYMMETRIC);
-
-        $this->assertIsString($encryptedObject);
-        $this->assertNotEmpty($encryptedObject);
+        $encryptedObject = CryptorFactory::get(CryptorType::ASYMMETRIC)->encrypt(serialize($objectValue));
 
         $decryptedObject = crypto_decode($encryptedObject, CryptorType::ASYMMETRIC);
 
-        $this->assertInstanceOf(stdClass::class, $decryptedObject);
-        $this->assertEquals($objectValue, $decryptedObject);
+        $this->assertNotInstanceOf(stdClass::class, $decryptedObject);
+        $this->assertInstanceOf(__PHP_Incomplete_Class::class, $decryptedObject);
     }
 }
