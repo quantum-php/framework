@@ -8,9 +8,11 @@ The format is based on Keep a Changelog.
 
 ### Changed
 - **BREAKING:** `crypto_decode($data, CryptorType::ASYMMETRIC)` no longer rebuilds objects: an encrypted object comes back as `__PHP_Incomplete_Class`. Strings, numbers and arrays come back as before. Data for asymmetric encryption should be an array, not an object (GHSA-jvh2-285m-x49m)
+- **BREAKING:** `cookie()->get()` and `cookie()->all()` no longer rebuild objects: an object stored with `cookie()->set()` comes back as `__PHP_Incomplete_Class`. Strings, numbers and arrays come back as before. Store an array in a cookie, not an object. `crypto_decode()` takes a third argument, `$allowObjects` (default `true`); the cookie passes `false` (GHSA-jvh2-285m-x49m)
 
 ### Fixed
-- **Security:** `crypto_decode()` returns a value that is not encrypted as it is, and no longer unserializes it. It unserialized the value whenever decryption passed it through unchanged, so a cookie holding serialized PHP data, such as `O:8:"stdClass":...`, made `cookie()->get()` build objects from it without any key. A value encrypted by the app, such as one set with `cookie()->set()`, is decrypted and unserialized as before. A cookie that holds serialized data without being encrypted is now returned as text (GHSA-jvh2-285m-x49m)
+- **Security:** `crypto_decode()` returns a value that is not encrypted as it is, and no longer unserializes it. It unserialized the value whenever decryption passed it through unchanged, so a cookie holding serialized PHP data, such as `O:8:"stdClass":...`, made `cookie()->get()` build objects from it without any key. A value encrypted by the app, such as one set with `cookie()->set()`, is decrypted and unserialized as before. A cookie that holds serialized data without being encrypted is now returned as text. The session reads its values through `crypto_decode()` too, so a session value that holds serialized data without being encrypted is also returned as text (GHSA-jvh2-285m-x49m)
+- **Security:** Cookie values never rebuild objects, also when they are encrypted. The encryption has no signature, so an attacker could change an encrypted cookie without the key and make it hold a serialized object (GHSA-jvh2-285m-x49m)
 - **Security:** `crypto_decode()` with asymmetric encryption unserializes without objects. Anyone with the public key can encrypt, so a decrypted value does not prove the app made it, and a serialized object in it was rebuilt and its code ran (GHSA-jvh2-285m-x49m)
 
 ## [3.1.2] - 2026-11-19
