@@ -96,13 +96,28 @@ trait Criteria
     protected function addCriteria(string $column, string $operator, $value, ?string $func = null)
     {
         if ($operator === '#=#') {
+            $this->validateColumnName($column);
+            $this->validateColumnName($value);
             $this->getOrmModel()->where_raw($column . ' = ' . $value);
         } elseif ($value instanceof Expression) {
+            $this->validateColumnName($column);
             $this->getOrmModel()->where_raw($column . ' ' . $operator . ' ' . $value->getExpression());
         } elseif (is_array($value) && !in_array($operator, ['IN', 'NOT IN'], true)) {
             throw DatabaseException::arrayValueNotSupported($operator);
         } else {
             $this->getOrmModel()->$func($column, $value);
+        }
+    }
+
+    /**
+     * Checks that a value written into the SQL is a column name: `column` or `table.column`
+     * @param mixed $name
+     * @throws DatabaseException
+     */
+    private function validateColumnName($name): void
+    {
+        if (!is_string($name) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?\z/', $name)) {
+            throw DatabaseException::invalidColumnName(is_string($name) ? $name : get_debug_type($name));
         }
     }
 

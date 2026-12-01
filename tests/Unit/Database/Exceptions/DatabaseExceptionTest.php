@@ -43,6 +43,15 @@ class DatabaseExceptionTest extends AppTestCase
         $this->assertSame(E_WARNING, $exception->getCode());
     }
 
+    public function testInvalidColumnName(): void
+    {
+        $exception = DatabaseException::invalidColumnName('a b');
+
+        $this->assertInstanceOf(DatabaseException::class, $exception);
+        $this->assertSame('The column name `a b` is not valid', $exception->getMessage());
+        $this->assertSame(E_WARNING, $exception->getCode());
+    }
+
     public function testTableAlreadyExists(): void
     {
         $exception = DatabaseException::tableAlreadyExists('users');

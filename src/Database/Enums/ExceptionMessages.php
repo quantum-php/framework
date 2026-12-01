@@ -26,6 +26,8 @@ final class ExceptionMessages extends BaseExceptionMessages
 
     public const EXPRESSION_NOT_SUPPORTED = 'Expressions are not supported by the {%1} adapter';
 
+    public const INVALID_COLUMN_NAME = 'The column name `{%1}` is not valid';
+
     public const TABLE_ALREADY_EXISTS = 'The table `{%1}` is already exists';
 
     public const TABLE_NOT_EXISTS = 'The table `{%1}` does not exists';

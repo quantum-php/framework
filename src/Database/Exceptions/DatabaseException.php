@@ -51,6 +51,14 @@ class DatabaseException extends BaseException
         );
     }
 
+    public static function invalidColumnName(string $name): self
+    {
+        return new self(
+            _message(ExceptionMessages::INVALID_COLUMN_NAME, [$name]),
+            E_WARNING
+        );
+    }
+
     public static function tableAlreadyExists(string $name): self
     {
         return new self(

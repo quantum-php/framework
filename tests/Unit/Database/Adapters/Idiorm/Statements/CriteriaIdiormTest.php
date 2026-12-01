@@ -164,6 +164,48 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
     }
 
+    public function testIdiormCriteriaColumnsEqualRejectsInvalidValue(): void
+    {
+        $userProfileModel = new IdiormDbal('profiles');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The column name `events.country OR 1=1` is not valid');
+
+        $userProfileModel->criteria('profiles.country', '#=#', 'events.country OR 1=1');
+    }
+
+    public function testIdiormCriteriaColumnsEqualRejectsInvalidColumn(): void
+    {
+        $userProfileModel = new IdiormDbal('profiles');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The column name `profiles.country = 1 OR 1` is not valid');
+
+        $userProfileModel->criteria('profiles.country = 1 OR 1', '#=#', 'events.country');
+    }
+
+    public function testIdiormCriteriaColumnsEqualRejectsTrailingNewline(): void
+    {
+        $userProfileModel = new IdiormDbal('profiles');
+
+        $this->expectException(DatabaseException::class);
+
+        $userProfileModel->criteria('profiles.country', '#=#', "events.country\n");
+    }
+
+    public function testIdiormCriteriaWithExpressionRejectsInvalidColumn(): void
+    {
+        $eventModel = new IdiormDbal('events');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The column name `started_at = 1 OR 1` is not valid');
+
+        $eventModel->criteria('started_at = 1 OR 1', '>=', new Expression('date("now")'));
+    }
+
     public function testIdiormMultipleAndCriterias(): void
     {
         $eventsModel = new IdiormDbal('events');
