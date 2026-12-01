@@ -1,3 +1,8 @@
+## [Unreleased]
+
+### Fixed
+- **Security:** `crypto_decode()` returns a value that is not encrypted as it is, and no longer unserializes it. It unserialized the value whenever decryption passed it through unchanged, so a cookie holding serialized PHP data, such as `O:8:"stdClass":...`, made `cookie()->get()` build objects from it without any key. A value encrypted by the app, such as one set with `cookie()->set()`, is decrypted and unserialized as before. A cookie that holds serialized data without being encrypted is now returned as text (GHSA-jvh2-285m-x49m)
+
 ## [3.0.3] - 2026-07-10
 
 ### Changed

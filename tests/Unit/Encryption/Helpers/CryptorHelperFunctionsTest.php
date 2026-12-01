@@ -49,6 +49,23 @@ class CryptorHelperFunctionsTest extends AppTestCase
 
     }
 
+    public function testCryptoDecodeReturnsAnUnencryptedSerializedObjectAsText(): void
+    {
+        $objectValue = new stdClass();
+        $objectValue->key = 'value';
+
+        $serializedObject = serialize($objectValue);
+
+        $this->assertSame($serializedObject, crypto_decode($serializedObject));
+    }
+
+    public function testCryptoDecodeReturnsAnUnencryptedSerializedArrayAsText(): void
+    {
+        $serializedArray = serialize(['key' => 'value']);
+
+        $this->assertSame($serializedArray, crypto_decode($serializedArray));
+    }
+
     public function testCryptoEncodeAndDecodeWithAsymmetricEncryption(): void
     {
         $stringValue = 'simple string';
