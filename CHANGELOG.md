@@ -4,8 +4,9 @@
 - `csrf(bool $enabled = true)` on routes and route groups: `->csrf(false)` switches CSRF verification off for a route or group, `->csrf()` switches it on, also for a controller that switches it off. The route's setting decides before the controller's `$csrfVerification` (GHSA-m6hv-x52f-vp2m)
 
 ### Changed
-- **BREAKING:** A controller that does not declare `$csrfVerification` is checked for a CSRF token again on `POST`, `PUT`, `PATCH` and `DELETE`, as it was before 3.0.0. A controller that receives such requests without a token, such as an API controller or a webhook, must declare `public bool $csrfVerification = false;` (the API module templates already do). Forms that send `csrf_token()`, as the `DemoWeb` templates do, need no change (GHSA-m6hv-x52f-vp2m)
+- **BREAKING:** A controller that does not declare `$csrfVerification` is checked for a CSRF token again on `POST`, `PUT`, `PATCH` and `DELETE`, as it was before 3.0.0. A controller route that receives such requests without a token, such as an API route or a webhook, must switch it off with `->csrf(false)` on the route or its group; `public bool $csrfVerification = false;` on the controller still works but is deprecated. Forms that send `csrf_token()`, as the `DemoWeb` templates do, need no change (GHSA-m6hv-x52f-vp2m)
 - **BREAKING:** Closure routes are checked for a CSRF token on `POST`, `PUT`, `PATCH` and `DELETE`. A closure route that receives such requests without a token, such as an API route or a webhook, must add `->csrf(false)` (GHSA-m6hv-x52f-vp2m)
+- The `DemoApi` module template switches CSRF verification off with `->csrf(false)` on its route groups, and the `DemoApi` and `DefaultApi` controllers no longer declare `$csrfVerification`. Modules generated before keep the property, which still works until 3.2.0 (GHSA-m6hv-x52f-vp2m)
 
 ### Deprecated
 - The controller property `$csrfVerification` is deprecated and is removed in 3.2.0. Use `->csrf(false)` on the route or route group instead of `public bool $csrfVerification = false;` (GHSA-m6hv-x52f-vp2m)
