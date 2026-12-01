@@ -83,13 +83,11 @@ class CookieTest extends AppTestCase
         $objectValue = new stdClass();
         $objectValue->key = 'value';
 
-        $storage = ['remember_token' => crypto_encode($objectValue)];
+        $this->cookie->set('remember_token', $objectValue);
 
-        $cookie = new Cookie($storage);
+        $this->assertInstanceOf(__PHP_Incomplete_Class::class, $this->cookie->get('remember_token'));
 
-        $this->assertInstanceOf(__PHP_Incomplete_Class::class, $cookie->get('remember_token'));
-
-        $this->assertInstanceOf(__PHP_Incomplete_Class::class, $cookie->all()['remember_token']);
+        $this->assertInstanceOf(__PHP_Incomplete_Class::class, $this->cookie->all()['remember_token']);
     }
 
     public function testCookieGetReturnsEncryptedArrays(): void
@@ -97,6 +95,43 @@ class CookieTest extends AppTestCase
         $this->cookie->set('user', ['username' => 'test@unit.com']);
 
         $this->assertSame(['username' => 'test@unit.com'], $this->cookie->get('user'));
+    }
+
+    public function testCookieGetDoesNotDecryptAnUnsignedValue(): void
+    {
+        $unsignedValue = crypto_encode('admin');
+
+        $storage = ['role' => $unsignedValue];
+
+        $cookie = new Cookie($storage);
+
+        $this->assertSame($unsignedValue, $cookie->get('role'));
+
+        $this->assertSame($unsignedValue, $cookie->all()['role']);
+    }
+
+    public function testCookieGetDoesNotDecryptAChangedValue(): void
+    {
+        $this->cookie->set('role', 'user');
+
+        $signedValue = $this->storage['role'];
+
+        $changedValue = ($signedValue[0] === 'A' ? 'B' : 'A') . substr($signedValue, 1);
+
+        $storage = ['role' => $changedValue];
+
+        $cookie = new Cookie($storage);
+
+        $this->assertSame($changedValue, $cookie->get('role'));
+    }
+
+    public function testCookieGetReturnsAPlainCookieAsText(): void
+    {
+        $storage = ['consent' => 'consent-given'];
+
+        $cookie = new Cookie($storage);
+
+        $this->assertSame('consent-given', $cookie->get('consent'));
     }
 
     public function testCookieFlush(): void
