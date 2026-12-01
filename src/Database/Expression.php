@@ -21,8 +21,11 @@ namespace Quantum\Database;
  */
 final class Expression
 {
-    public function __construct(private string $expression)
+    private string $expression;
+
+    public function __construct(string $expression)
     {
+        $this->expression = $expression;
     }
 
     /**
