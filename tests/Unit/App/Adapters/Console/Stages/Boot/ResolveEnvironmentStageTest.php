@@ -65,6 +65,15 @@ class ResolveEnvironmentStageTest extends ConsoleStageTestCase
         $this->assertSame('staging', Di::get(Environment::class)->getAppEnv());
     }
 
+    public function testResolveEnvironmentStageIgnoresAnEmptyEnvOption(): void
+    {
+        $context = $this->createConsoleContext(['command' => 'needs:env', '--env' => ''], $this->createApplication());
+
+        (new ResolveEnvironmentStage())->process($context);
+
+        $this->assertSame('testing', Di::get(Environment::class)->getAppEnv());
+    }
+
     public function testResolveEnvironmentStageAddsTheEnvOption(): void
     {
         $context = $this->createConsoleContext(['command' => 'needs:env'], $this->createApplication());

@@ -93,10 +93,6 @@ class Environment implements EnvironmentInterface
 
         $appEnv = $this->resolveAppEnv();
 
-        if (!$this->isValidAppEnv($appEnv)) {
-            throw EnvException::invalidEnvironmentName($appEnv);
-        }
-
         $envFile = $this->getEnvFileName($appEnv);
 
         if (!file_exists($baseDir . DS . $envFile)) {
@@ -106,7 +102,11 @@ class Environment implements EnvironmentInterface
         return [$appEnv, $envFile];
     }
 
-    private function resolveAppEnv(): string
+    /**
+     * Gets the environment name that load() uses: the one set with setAppEnv(),
+     * APP_ENV, app_env in shared/config/env.php, or production
+     */
+    public function resolveAppEnv(): string
     {
         if ($this->appEnv !== Env::PRODUCTION) {
             return $this->appEnv;
@@ -165,8 +165,16 @@ class Environment implements EnvironmentInterface
         return App::getBaseDir() . DS . $this->getEnvFileName($this->appEnv);
     }
 
-    private function getEnvFileName(string $appEnv): string
+    /**
+     * Gets the env file name of the given environment
+     * @throws EnvException
+     */
+    public function getEnvFileName(string $appEnv): string
     {
+        if (!$this->isValidAppEnv($appEnv)) {
+            throw EnvException::invalidEnvironmentName($appEnv);
+        }
+
         return '.env' . ($appEnv !== Env::PRODUCTION ? ".$appEnv" : '');
     }
 }

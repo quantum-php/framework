@@ -49,7 +49,7 @@ class ResolveEnvironmentStage implements StageInterface
 
         $appEnv = Di::get(InputInterface::class)->getParameterOption('--env', null, true);
 
-        if (is_string($appEnv)) {
+        if (is_string($appEnv) && $appEnv !== '') {
             $environment->setAppEnv($appEnv);
         }
 
