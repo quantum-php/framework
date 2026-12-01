@@ -213,8 +213,6 @@ class RouteDispatcherTest extends AppTestCase
         $this->expectException(CsrfException::class);
 
         $controllerClass = new class () {
-            public bool $csrfVerification = true;
-
             public function submit(): void
             {
                 // noop
@@ -294,7 +292,7 @@ class RouteDispatcherTest extends AppTestCase
         $this->assertInstanceOf(Response::class, $response);
     }
 
-    public function testDispatchSkipsCsrfWhenTheControllerSwitchesItOff(): void
+    public function testDispatchIgnoresTheRemovedControllerProperty(): void
     {
         $controllerClass = new class () {
             public bool $csrfVerification = false;
@@ -313,7 +311,7 @@ class RouteDispatcherTest extends AppTestCase
         $request->shouldReceive('getMethod')->andReturn('POST');
 
         $csrf = Mockery::mock(Csrf::class);
-        $csrf->shouldNotReceive('checkToken');
+        $csrf->shouldReceive('checkToken')->once()->with($request)->andReturn(true);
 
         Di::set(Csrf::class, $csrf);
 
@@ -392,11 +390,9 @@ class RouteDispatcherTest extends AppTestCase
         $this->assertInstanceOf(Response::class, $response);
     }
 
-    public function testDispatchRouteSettingSwitchesCsrfOnOverTheController(): void
+    public function testDispatchChecksCsrfWhenTheRouteSwitchesItOn(): void
     {
         $controllerClass = new class () {
-            public bool $csrfVerification = false;
-
             public function submit(Response $response): Response
             {
                 return $response;
