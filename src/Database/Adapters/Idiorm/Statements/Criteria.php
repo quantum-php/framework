@@ -137,7 +137,13 @@ trait Criteria
                 $clause .= '(';
             }
 
-            $clause .= '`' . $criteria[0] . '` ' . $criteria[1] . ' ?';
+            if (!array_key_exists($criteria[1], $this->operators)) {
+                throw DatabaseException::operatorNotSupported($criteria[1]);
+            }
+
+            $this->validateColumnName($criteria[0]);
+
+            $clause .= '`' . str_replace('.', '`.`', $criteria[0]) . '` ' . $criteria[1] . ' ?';
 
             if ($index === array_key_last($orCriterias)) {
                 $clause .= ')';

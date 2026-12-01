@@ -250,6 +250,48 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
     }
 
+    public function testIdiormOrCriteriasWithTableColumn(): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $eventsModel->criterias([
+            ['events.title', '=', 'Music'],
+            ['events.title', '=', 'Dance'],
+        ])->get();
+
+        $expectedQuery = "SELECT * FROM `events` WHERE (`events`.`title` = 'Music' OR `events`.`title` = 'Dance')";
+
+        $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
+    }
+
+    public function testIdiormOrCriteriasRejectsInvalidOperator(): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The operator `= 1 OR 1=1 OR title =` is not supported');
+
+        $eventsModel->criterias([
+            ['title', '=', 'Music'],
+            ['title', '= 1 OR 1=1 OR title =', 'Dance'],
+        ]);
+    }
+
+    public function testIdiormOrCriteriasRejectsInvalidColumn(): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The column name `title` = 1 OR 1=1 -- ` is not valid');
+
+        $eventsModel->criterias([
+            ['title', '=', 'Music'],
+            ['title` = 1 OR 1=1 -- ', '=', 'Dance'],
+        ]);
+    }
+
     public function testIdiormHaving(): void
     {
         $eventsModel = new IdiormDbal('events');
