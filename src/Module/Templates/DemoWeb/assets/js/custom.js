@@ -29,7 +29,7 @@ class Custom {
     }
 
     modalTrigger(e) {
-        $('#modal-confirm').attr('href', $(e.currentTarget).data('url'));
+        $('#modal-confirm').attr('action', $(e.currentTarget).data('url'));
         $('.modal').modal('open');
     }
 

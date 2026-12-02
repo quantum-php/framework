@@ -945,3 +945,25 @@ div.polaroid {
 .copy-tooltip.show {
     opacity: 1;
 }
+.signout-form,
+.modal-confirm-form {
+    display: inline;
+    margin: 0;
+}
+
+.signout-form button {
+    display: block;
+    width: 100%;
+    padding: 14px 16px;
+    border: 0;
+    background: none;
+    color: #26a69a;
+    font-size: 16px;
+    line-height: 22px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.signout-form button:hover {
+    background-color: #eee;
+}
