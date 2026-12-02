@@ -41,7 +41,7 @@ class Editor extends BaseMiddleware
             return redirect(base_url(true) . '/' . current_lang());
         }
 
-        if ($request->isMethod('post') || $request->isMethod('put')) {
+        if (in_array(current_action(), ['create', 'amend'], true)) {
             if ($errorResponse = $this->validateRequest($request)) {
                 return $errorResponse;
             }

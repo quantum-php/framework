@@ -38,7 +38,10 @@
                     </a>
                 </li>
                 <li>
-                    <a href="<?php echo base_url(true) . '/' . current_lang() ?>/signout"><?php _t('auth.signout'); ?></a>
+                    <form method="post" action="<?php echo base_url(true) . '/' . current_lang() ?>/signout" class="signout-form">
+                        <input type="hidden" name="csrf-token" value="<?php echo csrf_token() ?>"/>
+                        <button type="submit"><?php _t('auth.signout'); ?></button>
+                    </form>
                 </li>
             </ul>
         </li>
