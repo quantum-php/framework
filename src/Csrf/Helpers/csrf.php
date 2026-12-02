@@ -37,5 +37,5 @@ function csrf_token(): ?string
         throw AppException::missingAppKey();
     }
 
-    return csrf()->generateToken($appKey);
+    return csrf()->generateToken((string) $appKey);
 }
