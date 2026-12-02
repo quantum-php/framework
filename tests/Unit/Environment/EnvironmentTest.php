@@ -304,6 +304,22 @@ class EnvironmentTest extends AppTestCase
         }
     }
 
+    public function testLoadThrowsForInvalidEnvConfig(): void
+    {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        $this->expectException(EnvException::class);
+        $this->expectExceptionMessage('The environment name `../staging` is not valid.');
+
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => '../staging'];\n");
+
+            (new Environment())->load();
+        } finally {
+            $this->removeFile($envConfig);
+        }
+    }
+
     public function testEnvironmentIsProductionBeforeLoad(): void
     {
         $environment = new Environment();
