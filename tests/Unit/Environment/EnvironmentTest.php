@@ -232,6 +232,87 @@ class EnvironmentTest extends AppTestCase
         }
     }
 
+    public function testLoadPrefersSetAppEnvProductionOverAppEnv(): void
+    {
+        putenv('APP_ENV=staging');
+
+        try {
+            $this->createFile(PROJECT_ROOT . DS . '.env', 'APP_KEY=production-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->setAppEnv('production')->load();
+
+            $this->assertSame('production', $environment->getAppEnv());
+            $this->assertSame('production-key', $environment->getValue('APP_KEY'));
+        } finally {
+            $this->removeFile(PROJECT_ROOT . DS . '.env');
+        }
+    }
+
+    public function testLoadPrefersSetAppEnvProductionOverEnvConfig(): void
+    {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => 'staging'];\n");
+            $this->createFile(PROJECT_ROOT . DS . '.env', 'APP_KEY=production-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->setAppEnv('production')->load();
+
+            $this->assertSame('production', $environment->getAppEnv());
+            $this->assertSame('production-key', $environment->getValue('APP_KEY'));
+        } finally {
+            $this->removeFile($envConfig);
+            $this->removeFile(PROJECT_ROOT . DS . '.env');
+        }
+    }
+
+    public function testLoadUsesProductionForEmptyEnvConfig(): void
+    {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => ''];\n");
+            $this->createFile(PROJECT_ROOT . DS . '.env', 'APP_KEY=production-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('production', $environment->getAppEnv());
+        } finally {
+            $this->removeFile($envConfig);
+            $this->removeFile(PROJECT_ROOT . DS . '.env');
+        }
+    }
+
+    public function testLoadUsesProductionForEnvConfigThatIsNotText(): void
+    {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => false];\n");
+            $this->createFile(PROJECT_ROOT . DS . '.env', 'APP_KEY=production-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('production', $environment->getAppEnv());
+        } finally {
+            $this->removeFile($envConfig);
+            $this->removeFile(PROJECT_ROOT . DS . '.env');
+        }
+    }
+
+    public function testEnvironmentIsProductionBeforeLoad(): void
+    {
+        $environment = new Environment();
+
+        $this->assertSame('production', $environment->getAppEnv());
+        $this->assertTrue($environment->isProduction());
+        $this->assertFalse($environment->isTesting());
+    }
+
     public function testLoadAcceptsAppEnvWithDot(): void
     {
         try {

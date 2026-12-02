@@ -43,7 +43,7 @@ class Environment implements EnvironmentInterface
 
     private bool $loaded = false;
 
-    private string $appEnv = Env::PRODUCTION;
+    private ?string $appEnv = null;
 
     public function setMutable(bool $isMutable): Environment
     {
@@ -108,7 +108,7 @@ class Environment implements EnvironmentInterface
      */
     public function resolveAppEnv(): string
     {
-        if ($this->appEnv !== Env::PRODUCTION) {
+        if ($this->appEnv !== null) {
             return $this->appEnv;
         }
 
@@ -137,7 +137,13 @@ class Environment implements EnvironmentInterface
 
         $envConfig = require $filePath;
 
-        return $envConfig['app_env'] ?? Env::PRODUCTION;
+        $appEnv = $envConfig['app_env'] ?? '';
+
+        if (!is_string($appEnv) || $appEnv === '') {
+            return Env::PRODUCTION;
+        }
+
+        return $appEnv;
     }
 
     private function isValidAppEnv(string $appEnv): bool
@@ -162,7 +168,7 @@ class Environment implements EnvironmentInterface
 
     private function getEnvFilePath(): string
     {
-        return App::getBaseDir() . DS . $this->getEnvFileName($this->appEnv);
+        return App::getBaseDir() . DS . $this->getEnvFileName($this->getAppEnv());
     }
 
     /**

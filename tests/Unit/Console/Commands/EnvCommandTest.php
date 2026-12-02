@@ -26,7 +26,7 @@ class EnvCommandTest extends AppTestCase
         $this->command = new EnvCommand();
         $this->tester = new CommandTester($this->command);
 
-        // The test app's env.php says testing; production makes the command create .env
+        // phpunit.xml sets APP_ENV=testing; production makes the command create .env
         $this->appEnv = getenv('APP_ENV');
         putenv('APP_ENV=production');
     }
@@ -237,6 +237,49 @@ class EnvCommandTest extends AppTestCase
             $this->removeFile(base_dir() . DS . '.env');
 
             $this->assertSame($content, file_get_contents($envFile));
+        }
+    }
+
+    public function testExecCreatesTheEnvFileForAnEmptyEnvConfig(): void
+    {
+        $envFile = base_dir() . DS . '.env';
+        $envConfig = base_dir() . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        $this->assertFileDoesNotExist($envFile);
+
+        putenv('APP_ENV');
+
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => ''];\n");
+
+            $this->tester->execute([]);
+
+            $this->assertStringContainsString('.env is successfully generated', $this->tester->getDisplay());
+            $this->assertFileExists($envFile);
+        } finally {
+            $this->removeFile($envConfig);
+            $this->removeFile($envFile);
+        }
+    }
+
+    public function testExecCreatesTheProductionEnvFileForTheEnvOptionOverAppEnv(): void
+    {
+        $envFile = base_dir() . DS . '.env';
+
+        $this->assertFileDoesNotExist($envFile);
+
+        putenv('APP_ENV=staging');
+
+        try {
+            $this->addEnvOption();
+
+            $this->tester->execute(['--env' => 'production']);
+
+            $this->assertStringContainsString('.env is successfully generated', $this->tester->getDisplay());
+            $this->assertFileDoesNotExist(base_dir() . DS . '.env.staging');
+        } finally {
+            $this->removeFile($envFile);
+            $this->removeFile(base_dir() . DS . '.env.staging');
         }
     }
 

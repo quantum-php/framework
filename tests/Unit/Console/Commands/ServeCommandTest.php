@@ -346,6 +346,32 @@ class ServeCommandTest extends AppTestCase
         }
     }
 
+    public function testServerProcessEnvironmentOverridesADifferentParentAppEnv(): void
+    {
+        $command = new class () extends ServeCommand {
+            public function exposeServerProcessEnvironment(): array
+            {
+                return $this->serverProcessEnvironment();
+            }
+        };
+
+        $appEnv = getenv('APP_ENV');
+
+        putenv('APP_ENV=staging');
+
+        try {
+            $environment = $command->exposeServerProcessEnvironment();
+
+            $this->assertSame('testing', $environment['APP_ENV']);
+        } finally {
+            if ($appEnv === false) {
+                putenv('APP_ENV');
+            } else {
+                putenv('APP_ENV=' . $appEnv);
+            }
+        }
+    }
+
     public function testStartPhpServerRunsTheServerInTheChosenEnvironment(): void
     {
         $command = new class () extends ServeCommand {
