@@ -4,7 +4,9 @@ namespace Quantum\Tests\Unit\App\Stages\Boot;
 
 use Quantum\App\Stages\Boot\LoadEnvironmentStage;
 use Quantum\App\Stages\Boot\LoadHelpersStage;
+use Quantum\Environment\Environment;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Di\Di;
 
 class LoadEnvironmentStageTest extends AppTestCase
 {
@@ -27,5 +29,30 @@ class LoadEnvironmentStageTest extends AppTestCase
 
         $this->assertSame('testing', environment()->getAppEnv());
         $this->assertNotEmpty(env('APP_KEY'));
+    }
+
+    public function testLoadEnvironmentStageKeepsTheEnvironmentAlreadyRegistered(): void
+    {
+        $environment = new Environment();
+        $environment->load();
+
+        Di::set(Environment::class, $environment);
+
+        (new LoadEnvironmentStage())->process($this->context);
+
+        $this->assertSame($environment, Di::get(Environment::class));
+    }
+
+    public function testLoadEnvironmentStageLoadsTheEnvironmentRegisteredButNotLoaded(): void
+    {
+        $environment = new Environment();
+
+        Di::set(Environment::class, $environment);
+
+        (new LoadEnvironmentStage())->process($this->context);
+
+        $this->assertSame($environment, Di::get(Environment::class));
+        $this->assertSame('testing', $environment->getAppEnv());
+        $this->assertNotEmpty($environment->getValue('APP_KEY'));
     }
 }

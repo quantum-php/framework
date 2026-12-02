@@ -22,5 +22,9 @@ final class ExceptionMessages extends BaseExceptionMessages
 
     public const ENVIRONMENT_NOT_LOADED = 'Environment not loaded. Call `load()` method first.';
 
+    public const ENVIRONMENT_ALREADY_LOADED = 'Environment already loaded. Call `setAppEnv()` before `load()`.';
+
+    public const INVALID_ENVIRONMENT_NAME = 'The environment name `{%1}` is not valid.';
+
     public const INVALID_WHOLE_NUMBER = 'The environment variable `{%1}` has the value `{%2}`, which is not a whole number.';
 }
