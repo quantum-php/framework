@@ -138,3 +138,8 @@ div.jsoneditor-tree button.jsoneditor-invisible{
 .toast-left {
     left: 100px !important;
 }
+
+.delete-confirm-form {
+    display: inline;
+    margin: 0;
+}

@@ -31,7 +31,7 @@ class ToolkitEmails {
         event.stopPropagation();
         const $target = $(event.currentTarget);
         const deleteUrl = $target.data('delete-url');
-        this.$confirmDelete.attr('href', deleteUrl);
+        this.$confirmDelete.attr('action', deleteUrl);
         this.$deleteModal.modal('open');
     }
 

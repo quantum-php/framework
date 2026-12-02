@@ -75,6 +75,7 @@ class PostRoutesTemplatesTest extends TestCase
     {
         return [
             'demo-web' => ['DemoWeb', ['my-posts/delete/', 'my-posts/delete-image/', 'comments/delete/', 'signout']],
+            'toolkit' => ['Toolkit', ['email/delete/', 'database/delete']],
         ];
     }
 
