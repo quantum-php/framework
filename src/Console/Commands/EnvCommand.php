@@ -11,9 +11,11 @@ declare(strict_types=1);
 namespace Quantum\Console\Commands;
 
 use Quantum\Storage\Factories\FileSystemFactory;
+use Quantum\Environment\Exceptions\EnvException;
 use Quantum\Config\Exceptions\ConfigException;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
+use Quantum\Environment\Environment;
 use Quantum\Console\CliCommand;
 use ReflectionException;
 use Quantum\App\App;
@@ -53,6 +55,7 @@ class EnvCommand extends CliCommand
 
     /**
      * Executes the command and creates new .env file
+     * @throws EnvException
      * @throws BaseException
      * @throws ConfigException
      * @throws DiException
@@ -64,21 +67,42 @@ class EnvCommand extends CliCommand
 
         $baseDir = App::getBaseDir();
 
+        $envFile = $this->getEnvFile();
+
         if (!$fs->exists($baseDir . DS . '.env.example')) {
             $this->error('.env.example file not found');
             return;
         }
 
-        if ($fs->exists($baseDir . DS . '.env') && !$this->getOption('yes') && !$this->confirm('The operation will overwrite values of the existing .env and will create new one from .env.example. Continue?')) {
+        if ($fs->exists($baseDir . DS . $envFile) && !$this->getOption('yes') && !$this->confirm('The operation will overwrite values of the existing ' . $envFile . ' and will create new one from .env.example. Continue?')) {
             $this->info('Operation was canceled!');
             return;
         }
 
         $fs->copy(
             $baseDir . DS . '.env.example',
-            $baseDir . DS . '.env'
+            $baseDir . DS . $envFile
         );
 
-        $this->info('.env is successfully generated');
+        $this->info($envFile . ' is successfully generated');
+    }
+
+    /**
+     * Gets the env file the app loads: of the --env option, APP_ENV, env.php or production
+     * @throws EnvException
+     */
+    private function getEnvFile(): string
+    {
+        $environment = new Environment();
+
+        if ($this->getDefinition()->hasOption('env')) {
+            $appEnv = $this->getOption('env');
+
+            if (is_string($appEnv) && $appEnv !== '') {
+                $environment->setAppEnv($appEnv);
+            }
+        }
+
+        return $environment->getEnvFileName($environment->resolveAppEnv());
     }
 }

@@ -14,6 +14,7 @@ use Quantum\Environment\Exceptions\EnvException;
 use Quantum\Config\Exceptions\ConfigException;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
+use Quantum\Environment\Enums\Env;
 use ReflectionException;
 
 /**
@@ -46,7 +47,7 @@ trait WriteTrait
             $envFileContent = fs()->get($envFilePath);
 
             if (!is_string($envFileContent)) {
-                throw EnvException::fileNotFound($this->getEnvFileName($this->appEnv));
+                throw EnvException::fileNotFound($this->getEnvFileName($this->appEnv ?? Env::PRODUCTION));
             }
 
             $envFileContent = preg_replace_callback(
@@ -56,7 +57,7 @@ trait WriteTrait
             );
 
             if ($envFileContent === null) {
-                throw EnvException::fileNotFound($this->getEnvFileName($this->appEnv));
+                throw EnvException::fileNotFound($this->getEnvFileName($this->appEnv ?? Env::PRODUCTION));
             }
 
             fs()->put($envFilePath, $envFileContent);

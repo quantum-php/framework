@@ -43,11 +43,25 @@ class Environment implements EnvironmentInterface
 
     private bool $loaded = false;
 
-    private string $appEnv = Env::PRODUCTION;
+    private ?string $appEnv = null;
 
     public function setMutable(bool $isMutable): Environment
     {
         $this->isMutable = $isMutable;
+        return $this;
+    }
+
+    /**
+     * Sets the environment to load
+     * @throws EnvException
+     */
+    public function setAppEnv(string $appEnv): Environment
+    {
+        if ($this->loaded) {
+            throw EnvException::environmentAlreadyLoaded();
+        }
+
+        $this->appEnv = $appEnv;
         return $this;
     }
 
@@ -71,20 +85,14 @@ class Environment implements EnvironmentInterface
 
     /**
      * @return array{string, string}
-     * @throws BaseException
+     * @throws EnvException|BaseException
      */
     private function resolveEnvironmentFile(): array
     {
         $baseDir = App::getBaseDir();
 
-        $filePath = $baseDir . DS . 'shared' . DS . 'config' . DS . 'env.php';
+        $appEnv = $this->resolveAppEnv();
 
-        if (!file_exists($filePath)) {
-            throw EnvException::fileNotFound($filePath);
-        }
-
-        $envConfig = require $filePath;
-        $appEnv = $envConfig['app_env'] ?? Env::PRODUCTION;
         $envFile = $this->getEnvFileName($appEnv);
 
         if (!file_exists($baseDir . DS . $envFile)) {
@@ -92,6 +100,59 @@ class Environment implements EnvironmentInterface
         }
 
         return [$appEnv, $envFile];
+    }
+
+    /**
+     * Gets the environment name that load() uses: the one set with setAppEnv(),
+     * APP_ENV, app_env in shared/config/env.php, or production
+     */
+    public function resolveAppEnv(): string
+    {
+        if ($this->appEnv !== null) {
+            return $this->appEnv;
+        }
+
+        $appEnv = getenv('APP_ENV');
+
+        if ($appEnv !== false && $appEnv !== '') {
+            return $appEnv;
+        }
+
+        $appEnv = $_SERVER['APP_ENV'] ?? null;
+
+        if (is_string($appEnv) && $appEnv !== '') {
+            return $appEnv;
+        }
+
+        return $this->getAppEnvFromConfig();
+    }
+
+    private function getAppEnvFromConfig(): string
+    {
+        $filePath = App::getBaseDir() . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        if (!file_exists($filePath)) {
+            return Env::PRODUCTION;
+        }
+
+        $envConfig = require $filePath;
+
+        $appEnv = $envConfig['app_env'] ?? '';
+
+        if (!is_string($appEnv) || $appEnv === '') {
+            return Env::PRODUCTION;
+        }
+
+        return $appEnv;
+    }
+
+    private function isValidAppEnv(string $appEnv): bool
+    {
+        if ($appEnv === '' || str_contains($appEnv, '..')) {
+            return false;
+        }
+
+        return !str_contains($appEnv, '/') && !str_contains($appEnv, '\\') && !str_contains($appEnv, "\0");
     }
 
     /**
@@ -107,11 +168,19 @@ class Environment implements EnvironmentInterface
 
     private function getEnvFilePath(): string
     {
-        return App::getBaseDir() . DS . $this->getEnvFileName($this->appEnv);
+        return App::getBaseDir() . DS . $this->getEnvFileName($this->getAppEnv());
     }
 
-    private function getEnvFileName(string $appEnv): string
+    /**
+     * Gets the env file name of the given environment
+     * @throws EnvException
+     */
+    public function getEnvFileName(string $appEnv): string
     {
+        if (!$this->isValidAppEnv($appEnv)) {
+            throw EnvException::invalidEnvironmentName($appEnv);
+        }
+
         return '.env' . ($appEnv !== Env::PRODUCTION ? ".$appEnv" : '');
     }
 }

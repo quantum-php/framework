@@ -58,7 +58,8 @@ class ConsoleAppAdapterTest extends AppTestCase
     {
         $_SERVER['argv'] = ['qt', 'list', '--quiet'];
 
-        $applicationMock = Mockery::mock(Application::class)->makePartial();
+        // The constructor runs, so the application has its input definition, which the boot adds --env to
+        $applicationMock = Mockery::mock(Application::class, ['Qt Console Application', 'UNKNOWN'])->makePartial();
         $applicationMock->shouldReceive('getName')->andReturn('Qt Console Application');
         $applicationMock->shouldReceive('run')->andReturn(2);
 
@@ -189,6 +190,18 @@ class ConsoleAppAdapterTest extends AppTestCase
         $this->assertTrue(Di::has(Environment::class));
         $this->assertTrue(Di::isRegistered(ErrorHandler::class));
         $this->assertTrue(config()->has('app'));
+    }
+
+    public function testConsoleAppAdapterRunsTheCommandInTheEnvironmentOfTheEnvOption(): void
+    {
+        copy($this->appBaseDir() . DS . '.env.testing', $this->appBaseDir() . DS . '.env.staging');
+
+        $_SERVER['argv'] = ['qt', '--env', 'staging', 'list', '--quiet'];
+
+        $adapter = $this->createAdapter();
+
+        $this->assertSame(0, $adapter->start());
+        $this->assertSame('staging', environment()->getAppEnv());
     }
 
     public function testConsoleAppAdapterBootsAllStagesForCoreEnvCommandWhenTheEnvFileExists(): void

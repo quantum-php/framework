@@ -326,6 +326,113 @@ class ServeCommandTest extends AppTestCase
         }
     }
 
+    public function testServerProcessEnvironmentKeepsTheVariablesAndSetsTheAppEnv(): void
+    {
+        $command = new class () extends ServeCommand {
+            public function exposeServerProcessEnvironment(): array
+            {
+                return $this->serverProcessEnvironment();
+            }
+        };
+
+        $environment = $command->exposeServerProcessEnvironment();
+
+        $this->assertSame('testing', $environment['APP_ENV']);
+
+        foreach (getenv() as $name => $value) {
+            if ($name !== 'APP_ENV') {
+                $this->assertSame($value, $environment[$name]);
+            }
+        }
+    }
+
+    public function testServerProcessEnvironmentOverridesADifferentParentAppEnv(): void
+    {
+        $command = new class () extends ServeCommand {
+            public function exposeServerProcessEnvironment(): array
+            {
+                return $this->serverProcessEnvironment();
+            }
+        };
+
+        $appEnv = getenv('APP_ENV');
+
+        putenv('APP_ENV=staging');
+
+        try {
+            $environment = $command->exposeServerProcessEnvironment();
+
+            $this->assertSame('testing', $environment['APP_ENV']);
+        } finally {
+            if ($appEnv === false) {
+                putenv('APP_ENV');
+            } else {
+                putenv('APP_ENV=' . $appEnv);
+            }
+        }
+    }
+
+    public function testStartPhpServerRunsTheServerInTheChosenEnvironment(): void
+    {
+        $command = new class () extends ServeCommand {
+            public function exposeStartPhpServer(string $host, int $port)
+            {
+                return $this->startPhpServer($host, $port);
+            }
+
+            public function exposeWaitUntilServerIsReady(string $host, int $port, $process): void
+            {
+                $this->waitUntilServerIsReady($host, $port, $process);
+            }
+
+            public function exposeCleanupProcess($process): void
+            {
+                $this->cleanupProcess($process);
+            }
+
+            protected function serverProcessDescriptors(): array
+            {
+                return [
+                    0 => ['pipe', 'r'],
+                    1 => ['pipe', 'w'],
+                    2 => ['pipe', 'w'],
+                ];
+            }
+        };
+
+        $tempRoot = base_dir() . DS . 'var' . DS . 'tmp_serve_' . uniqid('', true);
+        $publicDir = $tempRoot . DS . 'public';
+        $indexFile = $publicDir . DS . 'index.php';
+        $originalCwd = getcwd();
+
+        mkdir($publicDir, 0777, true);
+        file_put_contents($indexFile, "<?php echo getenv('APP_ENV');");
+
+        $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+        $name = stream_socket_get_name($socket, false);
+        $port = (int) substr((string) $name, strrpos((string) $name, ':') + 1);
+        fclose($socket);
+
+        try {
+            $this->assertTrue(chdir($tempRoot));
+            $process = $command->exposeStartPhpServer('127.0.0.1', $port);
+            $command->exposeWaitUntilServerIsReady('127.0.0.1', $port, $process);
+
+            $this->assertSame('testing', file_get_contents('http://127.0.0.1:' . $port . '/'));
+        } finally {
+            if (isset($process) && is_resource($process)) {
+                proc_terminate($process);
+            }
+            if (isset($process)) {
+                $command->exposeCleanupProcess($process);
+            }
+            chdir($originalCwd);
+            @unlink($indexFile);
+            @rmdir($publicDir);
+            @rmdir($tempRoot);
+        }
+    }
+
     public function testOpenBrowserReturnsEarlyWhenCommandIsNotSupported(): void
     {
         $command = new class () extends ServeCommand {
