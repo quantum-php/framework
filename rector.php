@@ -20,7 +20,4 @@ return RectorConfig::configure()
     ])
     ->withSkip([
         ClassPropertyAssignToConstructorPromotionRector::class,
-        SafeDeclareStrictTypesRector::class => [
-            __DIR__ . '/src/*/Helpers/*',
-        ],
     ]);
