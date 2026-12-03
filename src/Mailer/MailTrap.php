@@ -125,7 +125,13 @@ class MailTrap
      */
     public function getParsedToAddresses(): array
     {
-        $addresses = explode(',', $this->message->getHeaderValue('to'));
+        $header = $this->message->getHeaderValue('to');
+
+        if ($header === null) {
+            return [];
+        }
+
+        $addresses = explode(',', $header);
         return array_map(trim(...), $addresses);
     }
 
@@ -143,7 +149,13 @@ class MailTrap
      */
     public function getParsedCcAddresses(): array
     {
-        $addresses = explode(',', $this->message->getHeaderValue('cc'));
+        $header = $this->message->getHeaderValue('cc');
+
+        if ($header === null) {
+            return [];
+        }
+
+        $addresses = explode(',', $header);
         return array_map(trim(...), $addresses);
     }
 
@@ -153,7 +165,13 @@ class MailTrap
      */
     public function getParsedBccAddresses(): array
     {
-        $addresses = explode(',', $this->message->getHeaderValue('bcc'));
+        $header = $this->message->getHeaderValue('bcc');
+
+        if ($header === null) {
+            return [];
+        }
+
+        $addresses = explode(',', $header);
         return array_map(trim(...), $addresses);
     }
 
@@ -163,7 +181,13 @@ class MailTrap
      */
     public function getParsedReplyToAddresses(): array
     {
-        $addresses = explode(',', $this->message->getHeaderValue('reply-to'));
+        $header = $this->message->getHeaderValue('reply-to');
+
+        if ($header === null) {
+            return [];
+        }
+
+        $addresses = explode(',', $header);
         return array_map(trim(...), $addresses);
     }
 

@@ -201,6 +201,28 @@ Y29udGVudCBvZiB0aGUgZG9jdW1lbnQ=
         $this->assertEquals('Sam <sam@gmail.com>', $parsedReplyToAddress[0]);
     }
 
+    public function testMailTrapGetParsedAddressesWithoutTheHeaders(): void
+    {
+        $filename = 'mailTrapNoAddresses';
+
+        $this->mailTrap->saveMessage($filename, "From: John Doe <john@hotmail.com>\r\n"
+            . "Subject: No recipients\r\n"
+            . "Message-ID: <mailTrapNoAddresses@localhost>\r\n"
+            . "\r\n"
+            . "Hello\r\n");
+
+        try {
+            $message = $this->mailTrap->parseMessage($filename);
+
+            $this->assertSame([], $message->getParsedToAddresses());
+            $this->assertSame([], $message->getParsedCcAddresses());
+            $this->assertSame([], $message->getParsedBccAddresses());
+            $this->assertSame([], $message->getParsedReplyToAddresses());
+        } finally {
+            $this->fs->remove($this->path . DS . $filename . '.eml');
+        }
+    }
+
     public function testMailTrapGetParsedSubject(): void
     {
         $message = $this->mailTrap->parseMessage($this->filename);
