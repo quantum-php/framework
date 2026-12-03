@@ -31,6 +31,10 @@ class EmailService extends Service
     public function __construct()
     {
         $this->emailsDirectory = base_dir() . DS . 'shared' . DS . 'emails';
+
+        if (!Di::isRegistered(MailTrap::class)) {
+            Di::register(MailTrap::class);
+        }
     }
 
     /**
