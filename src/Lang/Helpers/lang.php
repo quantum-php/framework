@@ -27,7 +27,7 @@ function current_lang(): ?string
  * @param array<int|string, mixed>|string|null $params
  * @throws LangException|ConfigException|DiException|ReflectionException
  */
-function t(string $key, array|string $params = null): ?string
+function t(string $key, array|string|null $params = null): ?string
 {
     return LangFactory::get()->getTranslation($key, $params);
 }
@@ -37,7 +37,7 @@ function t(string $key, array|string $params = null): ?string
  * @param array<int|string, mixed>|string|null $params
  * @throws LangException|ConfigException|DiException|ReflectionException
  */
-function _t(string $key, array|string $params = null): void
+function _t(string $key, array|string|null $params = null): void
 {
     echo t($key, $params);
 }
