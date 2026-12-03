@@ -12,18 +12,13 @@ class FigletTest extends AppTestCase
     #[DataProvider('fontProvider')]
     public function testRenderMatchesPovilsFiglet(string $font): void
     {
-        $fontDir = $this->fontDir();
-        $text = 'QUANTUM PHP 3.2.0';
-
-        $expected = (new \Povils\Figlet\Figlet())
-            ->setFontDir($fontDir)
-            ->setFont($font)
-            ->render($text);
+        // The fixtures hold what povils/figlet 0.1.0 rendered for this text
+        $expected = (string) file_get_contents(__DIR__ . DS . 'fixtures' . DS . $font . '.txt');
 
         $actual = (new Figlet())
-            ->setFontDir($fontDir)
+            ->setFontDir($this->fontDir())
             ->setFont($font)
-            ->render($text);
+            ->render('QUANTUM PHP 3.2.0');
 
         $this->assertSame($expected, $actual);
     }
@@ -39,23 +34,16 @@ class FigletTest extends AppTestCase
 
     public function testRenderReadsAHeaderWithRepeatedSpaces(): void
     {
-        $tempDir = sys_get_temp_dir() . DS;
         $content = (string) file_get_contents($this->fontDir() . 'slant.flf');
-
-        file_put_contents($tempDir . 'slant-spaces.flf', str_replace('flf2a$ 6 5 16 15 10', "flf2a\$  6\t5 16  15 10", $content));
+        $content = str_replace('flf2a$ 6 5 16 15 10', "flf2a\$  6\t5 16  15 10", $content);
 
         $expected = (new Figlet())->setFontDir($this->fontDir())->setFont('slant')->render('QUANTUM');
-        $actual = (new Figlet())->setFontDir($tempDir)->setFont('slant-spaces')->render('QUANTUM');
 
-        unlink($tempDir . 'slant-spaces.flf');
-
-        $this->assertSame($expected, $actual);
+        $this->assertSame($expected, $this->renderWithTempFont($content, 'QUANTUM'));
     }
 
     public function testRenderRemovesOnlyTheEndMarks(): void
     {
-        $tempDir = sys_get_temp_dir() . DS;
-
         // Height 2, no comment lines; every glyph is a hard blank, "A" has "@" in its art and "#" as end mark
         $font = "flf2a\$ 2 1 4 0 0\n";
 
@@ -63,13 +51,7 @@ class FigletTest extends AppTestCase
             $font .= chr($code) === 'A' ? "@A#\nA@##\n" : "\$#\n\$##\n";
         }
 
-        file_put_contents($tempDir . 'endmarks.flf', $font);
-
-        $output = (new Figlet())->setFontDir($tempDir)->setFont('endmarks')->render('A ');
-
-        unlink($tempDir . 'endmarks.flf');
-
-        $this->assertSame("@A \nA@ \n", $output);
+        $this->assertSame("@A \nA@ \n", $this->renderWithTempFont($font, 'A '));
     }
 
     public function testRenderThrowsWhenTheFontIsMissing(): void
@@ -94,6 +76,20 @@ class FigletTest extends AppTestCase
             'small' => ['small'],
             'standard' => ['standard'],
         ];
+    }
+
+    private function renderWithTempFont(string $content, string $text): string
+    {
+        $font = uniqid('figlet_');
+        $fontFile = sys_get_temp_dir() . DS . $font . '.flf';
+
+        file_put_contents($fontFile, $content);
+
+        try {
+            return (new Figlet())->setFontDir(sys_get_temp_dir() . DS)->setFont($font)->render($text);
+        } finally {
+            unlink($fontFile);
+        }
     }
 
     private function fontDir(): string

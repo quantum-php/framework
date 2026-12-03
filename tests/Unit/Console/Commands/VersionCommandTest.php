@@ -5,6 +5,7 @@ namespace Quantum\Tests\Unit\Console\Commands;
 use Symfony\Component\Console\Tester\CommandTester;
 use Quantum\Console\Commands\VersionCommand;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Console\Figlet;
 
 class VersionCommandTest extends AppTestCase
 {
@@ -30,7 +31,7 @@ class VersionCommandTest extends AppTestCase
 
         $tester = new CommandTester($this->command);
 
-        $banner = (new \Povils\Figlet\Figlet())
+        $banner = (new Figlet())
             ->setFontDir(assets_dir() . DS . 'shared' . DS . 'fonts' . DS . 'figlet' . DS)
             ->setFont('slant')
             ->render('QUANTUM PHP 3.0.0');
