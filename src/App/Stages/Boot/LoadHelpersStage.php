@@ -23,23 +23,8 @@ class LoadHelpersStage implements StageInterface
 {
     public function process(AppContext $context): void
     {
-        $this->loadComponentHelpers();
         $this->loadAppHelpers();
         $this->loadModuleHelpers();
-    }
-
-    private function loadComponentHelpers(): void
-    {
-        $srcDir = dirname(__DIR__, 3);
-
-        $componentDirs = glob($srcDir . DS . '*', GLOB_ONLYDIR);
-
-        foreach (is_array($componentDirs) ? $componentDirs : [] as $componentDir) {
-            $helperPath = $componentDir . DS . 'Helpers';
-            if (is_dir($helperPath)) {
-                $this->loadHelperFiles($helperPath);
-            }
-        }
     }
 
     private function loadAppHelpers(): void
