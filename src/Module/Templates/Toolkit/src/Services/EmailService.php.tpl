@@ -45,7 +45,7 @@ class EmailService extends Service
     {
         $mailTrap = Di::get(MailTrap::class);
 
-        $emailFiles = fs()->listDirectory($this->emailsDirectory);
+        $emailFiles = fs()->listDirectory($this->emailsDirectory) ?: [];
 
         $emails = [];
 
@@ -70,7 +70,7 @@ class EmailService extends Service
         }
 
         usort($emails, function ($a, $b) {
-            return strtotime($b['timestamp']) <=> strtotime($a['timestamp']);
+            return strtotime($b['timestamp'] ?? '') <=> strtotime($a['timestamp'] ?? '');
         });
 
         return $this->paginate($emails, $perPage, $currentPage);
