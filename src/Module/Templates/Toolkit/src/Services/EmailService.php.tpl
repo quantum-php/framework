@@ -51,10 +51,13 @@ class EmailService extends Service
 
         foreach ($emailFiles as $emailFile) {
             try {
-                $email = $mailTrap->parseMessage(fs()->fileName($emailFile));
+                // The view and delete links find the email by its file name
+                $emailId = fs()->fileName($emailFile);
+
+                $email = $mailTrap->parseMessage($emailId);
 
                 $emails[] = [
-                    'id' => $this->getEmailId($email->getParsedMessageId()),
+                    'id' => $emailId,
                     'subject' => $email->getParsedSubject(),
                     'recipient' => $email->getParsedToAddresses()[0] ?? null,
                     'timestamp' => $email->getParsedDate()
@@ -78,9 +81,8 @@ class EmailService extends Service
      */
     public function getEmail(string $emailId): MailTrap
     {
-        $mailTrap = Di::get(MailTrap::class);
-
-        return $mailTrap->parseMessage($emailId);
+        // A new MailTrap for each email, so a later parse does not change this one
+        return Di::create(MailTrap::class)->parseMessage($emailId);
     }
 
     /**
@@ -90,12 +92,6 @@ class EmailService extends Service
     public function deleteEmail(string $emailId): bool
     {
         return fs()->remove($this->emailsDirectory . DS . $emailId . '.eml');
-    }
-    private function getEmailId(string $messageId): string
-    {
-        preg_match('/<(.*?)@/', preg_quote($messageId), $matches);
-
-        return $matches[1];
     }
 
     /**
