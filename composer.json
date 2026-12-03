@@ -50,7 +50,6 @@
         "voku/html-min": "^5.0",
         "league/commonmark": "^2.0",
         "ezyang/htmlpurifier": "^4.18",
-        "povils/figlet": "^0.1.0",
         "ramsey/uuid": "^4.2",
         "dragonmantank/cron-expression": "^3.0",
         "twig/twig": "^3.27"
@@ -61,7 +60,8 @@
         "mikey179/vfsstream": "^1.6",
         "rector/rector": "^2.3",
         "phpstan/phpstan": "^2.1",
-        "friendsofphp/php-cs-fixer": "^3.92"
+        "friendsofphp/php-cs-fixer": "^3.92",
+        "povils/figlet": "^0.1.0"
     },
     "suggest": {
         "ext-dom": "Required for XML/HTML processing",
