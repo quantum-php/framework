@@ -28,6 +28,30 @@ class FigletTest extends AppTestCase
         $this->assertSame($expected, $actual);
     }
 
+    public function testRenderSkipsCharactersTheFontDoesNotHave(): void
+    {
+        $figlet = (new Figlet())
+            ->setFontDir($this->fontDir())
+            ->setFont('slant');
+
+        $this->assertSame($figlet->render('3.2.0'), $figlet->render("3.2.0\u{03B2}\t"));
+    }
+
+    public function testRenderReadsAHeaderWithRepeatedSpaces(): void
+    {
+        $tempDir = sys_get_temp_dir() . DS;
+        $content = (string) file_get_contents($this->fontDir() . 'slant.flf');
+
+        file_put_contents($tempDir . 'slant-spaces.flf', str_replace('flf2a$ 6 5 16 15 10', "flf2a\$  6\t5 16  15 10", $content));
+
+        $expected = (new Figlet())->setFontDir($this->fontDir())->setFont('slant')->render('QUANTUM');
+        $actual = (new Figlet())->setFontDir($tempDir)->setFont('slant-spaces')->render('QUANTUM');
+
+        unlink($tempDir . 'slant-spaces.flf');
+
+        $this->assertSame($expected, $actual);
+    }
+
     public function testRenderThrowsWhenTheFontIsMissing(): void
     {
         $this->expectException(FileSystemException::class);

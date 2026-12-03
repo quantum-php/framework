@@ -51,7 +51,8 @@ class Figlet
         $lines = (array) file($fontFile);
 
         // Header: "flf2a" + hard blank, height, baseline, max length, old layout, comment lines, ...
-        $header = explode(' ', (string) $lines[0]);
+        preg_match_all('/\S+/', (string) $lines[0], $matches);
+        $header = $matches[0];
 
         $hardBlank = substr($header[0], 5, 1);
         $height = (int) $header[1];
@@ -63,6 +64,11 @@ class Figlet
             $line = '';
 
             foreach (str_split($text) as $character) {
+                // The font has glyphs only for printable ASCII
+                if (ord($character) < 32 || ord($character) > 126) {
+                    continue;
+                }
+
                 $position = (ord($character) - 32) * $height + 1 + $commentLines + $row;
 
                 $line .= str_replace(['@', $hardBlank, "\r", "\n"], ['', ' ', '', ''], (string) $lines[$position]);
