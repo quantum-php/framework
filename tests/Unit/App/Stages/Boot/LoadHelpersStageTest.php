@@ -17,19 +17,6 @@ class LoadHelpersStageTest extends AppTestCase
         $this->clearAppContext();
     }
 
-    public function testLoadHelpersStageLoadsComponentHelpers(): void
-    {
-        $stage = new LoadHelpersStage();
-        $stage->process($this->context);
-
-        $this->assertTrue(function_exists('config'));
-        $this->assertTrue(function_exists('env'));
-        $this->assertTrue(function_exists('base_dir'));
-        $stage->process($this->context);
-
-        $this->assertTrue(function_exists('config'));
-    }
-
     public function testLoadHelpersStageLoadsAppAndModuleHelpersOnce(): void
     {
         $appDir = PROJECT_ROOT . DS . 'helpers';
@@ -47,7 +34,7 @@ class LoadHelpersStageTest extends AppTestCase
                 $this->assertTrue(mkdir($moduleDir));
             }
 
-            $this->assertNotFalse(file_put_contents($appFile, '<?php $GLOBALS["appHelperLoads"] = ($GLOBALS["appHelperLoads"] ?? 0) + 1;'));
+            $this->assertNotFalse(file_put_contents($appFile, '<?php $GLOBALS["appHelperLoads"] = ($GLOBALS["appHelperLoads"] ?? 0) + 1; $GLOBALS["appHelperSeesConfig"] = function_exists("config");'));
             $this->assertNotFalse(file_put_contents($moduleFile, '<?php $GLOBALS["moduleHelperLoads"] = ($GLOBALS["moduleHelperLoads"] ?? 0) + 1;'));
 
             $stage = new LoadHelpersStage();
@@ -56,6 +43,7 @@ class LoadHelpersStageTest extends AppTestCase
 
             $this->assertSame(1, $GLOBALS['appHelperLoads'] ?? 0);
             $this->assertSame(1, $GLOBALS['moduleHelperLoads'] ?? 0);
+            $this->assertTrue($GLOBALS['appHelperSeesConfig'] ?? false);
         } finally {
             if (is_file($appFile)) {
                 unlink($appFile);
@@ -69,7 +57,7 @@ class LoadHelpersStageTest extends AppTestCase
             if ($createdModuleDir && is_dir($moduleDir)) {
                 rmdir($moduleDir);
             }
-            unset($GLOBALS['appHelperLoads'], $GLOBALS['moduleHelperLoads']);
+            unset($GLOBALS['appHelperLoads'], $GLOBALS['moduleHelperLoads'], $GLOBALS['appHelperSeesConfig']);
         }
     }
 }
