@@ -41,7 +41,8 @@ class HelpersAutoloadTest extends TestCase
             . ' echo json_encode(array_map("realpath", get_included_files()));');
 
         try {
-            $output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script));
+            // stderr too, so a failing child process shows its error in the assertion message
+            $output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>&1');
         } finally {
             unlink($script);
         }
