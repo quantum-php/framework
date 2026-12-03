@@ -52,6 +52,26 @@ class FigletTest extends AppTestCase
         $this->assertSame($expected, $actual);
     }
 
+    public function testRenderRemovesOnlyTheEndMarks(): void
+    {
+        $tempDir = sys_get_temp_dir() . DS;
+
+        // Height 2, no comment lines; every glyph is a hard blank, "A" has "@" in its art and "#" as end mark
+        $font = "flf2a\$ 2 1 4 0 0\n";
+
+        for ($code = 32; $code <= 126; $code++) {
+            $font .= chr($code) === 'A' ? "@A#\nA@##\n" : "\$#\n\$##\n";
+        }
+
+        file_put_contents($tempDir . 'endmarks.flf', $font);
+
+        $output = (new Figlet())->setFontDir($tempDir)->setFont('endmarks')->render('A ');
+
+        unlink($tempDir . 'endmarks.flf');
+
+        $this->assertSame("@A \nA@ \n", $output);
+    }
+
     public function testRenderThrowsWhenTheFontIsMissing(): void
     {
         $this->expectException(FileSystemException::class);

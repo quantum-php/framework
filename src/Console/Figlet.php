@@ -71,7 +71,10 @@ class Figlet
 
                 $position = (ord($character) - 32) * $height + 1 + $commentLines + $row;
 
-                $line .= str_replace(['@', $hardBlank, "\r", "\n"], ['', ' ', '', ''], (string) $lines[$position]);
+                // The last character of a row is its end mark, repeated on the glyph's last row
+                $glyphRow = rtrim((string) $lines[$position], "\r\n");
+
+                $line .= str_replace($hardBlank, ' ', rtrim($glyphRow, substr($glyphRow, -1)));
             }
 
             $output .= $line . "\n";
