@@ -11,7 +11,7 @@ declare(strict_types=1);
 namespace Quantum\Console\Commands;
 
 use Quantum\Console\CliCommand;
-use Povils\Figlet\Figlet;
+use Quantum\Console\Figlet;
 
 /**
  * Class VersionCommand
