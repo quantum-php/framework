@@ -141,6 +141,31 @@ class SendResponseStageTest extends AppTestCase
         $this->assertNotNull(request()->getUri());
     }
 
+    public function testSendResponseStageAppliesCorsOptionsWithTheRequestOfTheContext(): void
+    {
+        $request = new Request();
+        $request->create('GET', '/context/route');
+        $request->setHeader('Origin', 'https://a.test');
+
+        $config = new Config();
+        $config->set('cors', ['allowed_origins' => ['https://a.test']]);
+
+        $container = new DiContainer();
+        $container->set(Request::class, $request);
+        $container->set(Config::class, $config);
+
+        $webContext = new WebContext(new AppContext(PROJECT_ROOT, $container, AppType::WEB));
+        $webContext->setResponse(response()->html(''));
+
+        ob_start();
+        (new SendResponseStage())->process($webContext);
+        ob_end_clean();
+
+        $this->assertSame('https://a.test', response()->getHeader('Access-Control-Allow-Origin'));
+        $this->assertSame('Origin', response()->getHeader('Vary'));
+        $this->assertFalse(response()->hasHeader('allowed_origins'));
+    }
+
     private function prepareMatchedRequest(): void
     {
         request()->create('GET', '/test/am/tests');
