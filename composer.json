@@ -59,7 +59,7 @@
         "mockery/mockery": "^1.6",
         "mikey179/vfsstream": "^1.6",
         "rector/rector": "^2.3",
-        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan": ">=2.1 <2.4",
         "friendsofphp/php-cs-fixer": "^3.92"
     },
     "suggest": {
