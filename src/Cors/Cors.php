@@ -65,7 +65,7 @@ class Cors
 
         $origin = $request->getHeader('Origin');
 
-        if ($origin === null || !$this->isAllowedOrigin($origin, $cors)) {
+        if (!$this->isAllowedOrigin($origin, $cors)) {
             return;
         }
 
@@ -99,9 +99,10 @@ class Cors
     /**
      * @param array<mixed> $cors
      */
-    private function isAllowedOrigin(string $origin, array $cors): bool
+    private function isAllowedOrigin(?string $origin, array $cors): bool
     {
-        return $this->allowsAnyOrigin($cors) || in_array($origin, $this->list($cors, 'allowed_origins'), true);
+        // '*' answers every request the same way, with or without an Origin, so caches can share the answer
+        return $this->allowsAnyOrigin($cors) || ($origin !== null && in_array($origin, $this->list($cors, 'allowed_origins'), true));
     }
 
     /**
@@ -115,9 +116,9 @@ class Cors
     /**
      * @param array<mixed> $cors
      */
-    private function applyOrigin(Response $response, string $origin, array $cors, bool $credentials): void
+    private function applyOrigin(Response $response, ?string $origin, array $cors, bool $credentials): void
     {
-        $response->setHeader('Access-Control-Allow-Origin', $this->allowsAnyOrigin($cors) ? self::WILDCARD : $origin);
+        $response->setHeader('Access-Control-Allow-Origin', $this->allowsAnyOrigin($cors) ? self::WILDCARD : (string) $origin);
 
         if ($credentials) {
             $response->setHeader('Access-Control-Allow-Credentials', 'true');

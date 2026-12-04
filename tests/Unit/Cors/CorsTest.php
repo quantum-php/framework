@@ -54,13 +54,18 @@ class CorsTest extends AppTestCase
         $this->assertSame(['Vary' => 'Origin'], $response->allHeaders());
     }
 
-    public function testCorsSendsNoHeadersWithoutAnOrigin(): void
+    public function testCorsSendsAWildcardOriginWithoutAnOrigin(): void
     {
+        // With '*' the answer must not depend on the Origin, or a cache could serve it to a cross-origin request
         $response = $this->apply([
             'allowed_origins' => ['*'],
+            'exposed_headers' => ['X-Total'],
         ], $this->request('GET'));
 
-        $this->assertSame([], $response->allHeaders());
+        $this->assertSame([
+            'Access-Control-Allow-Origin' => '*',
+            'Access-Control-Expose-Headers' => 'X-Total',
+        ], $response->allHeaders());
     }
 
     public function testCorsSendsAWildcardOriginWithoutCredentials(): void
