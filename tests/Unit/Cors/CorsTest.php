@@ -2,6 +2,7 @@
 
 namespace Quantum\Tests\Unit\Cors;
 
+use Quantum\Cors\Exceptions\CorsException;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Config\Config;
 use Quantum\Http\Response;
@@ -10,19 +11,25 @@ use Quantum\Cors\Cors;
 
 class CorsTest extends AppTestCase
 {
-    public function testCorsAppliesTheHeaderMapAsBefore(): void
+    public function testCorsRejectsAHeaderNameAsKey(): void
     {
-        $response = $this->apply([
-            'Access-Control-Allow-Origin' => '*',
-            'Access-Control-Allow-Methods' => 'GET, POST',
-            'Access-Control-Allow-Credentials' => true,
-        ], $this->request('GET'));
+        $this->expectException(CorsException::class);
+        $this->expectExceptionMessage('The CORS option `Access-Control-Allow-Origin` is not supported');
 
-        $this->assertSame([
+        $this->apply([
             'Access-Control-Allow-Origin' => '*',
-            'Access-Control-Allow-Methods' => 'GET, POST',
-            'Access-Control-Allow-Credentials' => '1',
-        ], $response->allHeaders());
+        ], $this->request('GET'));
+    }
+
+    public function testCorsRejectsAnUnsupportedOptionNextToSupportedOnes(): void
+    {
+        $this->expectException(CorsException::class);
+        $this->expectExceptionMessage('The CORS option `allowed_origin` is not supported');
+
+        $this->apply([
+            'allowed_methods' => ['GET'],
+            'allowed_origin' => ['*'],
+        ], $this->request('GET'));
     }
 
     public function testCorsReflectsAnAllowedOrigin(): void

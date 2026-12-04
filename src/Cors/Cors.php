@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Quantum\Cors;
 
 use Quantum\Config\Exceptions\ConfigException;
+use Quantum\Cors\Exceptions\CorsException;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\Config\Config;
 use Quantum\Http\Response;
@@ -22,7 +23,6 @@ use ReflectionException;
  * Class Cors
  *
  * Sets the Cross-Origin Resource Sharing headers of a response from the `cors` config.
- * A config with none of the option keys is a map of header names to values, set on every response as before.
  *
  * @package Quantum\Cors
  */
@@ -40,7 +40,7 @@ class Cors
     private const WILDCARD = '*';
 
     /**
-     * @throws ConfigException|DiException|ReflectionException
+     * @throws ConfigException|CorsException|DiException|ReflectionException
      */
     public function apply(Request $request, Response $response, Config $config): void
     {
@@ -50,10 +50,7 @@ class Cors
 
         $cors = (array) $config->get('cors');
 
-        if (!$this->hasOptions($cors)) {
-            $this->applyHeaderMap($response, $cors);
-            return;
-        }
+        $this->validateConfig($cors);
 
         // Credentials for every website would let any of them read the user's data, so '*' never sends them
         $credentials = (bool) ($cors['supports_credentials'] ?? false) && !$this->allowsAnyOrigin($cors);
@@ -79,20 +76,16 @@ class Cors
     }
 
     /**
+     * Validates that the config has only the supported options
      * @param array<mixed> $cors
+     * @throws CorsException
      */
-    private function hasOptions(array $cors): bool
+    private function validateConfig(array $cors): void
     {
-        return array_intersect(self::OPTIONS, array_keys($cors)) !== [];
-    }
-
-    /**
-     * @param array<mixed> $cors
-     */
-    private function applyHeaderMap(Response $response, array $cors): void
-    {
-        foreach ($cors as $key => $value) {
-            $response->setHeader((string) $key, (string) $value);
+        foreach (array_keys($cors) as $option) {
+            if (!in_array($option, self::OPTIONS, true)) {
+                throw CorsException::optionNotSupported((string) $option);
+            }
         }
     }
 
