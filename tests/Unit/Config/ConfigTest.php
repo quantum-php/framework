@@ -14,6 +14,11 @@ class ConfigTest extends AppTestCase
 {
     private Config $config;
 
+    /**
+     * @var array<int, string>
+     */
+    private array $defaultFiles = [];
+
     public function setUp(): void
     {
         parent::setUp();
@@ -21,6 +26,15 @@ class ConfigTest extends AppTestCase
         config()->flush();
 
         $this->config = new Config();
+    }
+
+    public function tearDown(): void
+    {
+        foreach ($this->defaultFiles as $defaultFile) {
+            unlink($defaultFile);
+        }
+
+        parent::tearDown();
     }
 
     public function testConfigLoad(): void
@@ -398,5 +412,58 @@ class ConfigTest extends AppTestCase
         $this->config->flush();
 
         $this->assertSame([], $this->config->all());
+    }
+
+    public function testImportUsesTheDefaultFileWithoutAnApplicationFile(): void
+    {
+        $defaultFile = $this->defaultFile("<?php\n\nreturn ['source' => 'default'];\n");
+
+        $this->config->import(new Setup('config', 'package_default_probe', defaultFile: $defaultFile));
+
+        $this->assertSame('default', $this->config->get('package_default_probe.source'));
+    }
+
+    public function testSharedConfigReplacesTheDefaultFile(): void
+    {
+        $defaultFile = $this->defaultFile("<?php\n\nreturn ['name' => 'Default app', 'only_in_default' => true];\n");
+
+        $this->config->import(new Setup('config', 'app', defaultFile: $defaultFile));
+
+        $this->assertSame('Quantum PHP Framework', $this->config->get('app.name'));
+        $this->assertFalse($this->config->has('app.only_in_default'));
+    }
+
+    public function testModuleConfigReplacesTheDefaultFile(): void
+    {
+        $defaultFile = $this->defaultFile("<?php\n\nreturn ['only_in_default' => true];\n");
+
+        $this->config->import(new Setup('config', 'dependencies', module: 'Test', defaultFile: $defaultFile));
+
+        $this->assertSame(PostTransformer::class, $this->config->get('dependencies.' . TransformerInterface::class));
+        $this->assertFalse($this->config->has('dependencies.only_in_default'));
+    }
+
+    public function testImportIfExistsFindsTheDefaultFile(): void
+    {
+        $defaultFile = $this->defaultFile("<?php\n\nreturn ['source' => 'default'];\n");
+
+        $this->assertTrue($this->config->importIfExists(new Setup('config', 'package_default_probe', defaultFile: $defaultFile)));
+        $this->assertSame('default', $this->config->get('package_default_probe.source'));
+    }
+
+    public function testImportThrowsWhenTheDefaultFileIsMissing(): void
+    {
+        $this->expectException(ConfigException::class);
+
+        $this->config->import(new Setup('config', 'package_default_probe', defaultFile: sys_get_temp_dir() . DS . uniqid('missing_') . '.php'));
+    }
+
+    private function defaultFile(string $content): string
+    {
+        $defaultFile = sys_get_temp_dir() . DS . uniqid('config_default_') . '.php';
+        file_put_contents($defaultFile, $content);
+        $this->defaultFiles[] = $defaultFile;
+
+        return $defaultFile;
     }
 }
