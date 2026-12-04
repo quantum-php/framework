@@ -11,14 +11,13 @@ declare(strict_types=1);
 namespace Quantum\App\Adapters\Web\Stages\Runtime;
 
 use Quantum\Config\Exceptions\ConfigException;
+use Quantum\Cors\Exceptions\CorsException;
 use Quantum\App\Contracts\StageInterface;
 use Quantum\App\Adapters\Web\WebContext;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\App\AppContext;
-use Quantum\Config\Config;
-use Quantum\Http\Response;
 use Quantum\Http\Request;
-use Quantum\Config\Setup;
+use Quantum\Cors\Cors;
 use ReflectionException;
 use RuntimeException;
 use Exception;
@@ -40,7 +39,7 @@ class SendResponseStage implements StageInterface
 
     /**
      * @param WebContext $context
-     * @throws ConfigException|DiException|ReflectionException|Exception
+     * @throws ConfigException|CorsException|DiException|ReflectionException|Exception
      */
     public function process(AppContext $context): void
     {
@@ -51,24 +50,10 @@ class SendResponseStage implements StageInterface
                 throw new RuntimeException('The request has no response to send.');
             }
 
-            $this->handleCors($response, $context->getConfig());
+            (new Cors())->apply($context->getRequest(), $response, $context->getConfig());
             $response->send();
         } finally {
             $this->cleanupRequestState($context->getRequest());
-        }
-    }
-
-    /**
-     * @throws ConfigException|DiException|ReflectionException
-     */
-    private function handleCors(Response $response, Config $config): void
-    {
-        if (!$config->has('cors')) {
-            $config->import(new Setup('config', 'cors'));
-        }
-
-        foreach ($config->get('cors') as $key => $value) {
-            $response->setHeader($key, (string) $value);
         }
     }
 
