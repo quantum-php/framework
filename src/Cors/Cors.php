@@ -130,14 +130,18 @@ class Cors
     private function applyPreflight(Request $request, Response $response, array $cors, bool $credentials): void
     {
         $this->setList($response, 'Access-Control-Allow-Methods', $this->allowed(
+            $request,
+            $response,
             $this->list($cors, 'allowed_methods'),
-            $request->getHeader('Access-Control-Request-Method'),
+            'Access-Control-Request-Method',
             $credentials
         ));
 
         $this->setList($response, 'Access-Control-Allow-Headers', $this->allowed(
+            $request,
+            $response,
             $this->list($cors, 'allowed_headers'),
-            $request->getHeader('Access-Control-Request-Headers'),
+            'Access-Control-Request-Headers',
             true
         ));
 
@@ -148,13 +152,17 @@ class Cors
 
     /**
      * Sends the requested value back for '*' when a wildcard would not do: browsers read '*' literally
-     * in a request with credentials, and '*' in Access-Control-Allow-Headers never covers Authorization
+     * in a request with credentials, and '*' in Access-Control-Allow-Headers never covers Authorization.
+     * The answer then depends on that request header, so caches must keep them apart.
      * @param array<string> $allowed
      * @return array<string>
      */
-    private function allowed(array $allowed, ?string $requested, bool $reflectWildcard): array
+    private function allowed(Request $request, Response $response, array $allowed, string $requestHeader, bool $reflectWildcard): array
     {
         if ($reflectWildcard && in_array(self::WILDCARD, $allowed, true)) {
+            $this->addVary($response, $requestHeader);
+            $requested = $request->getHeader($requestHeader);
+
             return $requested !== null ? [$requested] : [];
         }
 
@@ -166,11 +174,11 @@ class Cors
         return $request->isMethod('OPTIONS') && $request->hasHeader('Access-Control-Request-Method');
     }
 
-    private function addVary(Response $response): void
+    private function addVary(Response $response, string $name = 'Origin'): void
     {
         $vary = $response->getHeader('Vary');
 
-        $response->setHeader('Vary', $vary === null || $vary === '' ? 'Origin' : $vary . ', Origin');
+        $response->setHeader('Vary', $vary === null || $vary === '' ? $name : $vary . ', ' . $name);
     }
 
     /**

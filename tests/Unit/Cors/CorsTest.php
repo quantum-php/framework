@@ -115,6 +115,7 @@ class CorsTest extends AppTestCase
         $this->assertSame('Content-Type, Authorization', $response->getHeader('Access-Control-Allow-Headers'));
         $this->assertSame('600', $response->getHeader('Access-Control-Max-Age'));
         $this->assertFalse($response->hasHeader('Access-Control-Expose-Headers'));
+        $this->assertSame('Origin', $response->getHeader('Vary'));
     }
 
     public function testCorsSendsPreflightHeadersOnlyToAPreflight(): void
@@ -153,6 +154,7 @@ class CorsTest extends AppTestCase
         ], $this->preflight('https://a.test', 'GET', 'Authorization, Content-Type'));
 
         $this->assertSame('Authorization, Content-Type', $response->getHeader('Access-Control-Allow-Headers'));
+        $this->assertSame('Access-Control-Request-Headers', $response->getHeader('Vary'));
     }
 
     public function testCorsReflectsTheRequestedMethodAndHeadersForWildcardsWithCredentials(): void
@@ -166,6 +168,7 @@ class CorsTest extends AppTestCase
 
         $this->assertSame('PUT', $response->getHeader('Access-Control-Allow-Methods'));
         $this->assertSame('X-Custom, Content-Type', $response->getHeader('Access-Control-Allow-Headers'));
+        $this->assertSame('Origin, Access-Control-Request-Method, Access-Control-Request-Headers', $response->getHeader('Vary'));
     }
 
     public function testCorsKeepsAnExistingVaryHeader(): void
