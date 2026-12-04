@@ -74,7 +74,7 @@ class Cors
         if ($this->isPreflight($request)) {
             $this->applyPreflight($request, $response, $cors, $credentials);
         } else {
-            $this->setList($response, 'Access-Control-Expose-Headers', $this->list($cors, 'exposed_headers'));
+            $this->setList($response, 'Access-Control-Expose-Headers', $this->exposedHeaders($cors, $credentials));
         }
     }
 
@@ -168,6 +168,18 @@ class Cors
         }
 
         return $allowed;
+    }
+
+    /**
+     * Browsers read '*' as a header named '*' when credentials are sent, so it is left out then
+     * @param array<mixed> $cors
+     * @return array<string>
+     */
+    private function exposedHeaders(array $cors, bool $credentials): array
+    {
+        $headers = $this->list($cors, 'exposed_headers');
+
+        return $credentials ? array_values(array_diff($headers, [self::WILDCARD])) : $headers;
     }
 
     private function isPreflight(Request $request): bool

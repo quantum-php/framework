@@ -123,6 +123,29 @@ class CorsTest extends AppTestCase
         $this->assertSame('Origin', $response->getHeader('Vary'));
     }
 
+    public function testCorsSendsNoWildcardExposedHeaderWithCredentials(): void
+    {
+        // Browsers read '*' as a header named '*' when credentials are sent
+        $response = $this->apply([
+            'allowed_origins' => ['https://a.test'],
+            'exposed_headers' => ['*', 'X-Total'],
+            'supports_credentials' => true,
+        ], $this->request('GET', 'https://a.test'));
+
+        $this->assertSame('X-Total', $response->getHeader('Access-Control-Expose-Headers'));
+    }
+
+    public function testCorsSendsNoExposedHeadersForOnlyAWildcardWithCredentials(): void
+    {
+        $response = $this->apply([
+            'allowed_origins' => ['https://a.test'],
+            'exposed_headers' => ['*'],
+            'supports_credentials' => true,
+        ], $this->request('GET', 'https://a.test'));
+
+        $this->assertFalse($response->hasHeader('Access-Control-Expose-Headers'));
+    }
+
     public function testCorsSendsPreflightHeadersOnlyToAPreflight(): void
     {
         $response = $this->apply([
