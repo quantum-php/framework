@@ -11,7 +11,6 @@ declare(strict_types=1);
 namespace Quantum\Cors;
 
 use Quantum\Config\Exceptions\ConfigException;
-use Quantum\Cors\Exceptions\CorsException;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\Config\Config;
 use Quantum\Http\Response;
@@ -41,7 +40,7 @@ class Cors
     private const WILDCARD = '*';
 
     /**
-     * @throws ConfigException|CorsException|DiException|ReflectionException
+     * @throws ConfigException|DiException|ReflectionException
      */
     public function apply(Request $request, Response $response, Config $config): void
     {
@@ -56,12 +55,8 @@ class Cors
             return;
         }
 
-        $credentials = (bool) ($cors['supports_credentials'] ?? false);
-
-        // Every website could read the user's data with their cookies
-        if ($credentials && $this->allowsAnyOrigin($cors)) {
-            throw CorsException::credentialsWithAnyOrigin();
-        }
+        // Credentials for every website would let any of them read the user's data, so '*' never sends them
+        $credentials = (bool) ($cors['supports_credentials'] ?? false) && !$this->allowsAnyOrigin($cors);
 
         // The answer depends on the Origin unless every origin gets the same one, so caches must keep them apart
         if (!$this->allowsAnyOrigin($cors)) {

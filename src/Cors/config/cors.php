@@ -18,7 +18,7 @@ return [
     'allowed_headers' => ['*'],
 
     /**
-     * Response headers the browser exposes to the calling script
+     * Response headers the browser exposes to the calling script ('*' works only without credentials)
      */
     'exposed_headers' => [],
 
@@ -28,7 +28,7 @@ return [
     'max_age' => null,
 
     /**
-     * Allows cookies and authorization headers; needs a list of origins, '*' is refused
+     * Allows cookies and authorization headers; needs a list of origins, '*' never sends them
      */
     'supports_credentials' => false,
 ];

@@ -11,14 +11,13 @@ declare(strict_types=1);
 namespace Quantum\App\Adapters\Web\Stages\Runtime;
 
 use Quantum\Config\Exceptions\ConfigException;
-use Quantum\Cors\Exceptions\CorsException;
 use Quantum\App\Contracts\StageInterface;
 use Quantum\App\Adapters\Web\WebContext;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\App\AppContext;
 use Quantum\Http\Request;
-use Quantum\Cors\Cors;
 use ReflectionException;
+use Quantum\Cors\Cors;
 use RuntimeException;
 use Exception;
 
@@ -39,7 +38,7 @@ class SendResponseStage implements StageInterface
 
     /**
      * @param WebContext $context
-     * @throws ConfigException|CorsException|DiException|ReflectionException|Exception
+     * @throws ConfigException|DiException|ReflectionException|Exception
      */
     public function process(AppContext $context): void
     {

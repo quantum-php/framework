@@ -2,7 +2,6 @@
 
 namespace Quantum\Tests\Unit\Cors;
 
-use Quantum\Cors\Exceptions\CorsException;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Config\Config;
 use Quantum\Http\Response;
@@ -74,15 +73,19 @@ class CorsTest extends AppTestCase
         $this->assertFalse($response->hasHeader('Vary'));
     }
 
-    public function testCorsRefusesCredentialsForAnyOrigin(): void
+    public function testCorsSendsNoCredentialsForAnyOrigin(): void
     {
-        $this->expectException(CorsException::class);
-        $this->expectExceptionMessage('The CORS config cannot combine `*` in `allowed_origins` with `supports_credentials`; list the allowed origins.');
-
-        $this->apply([
+        // Credentials for every website would let any of them read the user's data, so they are never sent with '*'
+        $response = $this->apply([
             'allowed_origins' => ['*'],
+            'allowed_methods' => ['*'],
             'supports_credentials' => true,
-        ], $this->request('GET', 'https://evil.test'));
+        ], $this->preflight('https://evil.test', 'PUT', 'Content-Type'));
+
+        $this->assertSame('*', $response->getHeader('Access-Control-Allow-Origin'));
+        $this->assertSame('*', $response->getHeader('Access-Control-Allow-Methods'));
+        $this->assertFalse($response->hasHeader('Access-Control-Allow-Credentials'));
+        $this->assertFalse($response->hasHeader('Vary'));
     }
 
     public function testCorsSendsCredentialsWithAListedOrigin(): void
