@@ -102,6 +102,8 @@ class WebAppAdapterTest extends AppTestCase
     public function testWebAppAdapterStartHandlesOptionsPreflight(): void
     {
         request()->create('OPTIONS', '/test/am/tests');
+        request()->setHeader('Origin', 'https://a.test');
+        request()->setHeader('Access-Control-Request-Method', 'GET');
 
         ob_start();
         $result = $this->webAppAdapter->start();

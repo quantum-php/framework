@@ -51,7 +51,7 @@ class SendResponseStageTest extends AppTestCase
 
         $this->assertTrue(config()->has('cors'));
         $this->assertSame('*', response()->getHeader('Access-Control-Allow-Origin'));
-        $this->assertSame('*', response()->getHeader('Access-Control-Allow-Methods'));
+        $this->assertFalse(response()->hasHeader('Access-Control-Allow-Methods'));
     }
 
     public function testSendResponseStageCleansUpRequestAfterSending(): void
@@ -120,7 +120,7 @@ class SendResponseStageTest extends AppTestCase
         $request->setMatchedRoute(new MatchedRoute(new Route(['GET'], '/context/route', 'TestController', 'tests'), []));
 
         $config = new Config();
-        $config->set('cors', ['X-Context-Cors' => 'yes']);
+        $config->set('cors', ['allowed_origins' => ['*'], 'exposed_headers' => ['X-Context-Cors']]);
 
         $container = new DiContainer();
         $container->set(Request::class, $request);
@@ -133,7 +133,7 @@ class SendResponseStageTest extends AppTestCase
         (new SendResponseStage())->process($webContext);
         ob_end_clean();
 
-        $this->assertSame('yes', response()->getHeader('X-Context-Cors'));
+        $this->assertSame('X-Context-Cors', response()->getHeader('Access-Control-Expose-Headers'));
         $this->assertFalse(config()->has('cors'));
         $this->assertNull($request->getMatchedRoute());
         $this->assertNull($request->getUri());

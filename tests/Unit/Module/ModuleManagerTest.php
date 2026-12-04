@@ -35,6 +35,8 @@ class ModuleManagerTest extends AppTestCase
 
         $this->assertEquals('api', $modules['Api']['prefix']);
 
+        $this->assertFalse($this->fs->exists(App::getBaseDir() . DS . 'modules' . DS . 'Api' . DS . 'config' . DS . 'cors.php'));
+
         $mainController = new \Quantum\Tests\_root\modules\Api\Controllers\MainController();
 
         $response = response();
