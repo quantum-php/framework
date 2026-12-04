@@ -168,4 +168,27 @@ class ConfigPublishCommandTest extends AppTestCase
         $this->assertStringContainsString('Could not publish the default config of `ResourceCache`', $tester->getDisplay());
         $this->assertStringNotContainsString('published to', $tester->getDisplay());
     }
+
+    public function testMakeDirectoriesStopsAtAMissingRoot(): void
+    {
+        $fs = Mockery::mock(fs(FileSystemType::LOCAL));
+        $fs->shouldReceive('isDirectory')->andReturn(false);
+        $fs->shouldReceive('makeDirectory')->never();
+
+        $command = new class ($fs) extends ConfigPublishCommand {
+            public function __construct(private readonly FileSystem $fileSystem)
+            {
+                parent::__construct();
+            }
+
+            protected function fs(): FileSystem
+            {
+                return $this->fileSystem;
+            }
+        };
+
+        $method = new ReflectionMethod(ConfigPublishCommand::class, 'makeDirectories');
+
+        $this->assertFalse($method->invoke($command, DS . 'missing' . DS . 'config'));
+    }
 }

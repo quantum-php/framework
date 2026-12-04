@@ -181,6 +181,10 @@ class ConfigPublishCommand extends CliCommand
             return true;
         }
 
+        if (dirname($dir) === $dir) {
+            return false;
+        }
+
         return $this->makeDirectories(dirname($dir)) && $this->fs()->makeDirectory($dir);
     }
 
