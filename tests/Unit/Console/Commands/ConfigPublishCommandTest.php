@@ -4,7 +4,11 @@ namespace Quantum\Tests\Unit\Console\Commands;
 
 use Symfony\Component\Console\Tester\CommandTester;
 use Quantum\Console\Commands\ConfigPublishCommand;
+use Quantum\Storage\Enums\FileSystemType;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Storage\FileSystem;
+use ReflectionMethod;
+use Mockery;
 
 class ConfigPublishCommandTest extends AppTestCase
 {
@@ -109,5 +113,59 @@ class ConfigPublishCommandTest extends AppTestCase
         $this->tester->execute(['package' => 'Console']);
 
         $this->assertStringContainsString('The package `Console` has no default config', $this->tester->getDisplay());
+    }
+
+    public function testPackageNameIgnoresCase(): void
+    {
+        unlink($this->sharedFile);
+
+        $this->tester->execute(['package' => 'resourcecache']);
+
+        $this->assertFileEquals($this->defaultFile, $this->sharedFile);
+        $this->assertStringContainsString('The default config of `ResourceCache` published', $this->tester->getDisplay());
+    }
+
+    public function testCreatesMissingParentFolders(): void
+    {
+        $baseDir = base_dir() . DS . 'var' . DS . 'tmp_publish_' . uniqid();
+        $targetDir = $baseDir . DS . 'shared' . DS . 'config';
+
+        try {
+            $method = new ReflectionMethod($this->command, 'copyConfigFiles');
+
+            $this->assertTrue($method->invoke($this->command, 'ResourceCache', $targetDir));
+            $this->assertFileEquals($this->defaultFile, $targetDir . DS . 'view_cache.php');
+        } finally {
+            @unlink($targetDir . DS . 'view_cache.php');
+            @rmdir($targetDir);
+            @rmdir($baseDir . DS . 'shared');
+            @rmdir($baseDir);
+        }
+    }
+
+    public function testReportsAnErrorWhenTheCopyFails(): void
+    {
+        unlink($this->sharedFile);
+
+        $fs = Mockery::mock(fs(FileSystemType::LOCAL));
+        $fs->shouldReceive('copy')->andReturn(false);
+
+        $command = new class ($fs) extends ConfigPublishCommand {
+            public function __construct(private readonly FileSystem $fileSystem)
+            {
+                parent::__construct();
+            }
+
+            protected function fs(): FileSystem
+            {
+                return $this->fileSystem;
+            }
+        };
+
+        $tester = new CommandTester($command);
+        $tester->execute(['package' => 'ResourceCache']);
+
+        $this->assertStringContainsString('Could not publish the default config of `ResourceCache`', $tester->getDisplay());
+        $this->assertStringNotContainsString('published to', $tester->getDisplay());
     }
 }

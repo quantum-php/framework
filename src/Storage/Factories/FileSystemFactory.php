@@ -133,6 +133,10 @@ class FileSystemFactory
     {
         $serviceClass = (string) config()->get('fs.' . $adapter . '.service');
 
+        if ($serviceClass === '') {
+            throw FileSystemException::missingConfig('fs.' . $adapter . '.service');
+        }
+
         /** @var class-string<\Quantum\Service\Service> $serviceClass */
         $tokenService = ServiceFactory::create($serviceClass);
 

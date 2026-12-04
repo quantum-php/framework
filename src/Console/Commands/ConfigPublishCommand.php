@@ -60,7 +60,7 @@ class ConfigPublishCommand extends CliCommand
      */
     public function exec(): void
     {
-        $package = (string) $this->getArgument('package');
+        $package = $this->packageName((string) $this->getArgument('package'));
         $module = (string) $this->getOption('module');
 
         if (!$this->packageHasConfig($package)) {
@@ -82,9 +82,27 @@ class ConfigPublishCommand extends CliCommand
             return;
         }
 
-        $this->copyConfigFiles($package, $targetDir);
+        if (!$this->copyConfigFiles($package, $targetDir)) {
+            $this->error('Could not publish the default config of `' . $package . '` to `' . $targetDir . '`');
+            return;
+        }
 
         $this->info('The default config of `' . $package . '` published to `' . $targetDir . '`');
+    }
+
+    /**
+     * Gets the real package name, matching it regardless of case
+     * @throws ConfigException|BaseException|DiException|ReflectionException
+     */
+    private function packageName(string $package): string
+    {
+        foreach ($this->fs()->listDirectory(dirname(__DIR__, 2)) ?: [] as $packageDir) {
+            if (strcasecmp($this->fs()->fileName($packageDir), $package) === 0) {
+                return $this->fs()->fileName($packageDir);
+            }
+        }
+
+        return $package;
     }
 
     /**
@@ -135,18 +153,35 @@ class ConfigPublishCommand extends CliCommand
     }
 
     /**
-     * Copies the package config files into the target folder
+     * Copies the package config files into the target folder, creating the folder when missing
      * @throws ConfigException|BaseException|DiException|ReflectionException
      */
-    private function copyConfigFiles(string $package, string $targetDir): void
+    private function copyConfigFiles(string $package, string $targetDir): bool
     {
-        if (!$this->fs()->isDirectory($targetDir)) {
-            $this->fs()->makeDirectory($targetDir);
+        if (!$this->makeDirectories($targetDir)) {
+            return false;
         }
 
         foreach ($this->packageConfigFiles($package) as $file) {
-            $this->fs()->copy($file, $targetDir . DS . $this->fs()->fileNameWithExtension($file));
+            if (!$this->fs()->copy($file, $targetDir . DS . $this->fs()->fileNameWithExtension($file))) {
+                return false;
+            }
         }
+
+        return true;
+    }
+
+    /**
+     * Creates the folder and its missing parent folders
+     * @throws ConfigException|BaseException|DiException|ReflectionException
+     */
+    private function makeDirectories(string $dir): bool
+    {
+        if ($this->fs()->isDirectory($dir)) {
+            return true;
+        }
+
+        return $this->makeDirectories(dirname($dir)) && $this->fs()->makeDirectory($dir);
     }
 
     /**
@@ -171,7 +206,7 @@ class ConfigPublishCommand extends CliCommand
      * Gets the local file system
      * @throws ConfigException|BaseException|DiException|ReflectionException
      */
-    private function fs(): FileSystem
+    protected function fs(): FileSystem
     {
         return fs(FileSystemType::LOCAL);
     }
