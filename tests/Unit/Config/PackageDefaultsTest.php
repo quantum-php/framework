@@ -14,6 +14,9 @@ use Quantum\Cache\Factories\CacheFactory;
 use Quantum\Lang\Factories\LangFactory;
 use Quantum\ResourceCache\ViewCache;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Http\Response;
+use Quantum\Http\Request;
+use Quantum\Cors\Cors;
 
 class PackageDefaultsTest extends AppTestCase
 {
@@ -56,6 +59,7 @@ class PackageDefaultsTest extends AppTestCase
         return [
             'cache' => ['Cache', 'cache'],
             'captcha' => ['Captcha', 'captcha'],
+            'cors' => ['Cors', 'cors'],
             'fs' => ['Storage', 'fs'],
             'lang' => ['Lang', 'lang'],
             'logging' => ['Logger', 'logging'],
@@ -75,6 +79,7 @@ class PackageDefaultsTest extends AppTestCase
         return [
             'cache' => ['cache', fn () => (new CacheFactory())->resolve()],
             'captcha' => ['captcha', fn () => (new CaptchaFactory())->resolve()],
+            'cors' => ['cors', fn () => (new Cors())->apply(new Request(), new Response(), config())],
             'fs' => ['fs', fn () => (new FileSystemFactory())->resolve()],
             'lang' => ['lang', fn () => (new LangFactory())->resolve()],
             'logging' => ['logging', fn () => (new LoggerFactory())->resolve()],
