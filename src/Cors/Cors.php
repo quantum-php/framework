@@ -1,0 +1,199 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Quantum PHP Framework
+ * An open-source software development framework for PHP
+ * @link https://quantumphp.io
+ */
+
+namespace Quantum\Cors;
+
+use Quantum\Config\Exceptions\ConfigException;
+use Quantum\Cors\Exceptions\CorsException;
+use Quantum\Di\Exceptions\DiException;
+use Quantum\Config\Config;
+use Quantum\Http\Response;
+use Quantum\Http\Request;
+use Quantum\Config\Setup;
+use ReflectionException;
+
+/**
+ * Class Cors
+ *
+ * Sets the Cross-Origin Resource Sharing headers of a response from the `cors` config.
+ * A config with none of the option keys is a map of header names to values, set on every response as before.
+ *
+ * @package Quantum\Cors
+ */
+class Cors
+{
+    private const OPTIONS = [
+        'allowed_origins',
+        'allowed_methods',
+        'allowed_headers',
+        'exposed_headers',
+        'max_age',
+        'supports_credentials',
+    ];
+
+    private const WILDCARD = '*';
+
+    /**
+     * @throws ConfigException|CorsException|DiException|ReflectionException
+     */
+    public function apply(Request $request, Response $response, Config $config): void
+    {
+        if (!$config->has('cors')) {
+            $config->import(new Setup('config', 'cors', defaultFile: __DIR__ . DS . 'config' . DS . 'cors.php'));
+        }
+
+        $cors = (array) $config->get('cors');
+
+        if (!$this->hasOptions($cors)) {
+            $this->applyHeaderMap($response, $cors);
+            return;
+        }
+
+        $credentials = (bool) ($cors['supports_credentials'] ?? false);
+
+        // Every website could read the user's data with their cookies
+        if ($credentials && $this->allowsAnyOrigin($cors)) {
+            throw CorsException::credentialsWithAnyOrigin();
+        }
+
+        // The answer depends on the Origin unless every origin gets the same one, so caches must keep them apart
+        if (!$this->allowsAnyOrigin($cors)) {
+            $this->addVary($response);
+        }
+
+        $origin = $request->getHeader('Origin');
+
+        if ($origin === null || !$this->isAllowedOrigin($origin, $cors)) {
+            return;
+        }
+
+        $this->applyOrigin($response, $origin, $cors, $credentials);
+
+        if ($this->isPreflight($request)) {
+            $this->applyPreflight($request, $response, $cors, $credentials);
+        } else {
+            $this->setList($response, 'Access-Control-Expose-Headers', $this->list($cors, 'exposed_headers'));
+        }
+    }
+
+    /**
+     * @param array<mixed> $cors
+     */
+    private function hasOptions(array $cors): bool
+    {
+        return array_intersect(self::OPTIONS, array_keys($cors)) !== [];
+    }
+
+    /**
+     * @param array<mixed> $cors
+     */
+    private function applyHeaderMap(Response $response, array $cors): void
+    {
+        foreach ($cors as $key => $value) {
+            $response->setHeader((string) $key, (string) $value);
+        }
+    }
+
+    /**
+     * @param array<mixed> $cors
+     */
+    private function isAllowedOrigin(string $origin, array $cors): bool
+    {
+        return $this->allowsAnyOrigin($cors) || in_array($origin, $this->list($cors, 'allowed_origins'), true);
+    }
+
+    /**
+     * @param array<mixed> $cors
+     */
+    private function allowsAnyOrigin(array $cors): bool
+    {
+        return in_array(self::WILDCARD, $this->list($cors, 'allowed_origins'), true);
+    }
+
+    /**
+     * @param array<mixed> $cors
+     */
+    private function applyOrigin(Response $response, string $origin, array $cors, bool $credentials): void
+    {
+        $response->setHeader('Access-Control-Allow-Origin', $this->allowsAnyOrigin($cors) ? self::WILDCARD : $origin);
+
+        if ($credentials) {
+            $response->setHeader('Access-Control-Allow-Credentials', 'true');
+        }
+    }
+
+    /**
+     * @param array<mixed> $cors
+     */
+    private function applyPreflight(Request $request, Response $response, array $cors, bool $credentials): void
+    {
+        $this->setList($response, 'Access-Control-Allow-Methods', $this->allowed(
+            $this->list($cors, 'allowed_methods'),
+            $request->getHeader('Access-Control-Request-Method'),
+            $credentials
+        ));
+
+        $this->setList($response, 'Access-Control-Allow-Headers', $this->allowed(
+            $this->list($cors, 'allowed_headers'),
+            $request->getHeader('Access-Control-Request-Headers'),
+            true
+        ));
+
+        if (isset($cors['max_age'])) {
+            $response->setHeader('Access-Control-Max-Age', (string) $cors['max_age']);
+        }
+    }
+
+    /**
+     * Sends the requested value back for '*' when a wildcard would not do: browsers read '*' literally
+     * in a request with credentials, and '*' in Access-Control-Allow-Headers never covers Authorization
+     * @param array<string> $allowed
+     * @return array<string>
+     */
+    private function allowed(array $allowed, ?string $requested, bool $reflectWildcard): array
+    {
+        if ($reflectWildcard && in_array(self::WILDCARD, $allowed, true)) {
+            return $requested !== null ? [$requested] : [];
+        }
+
+        return $allowed;
+    }
+
+    private function isPreflight(Request $request): bool
+    {
+        return $request->isMethod('OPTIONS') && $request->hasHeader('Access-Control-Request-Method');
+    }
+
+    private function addVary(Response $response): void
+    {
+        $vary = $response->getHeader('Vary');
+
+        $response->setHeader('Vary', $vary === null || $vary === '' ? 'Origin' : $vary . ', Origin');
+    }
+
+    /**
+     * @param array<string> $values
+     */
+    private function setList(Response $response, string $header, array $values): void
+    {
+        if ($values !== []) {
+            $response->setHeader($header, implode(', ', $values));
+        }
+    }
+
+    /**
+     * @param array<mixed> $cors
+     * @return array<string>
+     */
+    private function list(array $cors, string $key): array
+    {
+        return array_map(strval(...), array_values((array) ($cors[$key] ?? [])));
+    }
+}
