@@ -71,7 +71,7 @@ class FileSystemFactory
     public function resolve(?string $adapter = null): FileSystem
     {
         if (!config()->has('fs')) {
-            config()->import(new Setup('config', 'fs'));
+            config()->import(new Setup('config', 'fs', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'fs.php'));
         }
 
         $adapter ??= config()->get('fs.default');
@@ -132,6 +132,10 @@ class FileSystemFactory
     private function createTokenService(string $adapter): TokenServiceInterface
     {
         $serviceClass = (string) config()->get('fs.' . $adapter . '.service');
+
+        if ($serviceClass === '') {
+            throw FileSystemException::missingConfig('fs.' . $adapter . '.service');
+        }
 
         /** @var class-string<\Quantum\Service\Service> $serviceClass */
         $tokenService = ServiceFactory::create($serviceClass);

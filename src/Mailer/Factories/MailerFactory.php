@@ -65,7 +65,7 @@ class MailerFactory
     public function resolve(?string $adapter = null): Mailer
     {
         if (!config()->has('mailer')) {
-            config()->import(new Setup('config', 'mailer'));
+            config()->import(new Setup('config', 'mailer', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'mailer.php'));
         }
 
         $adapter ??= config()->get('mailer.default');

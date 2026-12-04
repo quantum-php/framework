@@ -126,6 +126,12 @@ class Config implements ConfigInterface
             return $filePath;
         }
 
+        $filePath = $setup->getDefaultFile();
+
+        if ($filePath !== null && file_exists($filePath)) {
+            return $filePath;
+        }
+
         return null;
     }
 }

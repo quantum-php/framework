@@ -5,6 +5,7 @@ namespace Quantum\Tests\Unit\Console\Commands;
 use Quantum\Console\Commands\ResourceCacheClearCommand;
 use Symfony\Component\Console\Tester\CommandTester;
 use Quantum\Tests\Unit\AppTestCase;
+use ReflectionProperty;
 use ReflectionMethod;
 
 class ResourceCacheClearCommandTest extends AppTestCase
@@ -120,5 +121,26 @@ class ResourceCacheClearCommandTest extends AppTestCase
         $this->assertStringContainsString('Resource cache cleared successfully.', $this->tester->getDisplay());
 
         @rmdir($cacheDir);
+    }
+
+    public function testImportConfigFallsBackWithoutViewCacheFile(): void
+    {
+        $sharedFile = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'view_cache.php';
+        $hiddenFile = $sharedFile . '.hidden';
+
+        rename($sharedFile, $hiddenFile);
+
+        try {
+            config()->delete('view_cache');
+
+            $method = new ReflectionMethod($this->command, 'importConfig');
+            $method->invoke($this->command);
+
+            $cacheDir = new ReflectionProperty($this->command, 'cacheDir');
+
+            $this->assertSame(base_dir() . DS . 'cache', $cacheDir->getValue($this->command));
+        } finally {
+            rename($hiddenFile, $sharedFile);
+        }
     }
 }

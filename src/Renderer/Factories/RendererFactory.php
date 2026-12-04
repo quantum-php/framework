@@ -57,7 +57,7 @@ class RendererFactory
     public function resolve(?string $adapter = null): Renderer
     {
         if (!config()->has('view')) {
-            config()->import(new Setup('config', 'view'));
+            config()->import(new Setup('config', 'view', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'view.php'));
         }
 
         $adapter ??= config()->get('view.default');

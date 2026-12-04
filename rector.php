@@ -20,4 +20,6 @@ return RectorConfig::configure()
     ])
     ->withSkip([
         ClassPropertyAssignToConstructorPromotionRector::class,
+        // Package default config files are copied into applications, which choose strict_types themselves
+        __DIR__ . '/src/*/config/*',
     ]);
