@@ -57,7 +57,7 @@ class RateLimiterFactory
     public function resolve(?string $adapter = null): RateLimiter
     {
         if (!config()->has('rate_limit')) {
-            config()->import(new Setup('config', 'rate_limit'));
+            config()->import(new Setup('config', 'rate_limit', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'rate_limit.php'));
         }
 
         $adapter ??= (string) config()->get('rate_limit.default', RateLimitType::FILE);

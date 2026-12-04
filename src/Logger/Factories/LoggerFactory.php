@@ -60,7 +60,7 @@ class LoggerFactory
     public function resolve(?string $adapter = null): Logger
     {
         if (!config()->has('logging')) {
-            config()->import(new Setup('config', 'logging'));
+            config()->import(new Setup('config', 'logging', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'logging.php'));
         }
 
         $isDebug = is_debug_mode();

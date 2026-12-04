@@ -61,7 +61,7 @@ class CacheFactory
     public function resolve(?string $adapter = null): Cache
     {
         if (!config()->has('cache')) {
-            config()->import(new Setup('config', 'cache'));
+            config()->import(new Setup('config', 'cache', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'cache.php'));
         }
 
         $adapter ??= config()->get('cache.default');

@@ -53,6 +53,16 @@ class FileSystemFactoryTest extends AppTestCase
         $this->assertInstanceOf(GoogleDriveFileSystemAdapter::class, $fs->getAdapter());
     }
 
+    public function testFileSystemFactoryCloudAdapterWithoutServiceThrowsMissingConfig(): void
+    {
+        config()->set('fs.dropbox', ['params' => ['app_key' => '', 'app_secret' => '']]);
+
+        $this->expectException(FileSystemException::class);
+        $this->expectExceptionMessage('Could not load config `fs.dropbox.service` properly.');
+
+        (new FileSystemFactory())->resolve(FileSystemType::DROPBOX);
+    }
+
     public function testFileSystemFactoryInvalidTypeAdapter(): void
     {
         $this->expectException(FileSystemException::class);

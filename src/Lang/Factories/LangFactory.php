@@ -62,7 +62,7 @@ class LangFactory
     public function resolve(?string $adapter = null): Lang
     {
         if (!config()->has('lang')) {
-            config()->import(new Setup('config', 'lang'));
+            config()->import(new Setup('config', 'lang', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'lang.php'));
         }
 
         $supported = (array) config()->get('lang.supported');

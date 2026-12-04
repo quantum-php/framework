@@ -57,7 +57,7 @@ class SessionFactory
     public function resolve(?string $adapter = null): Session
     {
         if (!config()->has('session')) {
-            config()->import(new Setup('config', 'session'));
+            config()->import(new Setup('config', 'session', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'session.php'));
         }
 
         $adapter ??= config()->get('session.default');
