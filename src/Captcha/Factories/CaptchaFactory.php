@@ -61,7 +61,7 @@ class CaptchaFactory
     public function resolve(?string $adapter = null): Captcha
     {
         if (!config()->has('captcha')) {
-            config()->import(new Setup('config', 'captcha'));
+            config()->import(new Setup('config', 'captcha', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'captcha.php'));
         }
 
         $adapter ??= config()->get('captcha.default');

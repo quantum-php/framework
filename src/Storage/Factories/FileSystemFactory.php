@@ -71,7 +71,7 @@ class FileSystemFactory
     public function resolve(?string $adapter = null): FileSystem
     {
         if (!config()->has('fs')) {
-            config()->import(new Setup('config', 'fs'));
+            config()->import(new Setup('config', 'fs', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'fs.php'));
         }
 
         $adapter ??= config()->get('fs.default');

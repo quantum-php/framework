@@ -121,8 +121,9 @@ class ResourceCacheClearCommand extends CliCommand
      */
     private function importConfig(): void
     {
+        // The command has its own fallback below, so the config file is optional
         if (!config()->has('view_cache')) {
-            config()->import(new Setup('config', 'view_cache'));
+            config()->importIfExists(new Setup('config', 'view_cache'));
         }
 
         $this->cacheDir = base_dir() . DS . config()->get('view_cache.cache_dir', 'cache');
