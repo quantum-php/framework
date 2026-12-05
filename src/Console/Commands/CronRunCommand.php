@@ -100,7 +100,9 @@ class CronRunCommand extends CliCommand
 
         $this->output('');
 
-        if ($stats['executed'] > 0) {
+        if ($stats['failed'] > 0) {
+            $this->error('✗ Some tasks failed');
+        } elseif ($stats['executed'] > 0) {
             $this->info('✓ Tasks completed successfully');
         } elseif ($stats['total'] === 0) {
             $this->comment('No tasks found in cron directory');

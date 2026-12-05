@@ -3,6 +3,7 @@
 namespace Quantum\Tests\Unit\Console\Commands;
 
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Console\Command\Command;
 use Quantum\Console\Commands\OpenApiCommand;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Router\RouteCollection;
@@ -62,6 +63,7 @@ class OpenApiCommandTest extends AppTestCase
             ]);
 
             $this->assertStringContainsString('The module `MissingModule` not found', $tester->getDisplay());
+            $this->assertSame(Command::FAILURE, $tester->getStatusCode());
         } finally {
             if ($indexCssExisted) {
                 $this->fs->put($indexCssPath, $indexCssBackup);

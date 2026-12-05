@@ -6,6 +6,7 @@ use Quantum\Tests\_root\shared\Commands\TestCommand;
 use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Console\Helper\HelperSet;
+use Symfony\Component\Console\Command\Command;
 use Quantum\Tests\Unit\AppTestCase;
 use RuntimeException;
 
@@ -104,6 +105,32 @@ class CliCommandTest extends AppTestCase
         $this->assertTrue($this->command->confirm('Confirm action'));
     }
 
+    public function testCommandWithoutAnErrorExitsWithSuccess(): void
+    {
+        $this->tester->execute([]);
+
+        $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
+    }
+
+    public function testCommandThatReportsAnErrorExitsWithFailure(): void
+    {
+        $tester = new CommandTester($this->createFailingCommand());
+
+        $tester->execute(['--force' => true]);
+
+        $this->assertSame(Command::FAILURE, $tester->getStatusCode());
+    }
+
+    public function testReusedCommandForgetsThePreviousFailure(): void
+    {
+        $tester = new CommandTester($this->createFailingCommand());
+
+        $tester->execute(['--force' => true]);
+        $tester->execute([]);
+
+        $this->assertSame(Command::SUCCESS, $tester->getStatusCode());
+    }
+
     public function testResolveInputThrowsWhenNotSet(): void
     {
         $command = new TestCommand();
@@ -122,5 +149,20 @@ class CliCommandTest extends AppTestCase
         $this->expectExceptionMessage('Output is not set.');
 
         $command->output('test');
+    }
+
+    /**
+     * A command that reports an error when --force is given
+     */
+    private function createFailingCommand(): TestCommand
+    {
+        return new class () extends TestCommand {
+            public function exec(): void
+            {
+                if ($this->getOption('force')) {
+                    $this->error('error message');
+                }
+            }
+        };
     }
 }
