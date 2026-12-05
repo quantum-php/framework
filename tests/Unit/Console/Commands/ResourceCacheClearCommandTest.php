@@ -212,6 +212,43 @@ class ResourceCacheClearCommandTest extends AppTestCase
         }
     }
 
+    public function testExecFailsWhenTheParentOfTheCacheDirectoryIsMissing(): void
+    {
+        config()->set('view_cache', ['cache_dir' => 'tmp_parent_' . uniqid() . DS . 'cache']);
+
+        $this->tester->execute(['--all' => true]);
+
+        $this->assertStringContainsString('Cache directory does not exist or is not accessible.', $this->tester->getDisplay());
+        $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
+    }
+
+    public function testExecFailsWhenTheParentOfTheCacheDirectoryCannotBeEntered(): void
+    {
+        $parentName = 'tmp_parent_' . uniqid();
+
+        config()->set('view_cache', ['cache_dir' => $parentName . DS . 'cache']);
+
+        $parent = base_dir() . DS . $parentName;
+        mkdir($parent . DS . 'cache', 0777, true);
+        chmod($parent, 0000);
+        clearstatcache();
+
+        try {
+            if (is_dir($parent . DS . '.')) {
+                $this->markTestSkipped('A folder cannot be locked here.');
+            }
+
+            $this->tester->execute(['--all' => true]);
+
+            $this->assertStringContainsString('Cache directory does not exist or is not accessible.', $this->tester->getDisplay());
+            $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
+        } finally {
+            chmod($parent, 0777);
+            rmdir($parent . DS . 'cache');
+            rmdir($parent);
+        }
+    }
+
     public function testImportConfigFallsBackWithoutViewCacheFile(): void
     {
         $sharedFile = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'view_cache.php';

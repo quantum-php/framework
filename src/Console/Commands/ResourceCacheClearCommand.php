@@ -90,7 +90,7 @@ class ResourceCacheClearCommand extends CliCommand
         }
 
         if (!$fs->isDirectory($this->cacheDir)) {
-            if ($fs->exists($this->cacheDir) || is_link($this->cacheDir)) {
+            if ($fs->exists($this->cacheDir) || is_link($this->cacheDir) || !$fs->isDirectory(dirname($this->cacheDir) . DS . '.')) {
                 $this->error('Cache directory does not exist or is not accessible.');
                 return;
             }
