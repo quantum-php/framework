@@ -7,6 +7,7 @@ use Symfony\Component\Console\Tester\CommandTester;
 use Quantum\Environment\Exceptions\EnvException;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Helper\HelperSet;
+use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Application;
 use Quantum\Console\Commands\EnvCommand;
 use Quantum\Tests\Unit\AppTestCase;
@@ -73,6 +74,7 @@ class EnvCommandTest extends AppTestCase
 
             $this->assertStringContainsString('Operation was canceled!', $this->tester->getDisplay());
             $this->assertSame("ORIGINAL=1\n", file_get_contents($envFile));
+            $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
         } finally {
             chdir($workingDirectory);
             $this->removeFile($envFile);
@@ -316,6 +318,7 @@ class EnvCommandTest extends AppTestCase
             $output = $this->tester->getDisplay();
             $this->assertStringContainsString('.env.example file not found', $output);
             $this->assertStringNotContainsString('.env is successfully generated', $output);
+            $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
         } finally {
             if ($existed && file_exists($backup)) {
                 rename($backup, $envExample);

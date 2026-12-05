@@ -4,6 +4,7 @@ namespace Quantum\Tests\Unit\Console\Commands;
 
 use Symfony\Component\Console\Tester\CommandTester;
 use Quantum\Console\Commands\ConfigPublishCommand;
+use Symfony\Component\Console\Command\Command;
 use Quantum\Storage\Enums\FileSystemType;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Storage\FileSystem;
@@ -64,6 +65,7 @@ class ConfigPublishCommandTest extends AppTestCase
 
         $this->assertFileEquals($this->defaultFile, $this->sharedFile);
         $this->assertStringContainsString('published', $this->tester->getDisplay());
+        $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
     }
 
     public function testPublishesTheDefaultIntoAModule(): void
@@ -82,6 +84,7 @@ class ConfigPublishCommandTest extends AppTestCase
 
         $this->assertSame("<?php\n\nreturn ['edited' => true];\n", file_get_contents($this->sharedFile));
         $this->assertStringContainsString('already exists, use -y to overwrite', $this->tester->getDisplay());
+        $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
     }
 
     public function testOverwritesAnExistingFileWithYes(): void
@@ -99,6 +102,7 @@ class ConfigPublishCommandTest extends AppTestCase
 
         $this->assertStringContainsString('The module `Missing` not found', $this->tester->getDisplay());
         $this->assertDirectoryDoesNotExist(PROJECT_ROOT . DS . 'modules' . DS . 'Missing');
+        $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
     }
 
     public function testFailsForAnUnknownPackage(): void
@@ -106,6 +110,7 @@ class ConfigPublishCommandTest extends AppTestCase
         $this->tester->execute(['package' => 'Unknown']);
 
         $this->assertStringContainsString('The package `Unknown` has no default config', $this->tester->getDisplay());
+        $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
     }
 
     public function testFailsForAPackageWithoutConfig(): void
@@ -167,6 +172,7 @@ class ConfigPublishCommandTest extends AppTestCase
 
         $this->assertStringContainsString('Could not publish the default config of `ResourceCache`', $tester->getDisplay());
         $this->assertStringNotContainsString('published to', $tester->getDisplay());
+        $this->assertSame(Command::FAILURE, $tester->getStatusCode());
     }
 
     public function testMakeDirectoriesStopsAtAMissingRoot(): void

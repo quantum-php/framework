@@ -4,9 +4,16 @@ namespace Quantum\Tests\Unit\Console\Commands;
 
 use Quantum\Console\Commands\ResourceCacheClearCommand;
 use Symfony\Component\Console\Tester\CommandTester;
+use Quantum\Storage\Factories\FileSystemFactory;
+use Symfony\Component\Console\Command\Command;
+use Quantum\Storage\Enums\FileSystemType;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Storage\FileSystem;
+use Quantum\Config\Setup;
 use ReflectionProperty;
 use ReflectionMethod;
+use Quantum\Di\Di;
+use Mockery;
 
 class ResourceCacheClearCommandTest extends AppTestCase
 {
@@ -51,6 +58,7 @@ class ResourceCacheClearCommandTest extends AppTestCase
 
         $output = $this->tester->getDisplay();
         $this->assertStringContainsString('Please specify at least one of the following options', $output);
+        $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
 
         @rmdir($cacheDir);
     }
@@ -119,8 +127,89 @@ class ResourceCacheClearCommandTest extends AppTestCase
 
         $this->assertFileDoesNotExist($cacheDir . DS . 'a.cache');
         $this->assertStringContainsString('Resource cache cleared successfully.', $this->tester->getDisplay());
+        $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
 
         @rmdir($cacheDir);
+    }
+
+    public function testExecSucceedsWhenThereIsNoCacheDirectory(): void
+    {
+        config()->set('view_cache', ['cache_dir' => 'tmp_cache_' . uniqid()]);
+
+        $this->tester->execute(['--all' => true]);
+
+        $this->assertStringContainsString('there is nothing to clear', $this->tester->getDisplay());
+        $this->assertStringNotContainsString('Resource cache cleared successfully.', $this->tester->getDisplay());
+        $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
+    }
+
+    public function testExecRequiresAnOptionWithoutACacheDirectory(): void
+    {
+        config()->set('view_cache', ['cache_dir' => 'tmp_cache_' . uniqid()]);
+
+        $this->tester->execute([]);
+
+        $this->assertStringContainsString('Please specify at least one of the following options', $this->tester->getDisplay());
+        $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
+    }
+
+    public function testExecFailsWhenTheCachePathIsAFile(): void
+    {
+        config()->set('view_cache', ['cache_dir' => 'tmp_cache_' . uniqid()]);
+
+        $cachePath = base_dir() . DS . config()->get('view_cache.cache_dir');
+        file_put_contents($cachePath, 'value');
+
+        try {
+            $this->tester->execute(['--all' => true]);
+
+            $this->assertStringContainsString('Cache directory does not exist or is not accessible.', $this->tester->getDisplay());
+            $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
+            $this->assertFileExists($cachePath);
+        } finally {
+            unlink($cachePath);
+        }
+    }
+
+    public function testExecClearsTheLocalCacheWhenTheDefaultStorageIsACloudAdapter(): void
+    {
+        config()->set('view_cache', ['cache_dir' => 'tmp_cache_' . uniqid()]);
+
+        $cacheDir = base_dir() . DS . config()->get('view_cache.cache_dir');
+        mkdir($cacheDir, 0777, true);
+        file_put_contents($cacheDir . DS . 'a.cache', 'value');
+
+        $this->useCloudDefaultStorage();
+
+        try {
+            $this->tester->execute(['--all' => true]);
+
+            $this->assertFileDoesNotExist($cacheDir . DS . 'a.cache');
+            $this->assertStringContainsString('Resource cache cleared successfully.', $this->tester->getDisplay());
+        } finally {
+            @unlink($cacheDir . DS . 'a.cache');
+            @rmdir($cacheDir);
+        }
+    }
+
+    public function testExecFailsWhenTheCacheLinkHasNoTarget(): void
+    {
+        config()->set('view_cache', ['cache_dir' => 'tmp_cache_' . uniqid()]);
+
+        $cachePath = base_dir() . DS . config()->get('view_cache.cache_dir');
+
+        if (!@symlink($cachePath . '_missing', $cachePath)) {
+            $this->markTestSkipped('Symbolic links cannot be created here.');
+        }
+
+        try {
+            $this->tester->execute(['--all' => true]);
+
+            $this->assertStringContainsString('Cache directory does not exist or is not accessible.', $this->tester->getDisplay());
+            $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
+        } finally {
+            unlink($cachePath);
+        }
     }
 
     public function testImportConfigFallsBackWithoutViewCacheFile(): void
@@ -142,5 +231,29 @@ class ResourceCacheClearCommandTest extends AppTestCase
         } finally {
             rename($hiddenFile, $sharedFile);
         }
+    }
+
+    /**
+     * Makes a cloud storage the default one, which knows nothing about local paths
+     */
+    private function useCloudDefaultStorage(): void
+    {
+        if (!config()->has('fs')) {
+            config()->import(new Setup('config', 'fs'));
+        }
+
+        config()->set('fs.default', FileSystemType::DROPBOX);
+
+        $cloudStorage = Mockery::mock(FileSystem::class);
+        $cloudStorage->shouldReceive('isDirectory', 'exists')->andReturn(false);
+
+        if (!Di::isRegistered(FileSystemFactory::class)) {
+            Di::register(FileSystemFactory::class);
+        }
+
+        $factory = Di::get(FileSystemFactory::class);
+        $instances = $this->getPrivateProperty($factory, 'instances');
+
+        $this->setPrivateProperty($factory, 'instances', [FileSystemType::DROPBOX => $cloudStorage] + $instances);
     }
 }
