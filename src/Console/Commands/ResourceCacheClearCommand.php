@@ -12,6 +12,7 @@ namespace Quantum\Console\Commands;
 
 use Quantum\Storage\Factories\FileSystemFactory;
 use Quantum\Config\Exceptions\ConfigException;
+use Quantum\Storage\Enums\FileSystemType;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\Storage\FileSystem;
@@ -72,7 +73,7 @@ class ResourceCacheClearCommand extends CliCommand
      */
     public function exec(): void
     {
-        $fs = FileSystemFactory::get();
+        $fs = FileSystemFactory::get(FileSystemType::LOCAL);
 
         try {
             $this->importConfig();
@@ -89,7 +90,7 @@ class ResourceCacheClearCommand extends CliCommand
         }
 
         if (!$fs->isDirectory($this->cacheDir)) {
-            if ($fs->exists($this->cacheDir)) {
+            if ($fs->exists($this->cacheDir) || is_link($this->cacheDir)) {
                 $this->error('Cache directory does not exist or is not accessible.');
                 return;
             }
