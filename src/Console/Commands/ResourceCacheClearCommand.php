@@ -193,6 +193,11 @@ class ResourceCacheClearCommand extends CliCommand
     {
         $entries = $fs->glob($dir . DS . '*');
 
+        // Hidden files of the cache root, such as .gitkeep, belong to the application
+        if ($dir !== $this->cacheDir) {
+            $entries = array_merge($entries, $this->hiddenEntries($fs, $dir));
+        }
+
         foreach ($entries as $entry) {
             if ($fs->isDirectory($entry)) {
                 $this->removeFilesFromDirectory($fs, $entry);
@@ -206,5 +211,16 @@ class ResourceCacheClearCommand extends CliCommand
                 $fs->remove($entry);
             }
         }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function hiddenEntries(FileSystem $fs, string $dir): array
+    {
+        return array_values(array_filter(
+            $fs->glob($dir . DS . '.*') ?: [],
+            static fn (string $entry): bool => !in_array($fs->fileNameWithExtension($entry), ['.', '..'], true)
+        ));
     }
 }

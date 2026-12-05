@@ -249,6 +249,68 @@ class ResourceCacheClearCommandTest extends AppTestCase
         }
     }
 
+    public function testExecClearsHiddenEntriesBelowTheCacheRoot(): void
+    {
+        $cacheDir = $this->createCache(['composer/.htaccess', 'test/.hidden/nested.cache']);
+
+        try {
+            $this->tester->execute(['--all' => true]);
+
+            $this->assertStringContainsString('Resource cache cleared successfully.', $this->tester->getDisplay());
+            $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
+            $this->assertDirectoryDoesNotExist($cacheDir . DS . 'composer');
+            $this->assertDirectoryDoesNotExist($cacheDir . DS . 'test');
+        } finally {
+            $this->removeCache($cacheDir);
+        }
+    }
+
+    public function testExecKeepsHiddenFilesOfTheCacheRoot(): void
+    {
+        $cacheDir = $this->createCache(['.gitkeep', 'a.cache']);
+
+        try {
+            $this->tester->execute(['--all' => true]);
+
+            $this->assertFileExists($cacheDir . DS . '.gitkeep');
+            $this->assertFileDoesNotExist($cacheDir . DS . 'a.cache');
+        } finally {
+            $this->removeCache($cacheDir);
+        }
+    }
+
+    public function testExecClearsHiddenFilesOfAType(): void
+    {
+        $cacheDir = $this->createCache(['views/test/.hidden', 'views/.hidden']);
+
+        try {
+            $this->tester->execute(['--type' => 'views']);
+
+            $this->assertFileDoesNotExist($cacheDir . DS . 'views' . DS . '.hidden');
+            $this->assertDirectoryDoesNotExist($cacheDir . DS . 'views' . DS . 'test');
+            $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
+        } finally {
+            $this->removeCache($cacheDir);
+        }
+    }
+
+    public function testExecClearsHiddenFilesOfAModule(): void
+    {
+        $cacheDir = $this->createCache(['views/test/.hidden', 'views/test/a.cache']);
+
+        $this->setPrivateProperty($this->command, 'modules', ['test']);
+
+        try {
+            $this->tester->execute(['--module' => 'Test']);
+
+            $this->assertFileDoesNotExist($cacheDir . DS . 'views' . DS . 'test' . DS . '.hidden');
+            $this->assertFileDoesNotExist($cacheDir . DS . 'views' . DS . 'test' . DS . 'a.cache');
+            $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
+        } finally {
+            $this->removeCache($cacheDir);
+        }
+    }
+
     public function testImportConfigFallsBackWithoutViewCacheFile(): void
     {
         $sharedFile = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'view_cache.php';
@@ -292,5 +354,41 @@ class ResourceCacheClearCommandTest extends AppTestCase
         $instances = $this->getPrivateProperty($factory, 'instances');
 
         $this->setPrivateProperty($factory, 'instances', [FileSystemType::DROPBOX => $cloudStorage] + $instances);
+    }
+
+    /**
+     * Makes a cache directory holding the given files
+     * @param array<int, string> $files
+     */
+    private function createCache(array $files): string
+    {
+        config()->set('view_cache', ['cache_dir' => 'tmp_cache_' . uniqid()]);
+
+        $cacheDir = base_dir() . DS . config()->get('view_cache.cache_dir');
+
+        foreach ($files as $file) {
+            $path = $cacheDir . DS . str_replace('/', DS, $file);
+
+            if (!is_dir(dirname($path))) {
+                mkdir(dirname($path), 0777, true);
+            }
+
+            file_put_contents($path, 'value');
+        }
+
+        return $cacheDir;
+    }
+
+    private function removeCache(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+
+        foreach (array_diff(scandir($dir), ['.', '..']) as $item) {
+            is_dir($dir . DS . $item) ? $this->removeCache($dir . DS . $item) : unlink($dir . DS . $item);
+        }
+
+        rmdir($dir);
     }
 }
