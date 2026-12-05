@@ -189,6 +189,35 @@ class CronRunCommandTest extends AppTestCase
         $output = $tester->getDisplay();
 
         $this->assertStringContainsString('Failed: 1', $output);
+        $this->assertStringContainsString('Some tasks failed', $output);
+        $this->assertStringNotContainsString('No tasks were due to run', $output);
+        $this->assertSame(Command::FAILURE, $tester->getStatusCode());
+    }
+
+    public function testCommandFailsWhenOneOfTheDueTasksFails(): void
+    {
+        $this->createTaskFile('passing-task.php', [
+            'name' => 'passing-task',
+            'expression' => '* * * * *',
+        ]);
+
+        $this->createTaskFile('failing-task.php', [
+            'name' => 'failing-task',
+            'expression' => '* * * * *',
+            'body' => "throw new \\Exception('Task failed');",
+        ]);
+
+        $command = new CronRunCommand();
+        $tester = new CommandTester($command);
+
+        $tester->execute(['--path' => $this->cronDirectory]);
+
+        $output = $tester->getDisplay();
+
+        $this->assertStringContainsString('Executed: 1', $output);
+        $this->assertStringContainsString('Some tasks failed', $output);
+        $this->assertStringNotContainsString('Tasks completed successfully', $output);
+        $this->assertSame(Command::FAILURE, $tester->getStatusCode());
     }
 
     public function testCommandFailsWhenTheSpecificTaskFails(): void
