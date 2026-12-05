@@ -56,6 +56,18 @@ class RouteListCommandTest extends AppTestCase
         $this->assertSame(Command::FAILURE, $tester->getStatusCode());
     }
 
+    public function testExecSucceedsForAModuleWithoutRoutes(): void
+    {
+        $tester = new CommandTester($this->command);
+        $tester->execute([
+            '--module' => 'meme',
+        ]);
+
+        $this->assertStringContainsString('The module has no routes', $tester->getDisplay());
+        $this->assertStringNotContainsString('The module is not found', $tester->getDisplay());
+        $this->assertSame(Command::SUCCESS, $tester->getStatusCode());
+    }
+
     public function testExecUsesPreBoundRouteCollection(): void
     {
         if (!Di::has(RouteCollection::class)) {
