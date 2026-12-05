@@ -2,6 +2,7 @@
 
 namespace Quantum\Tests\Unit\Console\Commands;
 
+use Quantum\Storage\Adapters\Local\LocalFileSystemAdapter;
 use Quantum\Console\Commands\ResourceCacheClearCommand;
 use Symfony\Component\Console\Tester\CommandTester;
 use Quantum\Storage\Factories\FileSystemFactory;
@@ -337,14 +338,83 @@ class ResourceCacheClearCommandTest extends AppTestCase
         }
     }
 
-    public function testRemovingFilesSurvivesAFailedListing(): void
+    public function testExecRemovesWindowsJunctionsWithoutTouchingTheirTargets(): void
     {
-        $fs = Mockery::mock(FileSystem::class);
-        $fs->shouldReceive('glob')->andReturn(false);
-        $fs->shouldReceive('remove')->never();
+        if (PHP_OS_FAMILY !== 'Windows') {
+            $this->markTestSkipped('Junctions exist only on Windows.');
+        }
 
-        $method = new ReflectionMethod($this->command, 'removeFilesFromDirectory');
-        $this->assertNull($method->invoke($this->command, $fs, base_dir() . DS . 'tmp_unreadable'));
+        $cacheDir = $this->createCache(['views/a.cache']);
+
+        $target = $cacheDir . '_target';
+        mkdir($target);
+        file_put_contents($target . DS . 'data.txt', 'value');
+        file_put_contents($target . DS . '.env', 'value');
+
+        $junctions = [$cacheDir . DS . 'views' . DS . 'junction', $cacheDir . DS . 'views' . DS . '.junction'];
+
+        try {
+            foreach ($junctions as $junction) {
+                exec('cmd /c mklink /J ' . escapeshellarg($junction) . ' ' . escapeshellarg($target), $output, $code);
+                $this->assertSame(0, $code);
+            }
+
+            $this->tester->execute(['--all' => true]);
+
+            $this->assertFileExists($target . DS . 'data.txt');
+            $this->assertFileExists($target . DS . '.env');
+            $this->assertDirectoryDoesNotExist($cacheDir . DS . 'views');
+            $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
+        } finally {
+            foreach ($junctions as $junction) {
+                // removes the junction itself, if the command left it
+                @rmdir($junction);
+            }
+
+            $this->removeCache($cacheDir);
+            $this->removeCache($target);
+        }
+    }
+
+    public function testExecReportsAFolderThatCannotBeListed(): void
+    {
+        $this->assertFailedListingIsReported('*', 1);
+    }
+
+    public function testExecReportsHiddenEntriesThatCannotBeListed(): void
+    {
+        $this->assertFailedListingIsReported('.*', 1);
+    }
+
+    public function testExecReportsAFailedEmptinessCheck(): void
+    {
+        $this->assertFailedListingIsReported('*', 2);
+    }
+
+    public function testExecReportsAFolderThatCannotBeRead(): void
+    {
+        $cacheDir = $this->createCache(['views/a.cache']);
+        $unreadable = $cacheDir . DS . 'views';
+
+        // glob() returns no entries, not false, for a folder it cannot read
+        $adapter = Mockery::mock(LocalFileSystemAdapter::class)->makePartial();
+        $adapter->shouldReceive('isReadable')->andReturnUsing(fn (string $path): bool => $path !== $unreadable);
+        $adapter->shouldReceive('glob')->andReturnUsing(function (string $pattern) use ($unreadable) {
+            return dirname($pattern) === $unreadable ? [] : glob($pattern);
+        });
+        $adapter->shouldReceive('removeDirectory')->never();
+
+        $this->useLocalAdapter($adapter);
+
+        try {
+            $this->tester->execute(['--type' => 'views']);
+
+            $this->assertStringContainsString('Unable to read the directory', $this->tester->getDisplay());
+            $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
+            $this->assertFileExists($unreadable . DS . 'a.cache');
+        } finally {
+            $this->removeCache($cacheDir);
+        }
     }
 
     public function testImportConfigFallsBackWithoutViewCacheFile(): void
@@ -390,6 +460,41 @@ class ResourceCacheClearCommandTest extends AppTestCase
         $instances = $this->getPrivateProperty($factory, 'instances');
 
         $this->setPrivateProperty($factory, 'instances', [FileSystemType::DROPBOX => $cloudStorage] + $instances);
+    }
+
+    /**
+     * Fails the given listing of the views folder, which has to be reported and keep the folder
+     */
+    private function assertFailedListingIsReported(string $mask, int $failingCall): void
+    {
+        $cacheDir = $this->createCache(['views/a.cache']);
+        $failing = $cacheDir . DS . 'views' . DS . $mask;
+        $calls = 0;
+
+        $adapter = Mockery::mock(LocalFileSystemAdapter::class)->makePartial();
+        $adapter->shouldReceive('glob')->andReturnUsing(function (string $pattern) use ($failing, $failingCall, &$calls) {
+            return $pattern === $failing && ++$calls === $failingCall ? false : glob($pattern);
+        });
+        $adapter->shouldReceive('removeDirectory')->never();
+
+        $this->useLocalAdapter($adapter);
+
+        try {
+            $this->tester->execute(['--all' => true]);
+
+            $this->assertStringContainsString('Unable to read the directory', $this->tester->getDisplay());
+            $this->assertStringNotContainsString('Resource cache cleared successfully.', $this->tester->getDisplay());
+            $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
+            $this->assertDirectoryExists($cacheDir . DS . 'views');
+        } finally {
+            $this->removeCache($cacheDir);
+        }
+    }
+
+    private function useLocalAdapter(LocalFileSystemAdapter $adapter): void
+    {
+        FileSystemFactory::get(FileSystemType::LOCAL);
+        $this->setPrivateProperty(Di::get(FileSystemFactory::class), 'instances', [FileSystemType::LOCAL => new FileSystem($adapter)]);
     }
 
     /**
