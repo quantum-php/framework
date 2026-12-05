@@ -126,6 +126,45 @@ class ResourceCacheClearCommandTest extends AppTestCase
         @rmdir($cacheDir);
     }
 
+    public function testExecSucceedsWhenThereIsNoCacheDirectory(): void
+    {
+        config()->set('view_cache', ['cache_dir' => 'tmp_cache_' . uniqid()]);
+
+        $this->tester->execute(['--all' => true]);
+
+        $this->assertStringContainsString('there is nothing to clear', $this->tester->getDisplay());
+        $this->assertStringNotContainsString('Resource cache cleared successfully.', $this->tester->getDisplay());
+        $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
+    }
+
+    public function testExecRequiresAnOptionWithoutACacheDirectory(): void
+    {
+        config()->set('view_cache', ['cache_dir' => 'tmp_cache_' . uniqid()]);
+
+        $this->tester->execute([]);
+
+        $this->assertStringContainsString('Please specify at least one of the following options', $this->tester->getDisplay());
+        $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
+    }
+
+    public function testExecFailsWhenTheCachePathIsAFile(): void
+    {
+        config()->set('view_cache', ['cache_dir' => 'tmp_cache_' . uniqid()]);
+
+        $cachePath = base_dir() . DS . config()->get('view_cache.cache_dir');
+        file_put_contents($cachePath, 'value');
+
+        try {
+            $this->tester->execute(['--all' => true]);
+
+            $this->assertStringContainsString('Cache directory does not exist or is not accessible.', $this->tester->getDisplay());
+            $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
+            $this->assertFileExists($cachePath);
+        } finally {
+            unlink($cachePath);
+        }
+    }
+
     public function testImportConfigFallsBackWithoutViewCacheFile(): void
     {
         $sharedFile = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'view_cache.php';

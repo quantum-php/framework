@@ -83,18 +83,25 @@ class ResourceCacheClearCommand extends CliCommand
             return;
         }
 
+        if (!$this->module && !$this->type && empty($this->getOption('all'))) {
+            $this->error('Please specify at least one of the following options: --all, --module=moduleName or --type=typeName!');
+            return;
+        }
+
         if (!$fs->isDirectory($this->cacheDir)) {
-            $this->error('Cache directory does not exist or is not accessible.');
+            if ($fs->exists($this->cacheDir)) {
+                $this->error('Cache directory does not exist or is not accessible.');
+                return;
+            }
+
+            $this->comment('The cache directory does not exist, there is nothing to clear.');
             return;
         }
 
         if ($this->module || $this->type) {
             $this->clearResourceModuleAndType($fs, $this->module, $this->type);
-        } elseif (!empty($this->getOption('all'))) {
-            $this->removeFilesFromDirectory($fs, $this->cacheDir);
         } else {
-            $this->error('Please specify at least one of the following options: --all, --module=moduleName or --type=typeName!');
-            return;
+            $this->removeFilesFromDirectory($fs, $this->cacheDir);
         }
 
         $this->info('Resource cache cleared successfully.');
