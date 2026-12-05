@@ -4,6 +4,7 @@ namespace Quantum\Tests\Unit\Console\Commands;
 
 use Quantum\Console\Commands\ResourceCacheClearCommand;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Console\Command\Command;
 use Quantum\Tests\Unit\AppTestCase;
 use ReflectionProperty;
 use ReflectionMethod;
@@ -51,6 +52,7 @@ class ResourceCacheClearCommandTest extends AppTestCase
 
         $output = $this->tester->getDisplay();
         $this->assertStringContainsString('Please specify at least one of the following options', $output);
+        $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
 
         @rmdir($cacheDir);
     }
@@ -119,6 +121,7 @@ class ResourceCacheClearCommandTest extends AppTestCase
 
         $this->assertFileDoesNotExist($cacheDir . DS . 'a.cache');
         $this->assertStringContainsString('Resource cache cleared successfully.', $this->tester->getDisplay());
+        $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
 
         @rmdir($cacheDir);
     }

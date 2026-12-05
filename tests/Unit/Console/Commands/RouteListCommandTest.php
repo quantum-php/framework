@@ -3,6 +3,7 @@
 namespace Quantum\Tests\Unit\Console\Commands;
 
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Console\Command\Command;
 use Quantum\Console\Commands\RouteListCommand;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Router\RouteCollection;
@@ -52,6 +53,7 @@ class RouteListCommandTest extends AppTestCase
         ]);
 
         $this->assertStringContainsString('The module is not found', $tester->getDisplay());
+        $this->assertSame(Command::FAILURE, $tester->getStatusCode());
     }
 
     public function testExecUsesPreBoundRouteCollection(): void

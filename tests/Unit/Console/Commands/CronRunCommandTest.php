@@ -3,6 +3,7 @@
 namespace Quantum\Tests\Unit\Console\Commands;
 
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Console\Command\Command;
 use Quantum\Console\Commands\CronRunCommand;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Cron\CronLock;
@@ -141,6 +142,7 @@ class CronRunCommandTest extends AppTestCase
         $output = $tester->getDisplay();
 
         $this->assertStringContainsString('not found', $output);
+        $this->assertSame(Command::FAILURE, $tester->getStatusCode());
     }
 
     public function testCommandDisplaysStatistics(): void
@@ -187,6 +189,26 @@ class CronRunCommandTest extends AppTestCase
         $output = $tester->getDisplay();
 
         $this->assertStringContainsString('Failed: 1', $output);
+    }
+
+    public function testCommandFailsWhenTheSpecificTaskFails(): void
+    {
+        $this->createTaskFile('failing-task.php', [
+            'name' => 'failing-task',
+            'expression' => '* * * * *',
+            'body' => "throw new \\Exception('Task failed');",
+        ]);
+
+        $command = new CronRunCommand();
+        $tester = new CommandTester($command);
+
+        $tester->execute([
+            '--path' => $this->cronDirectory,
+            '--task' => 'failing-task',
+        ]);
+
+        $this->assertStringContainsString("Task 'failing-task' failed", $tester->getDisplay());
+        $this->assertSame(Command::FAILURE, $tester->getStatusCode());
     }
 
     public function testCommandShortOptions(): void
@@ -255,6 +277,7 @@ class CronRunCommandTest extends AppTestCase
 
         $output = $tester->getDisplay();
         $this->assertStringContainsString('Locked: 1', $output);
+        $this->assertSame(Command::SUCCESS, $tester->getStatusCode());
 
         $lock->release();
     }
@@ -271,6 +294,7 @@ class CronRunCommandTest extends AppTestCase
 
         $output = $tester->getDisplay();
         $this->assertStringContainsString('Unexpected error', $output);
+        $this->assertSame(Command::FAILURE, $tester->getStatusCode());
     }
 
     private function createTaskFile(string $filename, array $definition): void
