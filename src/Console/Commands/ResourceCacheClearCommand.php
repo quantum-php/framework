@@ -189,28 +189,31 @@ class ResourceCacheClearCommand extends CliCommand
             $dir = $dir . DS . strtolower($type);
         }
 
-        if ($moduleName) {
-            if (!$type) {
-                $dir = $dir . DS . '*';
-            }
-
-            $dir = $dir . DS . strtolower($moduleName);
+        if (!$moduleName) {
+            $this->removeFilesFromDirectory($fs, $dir);
+            return;
         }
 
-        $this->removeFilesFromDirectory($fs, $dir);
+        if (!$type) {
+            $dir = $dir . DS . '*';
+        }
+
+        foreach ($this->listEntries($fs, $dir . DS . strtolower($moduleName)) as $moduleDir) {
+            $this->removeFilesFromDirectory($fs, $moduleDir);
+        }
     }
 
     private function removeFilesFromDirectory(FileSystem $fs, string $dir): void
     {
         $entries = $this->listEntries($fs, $dir . DS . '*');
 
-        // Hidden files and folders of the cache root, such as .gitkeep, belong to the application
-        if ($dir !== $this->cacheDir) {
+        // Hidden files and folders of the cache root, such as .gitkeep, or of a linked folder are not cache files
+        if ($dir !== $this->cacheDir && !$this->isDirectoryLink($fs, $dir)) {
             $entries = array_merge($entries, $this->hiddenEntries($fs, $dir));
         }
 
         foreach ($entries as $entry) {
-            if ($fs->isDirectory($entry) && (is_link($entry) || $this->isJunction($entry))) {
+            if ($this->isDirectoryLink($fs, $entry)) {
                 $this->removeDirectoryLink($fs, $entry);
             } elseif ($fs->isDirectory($entry)) {
                 $this->removeFilesFromDirectory($fs, $entry);
@@ -224,6 +227,14 @@ class ResourceCacheClearCommand extends CliCommand
                 $fs->remove($entry);
             }
         }
+    }
+
+    /**
+     * Tells whether the path is a link to a folder, a Windows junction included
+     */
+    private function isDirectoryLink(FileSystem $fs, string $path): bool
+    {
+        return $fs->isDirectory($path) && (is_link($path) || $this->isJunction($path));
     }
 
     /**

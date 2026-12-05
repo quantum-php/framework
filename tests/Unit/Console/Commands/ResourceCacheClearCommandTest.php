@@ -393,28 +393,27 @@ class ResourceCacheClearCommandTest extends AppTestCase
 
     public function testExecReportsAFolderThatCannotBeRead(): void
     {
-        $cacheDir = $this->createCache(['views/a.cache']);
-        $unreadable = $cacheDir . DS . 'views';
+        $this->assertUnreadableFolderIsReported(['--type' => 'views'], 'views');
+    }
 
-        // glob() returns no entries, not false, for a folder it cannot read
-        $adapter = Mockery::mock(LocalFileSystemAdapter::class)->makePartial();
-        $adapter->shouldReceive('isReadable')->andReturnUsing(fn (string $path): bool => $path !== $unreadable);
-        $adapter->shouldReceive('glob')->andReturnUsing(function (string $pattern) use ($unreadable) {
-            return dirname($pattern) === $unreadable ? [] : glob($pattern);
-        });
-        $adapter->shouldReceive('removeDirectory')->never();
+    public function testExecKeepsTheHiddenFilesOfALinkedType(): void
+    {
+        $this->assertLinkedFolderKeepsItsHiddenFiles(['--type' => 'views'], 'views');
+    }
 
-        $this->useLocalAdapter($adapter);
+    public function testExecKeepsTheHiddenFilesOfALinkedModule(): void
+    {
+        $this->assertLinkedFolderKeepsItsHiddenFiles(['--module' => 'Test'], 'views/test');
+    }
 
-        try {
-            $this->tester->execute(['--type' => 'views']);
+    public function testExecKeepsTheHiddenFilesOfALinkedModuleOfAType(): void
+    {
+        $this->assertLinkedFolderKeepsItsHiddenFiles(['--type' => 'views', '--module' => 'Test'], 'views/test');
+    }
 
-            $this->assertStringContainsString('Unable to read the directory', $this->tester->getDisplay());
-            $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
-            $this->assertFileExists($unreadable . DS . 'a.cache');
-        } finally {
-            $this->removeCache($cacheDir);
-        }
+    public function testExecReportsAModuleFolderThatCannotBeRead(): void
+    {
+        $this->assertUnreadableFolderIsReported(['--module' => 'Test'], 'views/test');
     }
 
     public function testImportConfigFallsBackWithoutViewCacheFile(): void
@@ -486,6 +485,90 @@ class ResourceCacheClearCommandTest extends AppTestCase
             $this->assertStringNotContainsString('Resource cache cleared successfully.', $this->tester->getDisplay());
             $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
             $this->assertDirectoryExists($cacheDir . DS . 'views');
+        } finally {
+            $this->removeCache($cacheDir);
+        }
+    }
+
+    /**
+     * Clears a cache folder that is a link, which has to keep the hidden files of its target
+     * @param array<string, string> $input
+     */
+    private function assertLinkedFolderKeepsItsHiddenFiles(array $input, string $linked): void
+    {
+        $cacheDir = $this->createCache(['asserts/a.cache']);
+        $link = $cacheDir . DS . str_replace('/', DS, $linked);
+        $target = $cacheDir . '_target';
+
+        mkdir($target . DS . 'sub', 0777, true);
+
+        foreach (['.env', 'data.cache', 'sub' . DS . '.hidden', 'sub' . DS . 'a.cache'] as $file) {
+            file_put_contents($target . DS . $file, 'value');
+        }
+
+        if (!is_dir(dirname($link))) {
+            mkdir(dirname($link), 0777, true);
+        }
+
+        try {
+            $this->linkFolder($target, $link);
+            $this->setPrivateProperty($this->command, 'modules', ['test']);
+
+            $this->tester->execute($input);
+
+            $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
+            $this->assertFileExists($target . DS . '.env');
+            $this->assertFileDoesNotExist($target . DS . 'data.cache');
+            $this->assertDirectoryDoesNotExist($target . DS . 'sub');
+            $this->assertDirectoryExists($link);
+        } finally {
+            // removes the link itself: a junction with rmdir(), a symbolic link with unlink()
+            PHP_OS_FAMILY === 'Windows' ? @rmdir($link) : @unlink($link);
+
+            $this->removeCache($cacheDir);
+            $this->removeCache($target);
+        }
+    }
+
+    /**
+     * Links a folder: a junction on Windows, which needs no special rights, a symbolic link elsewhere
+     */
+    private function linkFolder(string $target, string $link): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            exec('cmd /c mklink /J ' . escapeshellarg($link) . ' ' . escapeshellarg($target), $output, $code);
+            $this->assertSame(0, $code);
+        } elseif (!@symlink($target, $link)) {
+            $this->markTestSkipped('Symbolic links cannot be created here.');
+        }
+    }
+
+    /**
+     * Clears a cache with an unreadable folder, which has to be reported and left as it is
+     * @param array<string, string> $input
+     */
+    private function assertUnreadableFolderIsReported(array $input, string $folder): void
+    {
+        $cacheDir = $this->createCache([$folder . '/a.cache']);
+        $unreadable = $cacheDir . DS . str_replace('/', DS, $folder);
+
+        // glob() returns no entries, not false, for a folder it cannot read
+        $adapter = Mockery::mock(LocalFileSystemAdapter::class)->makePartial();
+        $adapter->shouldReceive('isReadable')->andReturnUsing(fn (string $path): bool => $path !== $unreadable);
+        $adapter->shouldReceive('glob')->andReturnUsing(function (string $pattern) use ($unreadable) {
+            return dirname($pattern) === $unreadable ? [] : glob($pattern);
+        });
+        $adapter->shouldReceive('removeDirectory')->never();
+
+        $this->useLocalAdapter($adapter);
+        $this->setPrivateProperty($this->command, 'modules', ['test']);
+
+        try {
+            $this->tester->execute($input);
+
+            $this->assertStringContainsString('Unable to read the directory', $this->tester->getDisplay());
+            $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
+            $this->assertFileExists($unreadable . DS . 'a.cache');
         } finally {
             $this->removeCache($cacheDir);
         }
