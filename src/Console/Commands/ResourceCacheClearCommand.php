@@ -191,15 +191,17 @@ class ResourceCacheClearCommand extends CliCommand
 
     private function removeFilesFromDirectory(FileSystem $fs, string $dir): void
     {
-        $entries = $fs->glob($dir . DS . '*');
+        $entries = $fs->glob($dir . DS . '*') ?: [];
 
-        // Hidden files of the cache root, such as .gitkeep, belong to the application
+        // Hidden files and folders of the cache root, such as .gitkeep, belong to the application
         if ($dir !== $this->cacheDir) {
             $entries = array_merge($entries, $this->hiddenEntries($fs, $dir));
         }
 
         foreach ($entries as $entry) {
-            if ($fs->isDirectory($entry)) {
+            if (is_link($entry) && $fs->isDirectory($entry)) {
+                $this->removeDirectoryLink($fs, $entry);
+            } elseif ($fs->isDirectory($entry)) {
                 $this->removeFilesFromDirectory($fs, $entry);
 
                 if ($fs->fileName($entry) !== config()->get('view_cache.cache_dir', 'cache') &&
@@ -211,6 +213,15 @@ class ResourceCacheClearCommand extends CliCommand
                 $fs->remove($entry);
             }
         }
+    }
+
+    /**
+     * Removes a link to a folder, leaving its target untouched
+     */
+    private function removeDirectoryLink(FileSystem $fs, string $link): void
+    {
+        // Windows removes a folder link with rmdir(), other systems with unlink()
+        PHP_OS_FAMILY === 'Windows' ? $fs->removeDirectory($link) : $fs->remove($link);
     }
 
     /**

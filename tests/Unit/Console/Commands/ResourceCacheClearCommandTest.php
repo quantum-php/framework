@@ -311,6 +311,42 @@ class ResourceCacheClearCommandTest extends AppTestCase
         }
     }
 
+    public function testExecRemovesFolderLinksWithoutTouchingTheirTargets(): void
+    {
+        $cacheDir = $this->createCache(['views/a.cache']);
+
+        $target = $cacheDir . '_target';
+        mkdir($target);
+        file_put_contents($target . DS . 'data.txt', 'value');
+        file_put_contents($target . DS . '.env', 'value');
+
+        try {
+            if (!@symlink($target, $cacheDir . DS . 'views' . DS . 'link') || !@symlink($target, $cacheDir . DS . 'views' . DS . '.link')) {
+                $this->markTestSkipped('Symbolic links cannot be created here.');
+            }
+
+            $this->tester->execute(['--all' => true]);
+
+            $this->assertFileExists($target . DS . 'data.txt');
+            $this->assertFileExists($target . DS . '.env');
+            $this->assertDirectoryDoesNotExist($cacheDir . DS . 'views');
+            $this->assertSame(Command::SUCCESS, $this->tester->getStatusCode());
+        } finally {
+            $this->removeCache($cacheDir);
+            $this->removeCache($target);
+        }
+    }
+
+    public function testRemovingFilesSurvivesAFailedListing(): void
+    {
+        $fs = Mockery::mock(FileSystem::class);
+        $fs->shouldReceive('glob')->andReturn(false);
+        $fs->shouldReceive('remove')->never();
+
+        $method = new ReflectionMethod($this->command, 'removeFilesFromDirectory');
+        $this->assertNull($method->invoke($this->command, $fs, base_dir() . DS . 'tmp_unreadable'));
+    }
+
     public function testImportConfigFallsBackWithoutViewCacheFile(): void
     {
         $sharedFile = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'view_cache.php';
@@ -386,7 +422,9 @@ class ResourceCacheClearCommandTest extends AppTestCase
         }
 
         foreach (array_diff(scandir($dir), ['.', '..']) as $item) {
-            is_dir($dir . DS . $item) ? $this->removeCache($dir . DS . $item) : unlink($dir . DS . $item);
+            $path = $dir . DS . $item;
+
+            is_dir($path) && !is_link($path) ? $this->removeCache($path) : unlink($path);
         }
 
         rmdir($dir);
