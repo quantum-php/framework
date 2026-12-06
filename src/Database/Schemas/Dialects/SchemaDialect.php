@@ -39,13 +39,16 @@ abstract class SchemaDialect implements SchemaDialectInterface
      */
     public function createTable(Table $table): array
     {
-        $definitions = array_filter([$this->columnsSql($table), $this->keysSql($table, '')]);
+        $definitions = array_filter([$this->columnsSql($table), $this->keysSql($table, '', $this->tableKeyTypes())]);
 
         if ($definitions === []) {
             return [];
         }
 
-        return ['CREATE TABLE ' . $this->quote($table->getName()) . ' (' . implode(', ', $definitions) . ');'];
+        return [
+            'CREATE TABLE ' . $this->quote($table->getName()) . ' (' . implode(', ', $definitions) . ');',
+            ...$this->indexStatements($table),
+        ];
     }
 
     /**
@@ -53,7 +56,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
      */
     public function alterTable(Table $table): array
     {
-        $changes = array_filter([$this->columnsSql($table), $this->keysSql($table, 'ADD '), $this->dropIndexesSql($table)]);
+        $changes = array_filter([$this->columnsSql($table), $this->keysSql($table, 'ADD ', Key::cases()), $this->dropIndexesSql($table)]);
 
         if ($changes === []) {
             return [];
@@ -140,6 +143,24 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
+     * Gets the key types that CREATE TABLE writes inside the table definition
+     * @return array<int, Key>
+     */
+    protected function tableKeyTypes(): array
+    {
+        return Key::cases();
+    }
+
+    /**
+     * Builds the statements that create indexes after CREATE TABLE
+     * @return array<int, string>
+     */
+    protected function indexStatements(Table $table): array
+    {
+        return [];
+    }
+
+    /**
      * Builds the column definitions of the table
      */
     private function columnsSql(Table $table): string
@@ -158,20 +179,27 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
-     * Builds the primary key and the index keys of the table
+     * Builds the primary key and the index keys of the given types
+     * @param array<int, Key> $types
      */
-    private function keysSql(Table $table, string $prefix): string
+    private function keysSql(Table $table, string $prefix, array $types): string
     {
         $keys = $this->keys($table);
         $sql = [];
 
-        if (isset($keys[Key::PRIMARY->value])) {
-            $columns = array_map(fn (array $key): string => $this->quote($key['column']), $keys[Key::PRIMARY->value]);
-            $sql[] = $prefix . 'PRIMARY KEY (' . implode(', ', $columns) . ')';
-        }
+        foreach ($types as $type) {
+            if (!isset($keys[$type->value])) {
+                continue;
+            }
 
-        foreach ([Key::INDEX, Key::UNIQUE, Key::FULLTEXT, Key::SPATIAL] as $type) {
-            foreach ($keys[$type->value] ?? [] as $key) {
+            if ($type === Key::PRIMARY) {
+                // the primary key is one key over all its columns
+                $columns = array_map(fn (array $key): string => $this->quote($key['column']), $keys[$type->value]);
+                $sql[] = $prefix . 'PRIMARY KEY (' . implode(', ', $columns) . ')';
+                continue;
+            }
+
+            foreach ($keys[$type->value] as $key) {
                 $name = $key['name'] ? ' ' . $this->quote($key['name']) : '';
                 $sql[] = $prefix . strtoupper($type->value) . $name . ' (' . $this->quote($key['column']) . ')';
             }

@@ -121,6 +121,24 @@ class TableTest extends TestCase
         $this->assertSame($table->getSql(), $table->getSql());
     }
 
+    public function testIndexesOnSqliteAreSeparateStatements(): void
+    {
+        $table = new Table('posts', new SqliteDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT, 11)->autoIncrement();
+        $table->addColumn('user_uuid', Type::VARCHAR, 36)->index();
+        $table->addColumn('slug', Type::VARCHAR, 255)->unique();
+        $table->addColumn('title', Type::VARCHAR, 255)->index('idx_title');
+
+        $expectedSql = 'CREATE TABLE `posts` (`id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
+            . '`user_uuid` VARCHAR(36) NOT NULL, `slug` VARCHAR(255) NOT NULL, `title` VARCHAR(255) NOT NULL); '
+            . 'CREATE INDEX `posts_user_uuid_index` ON `posts` (`user_uuid`); '
+            . 'CREATE INDEX `idx_title` ON `posts` (`title`); '
+            . 'CREATE UNIQUE INDEX `posts_slug_unique` ON `posts` (`slug`);';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
     public function testAddColumnWithAttributes(): void
     {
         $table = new Table('test');

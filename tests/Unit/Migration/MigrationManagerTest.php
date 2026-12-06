@@ -147,6 +147,26 @@ class MigrationManagerTest extends AppTestCase
         $this->assertSame(['create_table_alpha_table_1001', 'create_table_beta_table_1002'], array_column($entries, 'migration'));
     }
 
+    public function testApplyMigrationsUpgradeCreatesTheIndexesOfANewTable(): void
+    {
+        $this->createMigrationFile('create_table_indexed_table_3001', <<<'MIGRATION'
+            $table = $tableFactory->create('indexed_table');
+            $table->addColumn('id', 'integer')->primary()->autoIncrement();
+            $table->addColumn('user_uuid', 'char', 36)->index();
+            $table->addColumn('slug', 'varchar', 255)->unique();
+            MIGRATION);
+
+        try {
+            (new MigrationManager())->applyMigrations(MigrationManager::UPGRADE);
+
+            $indexes = Database::query("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'indexed_table' AND sql IS NOT NULL ORDER BY name");
+
+            $this->assertSame(['indexed_table_slug_unique', 'indexed_table_user_uuid_index'], array_column($indexes, 'name'));
+        } finally {
+            Database::execute('DROP TABLE IF EXISTS indexed_table');
+        }
+    }
+
     public function testApplyMigrationsUpgradeRunsPendingMigrationsInAscendingOrder(): void
     {
         $this->createMigrationsTable();
@@ -246,6 +266,26 @@ class MigrationManagerTest extends AppTestCase
             . "    public function down(\\Quantum\\Database\\Factories\\TableFactory \$tableFactory): void\n"
             . "    {\n"
             . "        \\Quantum\\Database\\Database::execute('DROP TABLE IF EXISTS " . $tableName . "');\n"
+            . "    }\n"
+            . "}\n";
+
+        file_put_contents($this->migrationDir . DS . $className . '.php', $content);
+    }
+
+    /**
+     * Writes a migration whose up() runs the given code with $tableFactory
+     */
+    private function createMigrationFile(string $className, string $up): void
+    {
+        $content = "<?php\n"
+            . 'class ' . $className . " extends \Quantum\Migration\Migration\n"
+            . "{\n"
+            . "    public function up(\Quantum\Database\Factories\TableFactory \$tableFactory): void\n"
+            . "    {\n"
+            . $up . "\n"
+            . "    }\n\n"
+            . "    public function down(\Quantum\Database\Factories\TableFactory \$tableFactory): void\n"
+            . "    {\n"
             . "    }\n"
             . "}\n";
 
