@@ -121,6 +121,18 @@ class TableTest extends TestCase
         $this->assertEquals('CREATE TABLE `test` (`name` VARCHAR(255) NOT NULL);', $table->getSql());
     }
 
+    public function testNamedIndexOnAnAutoIncrementColumnOnSqlite(): void
+    {
+        $table = new Table('test', new SqliteDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT, 11)->autoIncrement()->index('idx_id');
+
+        $expectedSql = 'CREATE TABLE `test` (`id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT); '
+            . 'CREATE INDEX `idx_id` ON `test` (`id`);';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
     public function testAttributeIsLeftOutOnSqlite(): void
     {
         $table = new Table('test', new SqliteDialect());

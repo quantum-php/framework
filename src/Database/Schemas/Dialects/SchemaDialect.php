@@ -130,7 +130,8 @@ abstract class SchemaDialect implements SchemaDialectInterface
         foreach ($table->getColumns() as $entry) {
             $type = $entry['column']->get('indexKey');
 
-            if ($type && !$this->hasInlinePrimaryKey($entry['column'])) {
+            // a column that declares its primary key itself needs no separate one, but keeps any other key
+            if ($type && !($type === Key::PRIMARY->value && $this->hasInlinePrimaryKey($entry['column']))) {
                 $keys[$type][] = [
                     'column' => $entry['column']->get(Column::NAME),
                     'name' => $entry['column']->get('indexName'),

@@ -100,6 +100,12 @@ class MigrationDatabasesTest extends AppTestCase
 
     private string $migrationDir;
 
+    /**
+     * The migration files this test wrote, the only ones it removes
+     * @var array<int, string>
+     */
+    private array $writtenFiles = [];
+
     public function setUp(): void
     {
         parent::setUp();
@@ -117,10 +123,8 @@ class MigrationDatabasesTest extends AppTestCase
 
     public function tearDown(): void
     {
-        foreach (array_keys(self::MIGRATIONS) as $className) {
-            if (is_file($this->migrationDir . DS . $className . '.php')) {
-                unlink($this->migrationDir . DS . $className . '.php');
-            }
+        foreach ($this->writtenFiles as $file) {
+            unlink($file);
         }
 
         parent::tearDown();
@@ -202,10 +206,16 @@ class MigrationDatabasesTest extends AppTestCase
     }
 
     /**
-     * Writes the migrations, each dropping its table on the way down
+     * Writes the migrations, each dropping its table on the way down; skips the test when a file of the same name exists
      */
     private function writeMigrations(): void
     {
+        foreach (array_keys(self::MIGRATIONS) as $className) {
+            if (is_file($this->migrationDir . DS . $className . '.php')) {
+                $this->markTestSkipped('The migration file ' . $className . '.php already exists');
+            }
+        }
+
         foreach (self::MIGRATIONS as $className => $migration) {
             $content = "<?php\n"
                 . 'class ' . $className . " extends \\Quantum\\Migration\\Migration\n"
@@ -221,6 +231,8 @@ class MigrationDatabasesTest extends AppTestCase
                 . "}\n";
 
             file_put_contents($this->migrationDir . DS . $className . '.php', $content);
+
+            $this->writtenFiles[] = $this->migrationDir . DS . $className . '.php';
         }
     }
 }
