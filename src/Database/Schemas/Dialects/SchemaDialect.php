@@ -70,7 +70,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
      */
     public function renameTable(Table $table): string
     {
-        return 'RENAME TABLE ' . $this->quote($table->getName()) . ' TO ' . $this->quote($table->getNewName()) . ';';
+        return 'ALTER TABLE ' . $this->quote($table->getName()) . ' RENAME TO ' . $this->quote($table->getNewName()) . ';';
     }
 
     /**
@@ -103,13 +103,20 @@ abstract class SchemaDialect implements SchemaDialectInterface
         return
             $this->part($this->quoteIfSet($column->get(Column::NAME))) .
             $this->part($this->quoteIfSet($column->get(Column::NEW_NAME)), ' TO ') .
+            $this->typeSql($column) .
+            $this->part($column->get(Column::NULLABLE, $action), ' ') .
+            $this->part($column->get(Column::DEFAULT), ' DEFAULT ' . $default, $default);
+    }
+
+    /**
+     * Builds the type of a column, with its size and attribute
+     */
+    protected function typeSql(Column $column): string
+    {
+        return
             $this->part($column->get(Column::TYPE), ' ') .
             $this->part($column->get(Column::CONSTRAINT), '(', ')') .
-            $this->part($column->get(Column::ATTRIBUTE), ' ') .
-            $this->part($column->get(Column::NULLABLE, $action), ' ') .
-            $this->part($column->get(Column::DEFAULT), ' DEFAULT ' . $default, $default) .
-            $this->part($column->get(Column::COMMENT), ' COMMENT \'', '\'') .
-            $this->part($this->quoteIfSet($column->get(Column::AFTER)), ' AFTER ');
+            $this->part($column->get(Column::ATTRIBUTE), ' ');
     }
 
     /**
@@ -149,15 +156,6 @@ abstract class SchemaDialect implements SchemaDialectInterface
     protected function tableKeyTypes(): array
     {
         return Key::cases();
-    }
-
-    /**
-     * Builds the statements that create indexes after CREATE TABLE
-     * @return array<int, string>
-     */
-    protected function indexStatements(Table $table): array
-    {
-        return [];
     }
 
     /**
@@ -209,6 +207,32 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
+     * Builds a CREATE INDEX statement for each index and unique key that is not written inside CREATE TABLE
+     * @return array<int, string>
+     */
+    private function indexStatements(Table $table): array
+    {
+        $keys = $this->keys($table);
+        $statements = [];
+
+        foreach ([Key::INDEX, Key::UNIQUE] as $type) {
+            if (in_array($type, $this->tableKeyTypes(), true)) {
+                continue;
+            }
+
+            foreach ($keys[$type->value] ?? [] as $key) {
+                // index names are shared by the whole database, so a default name includes the table
+                $name = $key['name'] ?? $table->getName() . '_' . $key['column'] . '_' . $type->value;
+
+                $statements[] = 'CREATE ' . ($type === Key::UNIQUE ? 'UNIQUE ' : '') . 'INDEX ' . $this->quote($name)
+                    . ' ON ' . $this->quote($table->getName()) . ' (' . $this->quote($key['column']) . ');';
+            }
+        }
+
+        return $statements;
+    }
+
+    /**
      * Builds the statements that drop indexes
      */
     private function dropIndexesSql(Table $table): string
@@ -229,7 +253,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
     /**
      * Quotes a name when it is set
      */
-    private function quoteIfSet(?string $name): ?string
+    protected function quoteIfSet(?string $name): ?string
     {
         return $name === null ? null : $this->quote($name);
     }
@@ -238,7 +262,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
      * Wraps a part of a definition, or leaves it out when it is not set
      * @param mixed $value
      */
-    private function part($value, string $before = '', string $after = ''): string
+    protected function part($value, string $before = '', string $after = ''): string
     {
         if ($value === null) {
             return '';

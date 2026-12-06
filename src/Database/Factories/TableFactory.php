@@ -13,6 +13,7 @@ namespace Quantum\Database\Factories;
 use Quantum\Database\Contracts\SchemaDialectInterface;
 use Quantum\Database\Schemas\Dialects\SqliteDialect;
 use Quantum\Database\Schemas\Dialects\MysqlDialect;
+use Quantum\Database\Schemas\Dialects\PgsqlDialect;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Enums\DatabaseType;
 use Quantum\Database\Enums\TableAction;
@@ -32,6 +33,7 @@ class TableFactory
     public const DIALECTS = [
         DatabaseType::MYSQL => MysqlDialect::class,
         DatabaseType::SQLITE => SqliteDialect::class,
+        DatabaseType::PGSQL => PgsqlDialect::class,
     ];
 
     /**

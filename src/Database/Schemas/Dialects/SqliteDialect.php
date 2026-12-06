@@ -11,7 +11,6 @@ declare(strict_types=1);
 namespace Quantum\Database\Schemas\Dialects;
 
 use Quantum\Database\Schemas\Column;
-use Quantum\Database\Schemas\Table;
 use Quantum\Database\Enums\Key;
 
 /**
@@ -41,6 +40,14 @@ class SqliteDialect extends SchemaDialect
     }
 
     /**
+     * SQLite has no column attributes such as UNSIGNED
+     */
+    protected function typeSql(Column $column): string
+    {
+        return $this->part($column->get(Column::TYPE), ' ') . $this->part($column->get(Column::CONSTRAINT), '(', ')');
+    }
+
+    /**
      * @inheritDoc
      */
     protected function hasInlinePrimaryKey(Column $column): bool
@@ -49,31 +56,10 @@ class SqliteDialect extends SchemaDialect
     }
 
     /**
-     * SQLite has no INDEX or UNIQUE keys inside CREATE TABLE: they get their own statements
+     * SQLite has no INDEX or UNIQUE keys inside CREATE TABLE: they get their own CREATE INDEX statements
      */
     protected function tableKeyTypes(): array
     {
         return [Key::PRIMARY, Key::FULLTEXT, Key::SPATIAL];
-    }
-
-    /**
-     * @inheritDoc
-     */
-    protected function indexStatements(Table $table): array
-    {
-        $keys = $this->keys($table);
-        $statements = [];
-
-        foreach ([Key::INDEX, Key::UNIQUE] as $type) {
-            foreach ($keys[$type->value] ?? [] as $key) {
-                // index names are shared by the whole database, so a default name includes the table
-                $name = $key['name'] ?? $table->getName() . '_' . $key['column'] . '_' . $type->value;
-
-                $statements[] = 'CREATE ' . ($type === Key::UNIQUE ? 'UNIQUE ' : '') . 'INDEX ' . $this->quote($name)
-                    . ' ON ' . $this->quote($table->getName()) . ' (' . $this->quote($key['column']) . ');';
-            }
-        }
-
-        return $statements;
     }
 }

@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Quantum\Database\Schemas\Dialects;
 
 use Quantum\Database\Schemas\Column;
+use Quantum\Database\Schemas\Table;
 
 /**
  * Class MysqlDialect
@@ -34,5 +35,24 @@ class MysqlDialect extends SchemaDialect
     protected function autoIncrementColumn(Column $column, ?string $action): string
     {
         return $this->plainColumnSql($column, $action) . ' AUTO_INCREMENT';
+    }
+
+    /**
+     * MySQL keeps the comment in the column, and can place a new column after another one
+     */
+    protected function plainColumnSql(Column $column, ?string $action): string
+    {
+        return
+            parent::plainColumnSql($column, $action) .
+            $this->part($column->get(Column::COMMENT), ' COMMENT \'', '\'') .
+            $this->part($this->quoteIfSet($column->get(Column::AFTER)), ' AFTER ');
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function renameTable(Table $table): string
+    {
+        return 'RENAME TABLE ' . $this->quote($table->getName()) . ' TO ' . $this->quote($table->getNewName()) . ';';
     }
 }
