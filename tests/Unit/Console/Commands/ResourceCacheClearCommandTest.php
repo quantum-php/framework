@@ -85,7 +85,7 @@ class ResourceCacheClearCommandTest extends AppTestCase
 
     public function testInitModuleAcceptsKnownModule(): void
     {
-        $this->setPrivateProperty($this->command, 'modules', ['blog', 'shop']);
+        config()->set('modules', ['Blog' => ['prefix' => 'blog'], 'Shop' => ['prefix' => 'shop']]);
 
         $method = new ReflectionMethod($this->command, 'initModule');
         $method->setAccessible(true);
@@ -414,6 +414,30 @@ class ResourceCacheClearCommandTest extends AppTestCase
     public function testExecReportsAModuleFolderThatCannotBeRead(): void
     {
         $this->assertUnreadableFolderIsReported(['--module' => 'Test'], 'views/test');
+    }
+
+    public function testExecAcceptsAModuleOfTheModulesConfig(): void
+    {
+        // the module list is read from shared/config/modules.php of the test application
+        config()->set('view_cache', ['cache_dir' => 'tmp_cache_missing_' . uniqid()]);
+
+        foreach (['Test', 'TEST'] as $module) {
+            $command = new ResourceCacheClearCommand();
+            $tester = new CommandTester($command);
+
+            $tester->execute(['--module' => $module]);
+
+            $this->assertStringNotContainsString('Module {', $tester->getDisplay());
+            $this->assertSame('test', $this->getPrivateProperty($command, 'module'));
+        }
+    }
+
+    public function testExecRejectsAModuleThatIsNotConfigured(): void
+    {
+        $this->tester->execute(['--module' => 'Unknown']);
+
+        $this->assertStringContainsString('Module {unknown} does not exist.', $this->tester->getDisplay());
+        $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
     }
 
     public function testImportConfigFallsBackWithoutViewCacheFile(): void
