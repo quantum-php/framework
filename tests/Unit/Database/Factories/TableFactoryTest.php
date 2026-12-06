@@ -9,6 +9,7 @@ use Quantum\Database\Factories\TableFactory;
 use Quantum\Database\Schemas\Table;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Database\Database;
+use Quantum\Di\Di;
 use Quantum\Config\Setup;
 use Mockery;
 
@@ -64,6 +65,20 @@ class TableFactoryTest extends AppTestCase
         $table = $this->tableFactory->create('profiles');
 
         $this->assertInstanceOf(Table::class, $table);
+    }
+
+    public function testCreateTableOnADriverWithoutDialect(): void
+    {
+        // a real Database that reports a driver without a dialect
+        $database = Mockery::mock(Database::class . '[getConfigs]', []);
+        $database->shouldReceive('getConfigs')->andReturn(['driver' => 'oracle']);
+
+        Di::set(Database::class, $database);
+
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('oracle');
+
+        $this->tableFactory->create('profiles');
     }
 
     public function testAttemptToCreateTableWhichAlreadyExists(): void

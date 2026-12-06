@@ -10,12 +10,12 @@ declare(strict_types=1);
 
 namespace Quantum\Database\Schemas;
 
+use Quantum\Database\Contracts\SchemaDialectInterface;
 use Quantum\Migration\Exceptions\MigrationException;
+use Quantum\Database\Schemas\Dialects\MysqlDialect;
 use Quantum\Database\Exceptions\DatabaseException;
-use Quantum\Database\Enums\DatabaseType;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Database\Enums\TableAction;
-use Quantum\Database\Traits\TableTrait;
 use Quantum\Database\Enums\Type;
 use Quantum\Database\Enums\Key;
 use Quantum\Database\Database;
@@ -38,41 +38,54 @@ use Quantum\Database\Database;
  */
 class Table
 {
-    use TableTrait;
-
-    private string $name;
+    private readonly string $name;
 
     /**
-     * The database driver the SQL is built for
+     * Writes the SQL of the table for its database
      */
-    private string $driver;
+    private readonly SchemaDialectInterface $dialect;
 
     private string $newName = '';
 
     private ?TableAction $action = null;
 
     /**
-     * @var array<int|string, mixed>
+     * @var array<int, array{column: Column, action: string|null}>
      */
     private array $columns = [];
 
     /**
-     * @var array<int|string, mixed>
-     */
-    private $indexKeys = [];
-
-    /**
-     * @var array<int|string, mixed>
-     */
-    private $droppedIndexKeys = [];
-
-    /**
      * Table constructor.
      */
-    public function __construct(string $name, string $driver = DatabaseType::MYSQL)
+    public function __construct(string $name, ?SchemaDialectInterface $dialect = null)
     {
         $this->name = $name;
-        $this->driver = $driver;
+        $this->dialect = $dialect ?? new MysqlDialect();
+    }
+
+    /**
+     * Gets the table name
+     */
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    /**
+     * Gets the new name of a renamed table
+     */
+    public function getNewName(): string
+    {
+        return $this->newName;
+    }
+
+    /**
+     * Gets the columns with the action on each
+     * @return array<int, array{column: Column, action: string|null}>
+     */
+    public function getColumns(): array
+    {
+        return $this->columns;
     }
 
     /**
@@ -214,12 +227,21 @@ class Table
      */
     public function getSql(): string
     {
+        return implode(' ', $this->getStatements());
+    }
+
+    /**
+     * Gets the statements of the action, in the order they run
+     * @return array<int, string>
+     */
+    public function getStatements(): array
+    {
         return match ($this->action) {
-            TableAction::CREATE => $this->createTableSql(),
-            TableAction::ALTER => $this->alterTableSql(),
-            TableAction::RENAME => $this->renameTableSql(),
-            TableAction::DROP => $this->dropTableSql(),
-            null => '',
+            TableAction::CREATE => $this->dialect->createTable($this),
+            TableAction::ALTER => $this->dialect->alterTable($this),
+            TableAction::RENAME => [$this->dialect->renameTable($this)],
+            TableAction::DROP => [$this->dialect->dropTable($this)],
+            null => [],
         };
     }
 
@@ -245,10 +267,9 @@ class Table
      */
     private function save(): void
     {
-        $sql = $this->getSql();
-
-        if ($sql !== '' && $sql !== '0') {
-            Database::execute($sql);
+        // one statement per call: a prepared query runs only the first of several statements
+        foreach ($this->getStatements() as $statement) {
+            Database::execute($statement);
         }
     }
 

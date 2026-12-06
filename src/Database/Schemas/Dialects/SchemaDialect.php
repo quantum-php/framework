@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Quantum PHP Framework
+ * An open-source software development framework for PHP
+ * @link https://quantumphp.io
+ */
+
+namespace Quantum\Database\Schemas\Dialects;
+
+use Quantum\Database\Contracts\SchemaDialectInterface;
+use Quantum\Database\Schemas\Column;
+use Quantum\Database\Schemas\Table;
+use Quantum\Database\Enums\Key;
+
+/**
+ * Class SchemaDialect
+ * @package Quantum\Database
+ *
+ * Builds the table statements that the databases share.
+ * A dialect only says how its database quotes a name and writes an auto-increment column.
+ */
+abstract class SchemaDialect implements SchemaDialectInterface
+{
+    /**
+     * Quotes a table, column or index name
+     */
+    abstract protected function quote(string $name): string;
+
+    /**
+     * Builds the definition of an auto-increment column
+     */
+    abstract protected function autoIncrementColumn(Column $column, ?string $action): string;
+
+    /**
+     * @inheritDoc
+     */
+    public function createTable(Table $table): array
+    {
+        $definitions = array_filter([$this->columnsSql($table), $this->keysSql($table, '')]);
+
+        if ($definitions === []) {
+            return [];
+        }
+
+        return ['CREATE TABLE ' . $this->quote($table->getName()) . ' (' . implode(', ', $definitions) . ');'];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function alterTable(Table $table): array
+    {
+        $changes = array_filter([$this->columnsSql($table), $this->keysSql($table, 'ADD '), $this->dropIndexesSql($table)]);
+
+        if ($changes === []) {
+            return [];
+        }
+
+        return ['ALTER TABLE ' . $this->quote($table->getName()) . ' ' . implode(', ', $changes) . ';'];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function renameTable(Table $table): string
+    {
+        return 'RENAME TABLE ' . $this->quote($table->getName()) . ' TO ' . $this->quote($table->getNewName()) . ';';
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function dropTable(Table $table): string
+    {
+        return 'DROP TABLE ' . $this->quote($table->getName());
+    }
+
+    /**
+     * Builds the definition of a column
+     */
+    protected function columnSql(Column $column, ?string $action): string
+    {
+        if ($column->get(Column::AUTO_INCREMENT) !== null) {
+            return $this->autoIncrementColumn($column, $action);
+        }
+
+        return $this->plainColumnSql($column, $action);
+    }
+
+    /**
+     * Builds the definition of a column without auto-increment
+     */
+    protected function plainColumnSql(Column $column, ?string $action): string
+    {
+        $default = $column->defaultQuoted() ? '\'' : '';
+
+        return
+            $this->part($this->quoteIfSet($column->get(Column::NAME))) .
+            $this->part($this->quoteIfSet($column->get(Column::NEW_NAME)), ' TO ') .
+            $this->part($column->get(Column::TYPE), ' ') .
+            $this->part($column->get(Column::CONSTRAINT), '(', ')') .
+            $this->part($column->get(Column::ATTRIBUTE), ' ') .
+            $this->part($column->get(Column::NULLABLE, $action), ' ') .
+            $this->part($column->get(Column::DEFAULT), ' DEFAULT ' . $default, $default) .
+            $this->part($column->get(Column::COMMENT), ' COMMENT \'', '\'') .
+            $this->part($this->quoteIfSet($column->get(Column::AFTER)), ' AFTER ');
+    }
+
+    /**
+     * Gets the keys of the table by type, in the order of the columns
+     * @return array<string, array<int, array{column: string, name: string|null}>>
+     */
+    protected function keys(Table $table): array
+    {
+        $keys = [];
+
+        foreach ($table->getColumns() as $entry) {
+            $type = $entry['column']->get('indexKey');
+
+            if ($type && !$this->hasInlinePrimaryKey($entry['column'])) {
+                $keys[$type][] = [
+                    'column' => $entry['column']->get(Column::NAME),
+                    'name' => $entry['column']->get('indexName'),
+                ];
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Tells whether the column declares its primary key itself, so the table needs no separate one
+     */
+    protected function hasInlinePrimaryKey(Column $column): bool
+    {
+        return false;
+    }
+
+    /**
+     * Builds the column definitions of the table
+     */
+    private function columnsSql(Table $table): string
+    {
+        $columns = [];
+
+        foreach ($table->getColumns() as $entry) {
+            if ($entry['action'] === Column::ADD_INDEX || $entry['action'] === Column::DROP_INDEX) {
+                continue;
+            }
+
+            $columns[] = ($entry['action'] ? $entry['action'] . ' COLUMN ' : '') . $this->columnSql($entry['column'], $entry['action']);
+        }
+
+        return implode(', ', $columns);
+    }
+
+    /**
+     * Builds the primary key and the index keys of the table
+     */
+    private function keysSql(Table $table, string $prefix): string
+    {
+        $keys = $this->keys($table);
+        $sql = [];
+
+        if (isset($keys[Key::PRIMARY->value])) {
+            $columns = array_map(fn (array $key): string => $this->quote($key['column']), $keys[Key::PRIMARY->value]);
+            $sql[] = $prefix . 'PRIMARY KEY (' . implode(', ', $columns) . ')';
+        }
+
+        foreach ([Key::INDEX, Key::UNIQUE, Key::FULLTEXT, Key::SPATIAL] as $type) {
+            foreach ($keys[$type->value] ?? [] as $key) {
+                $name = $key['name'] ? ' ' . $this->quote($key['name']) : '';
+                $sql[] = $prefix . strtoupper($type->value) . $name . ' (' . $this->quote($key['column']) . ')';
+            }
+        }
+
+        return implode(', ', $sql);
+    }
+
+    /**
+     * Builds the statements that drop indexes
+     */
+    private function dropIndexesSql(Table $table): string
+    {
+        $drops = [];
+
+        foreach ($table->getColumns() as $entry) {
+            $index = $entry['column']->get('indexDrop');
+
+            if ($index) {
+                $drops[] = 'DROP INDEX ' . $this->quote($index);
+            }
+        }
+
+        return implode(', ', $drops);
+    }
+
+    /**
+     * Quotes a name when it is set
+     */
+    private function quoteIfSet(?string $name): ?string
+    {
+        return $name === null ? null : $this->quote($name);
+    }
+
+    /**
+     * Wraps a part of a definition, or leaves it out when it is not set
+     * @param mixed $value
+     */
+    private function part($value, string $before = '', string $after = ''): string
+    {
+        if ($value === null) {
+            return '';
+        }
+
+        return $before . (is_array($value) ? "'" . implode("', '", $value) . "'" : $value) . $after;
+    }
+}

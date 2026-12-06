@@ -4,8 +4,8 @@ namespace Quantum\Tests\Unit\Database\Schema;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use Quantum\Database\Schemas\Dialects\SqliteDialect;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Quantum\Database\Enums\DatabaseType;
 use Quantum\Database\Enums\TableAction;
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Schemas\Table;
@@ -90,7 +90,7 @@ class TableTest extends TestCase
 
     public function testAutoIncrementColumnOnSqlite(): void
     {
-        $table = new Table('test', DatabaseType::SQLITE);
+        $table = new Table('test', new SqliteDialect());
         $table->setAction(TableAction::CREATE);
         $table->addColumn('id', Type::INT, 11)->autoIncrement();
         $table->addColumn('name', Type::VARCHAR, 255);
@@ -102,13 +102,23 @@ class TableTest extends TestCase
 
     public function testAutoIncrementColumnOnSqliteDropsSizeAndAttribute(): void
     {
-        $table = new Table('test', DatabaseType::SQLITE);
+        $table = new Table('test', new SqliteDialect());
         $table->setAction(TableAction::CREATE);
         $table->addColumn('id', 'bigint', 20)->primary()->autoIncrement()->attribute(Column::ATTR_UNSIGNED);
 
         $expectedSql = 'CREATE TABLE `test` (`id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT);';
 
         $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testGetSqlGivesTheSameSqlEveryTime(): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT, 11)->primary();
+        $table->addColumn('email', Type::VARCHAR, 255)->unique();
+
+        $this->assertSame($table->getSql(), $table->getSql());
     }
 
     public function testAddColumnWithAttributes(): void

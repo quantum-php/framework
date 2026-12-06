@@ -10,6 +10,9 @@ declare(strict_types=1);
 
 namespace Quantum\Database\Factories;
 
+use Quantum\Database\Contracts\SchemaDialectInterface;
+use Quantum\Database\Schemas\Dialects\SqliteDialect;
+use Quantum\Database\Schemas\Dialects\MysqlDialect;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Enums\DatabaseType;
 use Quantum\Database\Enums\TableAction;
@@ -23,6 +26,14 @@ use Exception;
  */
 class TableFactory
 {
+    /**
+     * The dialect that writes the table SQL of each database driver
+     */
+    public const DIALECTS = [
+        DatabaseType::MYSQL => MysqlDialect::class,
+        DatabaseType::SQLITE => SqliteDialect::class,
+    ];
+
     /**
      * Creates new table
      * @throws DatabaseException
@@ -96,6 +107,21 @@ class TableFactory
      */
     private function createInstance(string $name): Table
     {
-        return new Table($name, db()->getConfigs()['driver'] ?? DatabaseType::MYSQL);
+        return new Table($name, $this->createDialect(db()->getConfigs()['driver'] ?? DatabaseType::MYSQL));
+    }
+
+    /**
+     * Creates the dialect of the database driver
+     * @throws DatabaseException
+     */
+    private function createDialect(string $driver): SchemaDialectInterface
+    {
+        if (!isset(self::DIALECTS[$driver])) {
+            throw DatabaseException::driverNotSupported($driver);
+        }
+
+        $dialect = self::DIALECTS[$driver];
+
+        return new $dialect();
     }
 }
