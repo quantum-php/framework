@@ -4,6 +4,7 @@ namespace Quantum\Tests\Unit\Migration;
 
 use Quantum\Migration\Exceptions\MigrationException;
 use Quantum\Storage\Exceptions\FileSystemException;
+use Quantum\Database\Factories\TableFactory;
 use Quantum\Migration\MigrationManager;
 use Quantum\Migration\MigrationTable;
 use Quantum\Tests\Unit\AppTestCase;
@@ -169,7 +170,6 @@ class MigrationManagerTest extends AppTestCase
 
     public function testApplyMigrationsUpgradeRunsPendingMigrationsInAscendingOrder(): void
     {
-        $this->createMigrationsTable();
         $this->createValidMigrationFile('create_table_alpha_table_1001', 'alpha_table');
         $this->createValidMigrationFile('create_table_beta_table_1002', 'beta_table');
 
@@ -188,7 +188,6 @@ class MigrationManagerTest extends AppTestCase
 
     public function testApplyMigrationsDowngradeRespectsStepAndOrder(): void
     {
-        $this->createMigrationsTable();
         $this->createValidMigrationFile('create_table_alpha_table_2001', 'alpha_table');
         $this->createValidMigrationFile('create_table_beta_table_2002', 'beta_table');
 
@@ -208,7 +207,6 @@ class MigrationManagerTest extends AppTestCase
 
     public function testApplyMigrationsUpgradeThrowsWhenNothingToMigrate(): void
     {
-        $this->createMigrationsTable();
         $manager = new MigrationManager();
 
         $this->expectException(MigrationException::class);
@@ -219,7 +217,6 @@ class MigrationManagerTest extends AppTestCase
 
     public function testApplyMigrationsUpgradeThrowsForInvalidMigrationClass(): void
     {
-        $this->createMigrationsTable();
         $this->createInvalidMigrationFile('create_table_gamma_table_1003');
 
         $manager = new MigrationManager();
@@ -313,12 +310,11 @@ class MigrationManagerTest extends AppTestCase
         return true;
     }
 
+    /**
+     * Creates the migrations table the way the framework does
+     */
     private function createMigrationsTable(): void
     {
-        Database::execute('CREATE TABLE IF NOT EXISTS ' . MigrationTable::TABLE . ' (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            migration VARCHAR(255),
-            applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )');
+        (new MigrationTable())->up(new TableFactory());
     }
 }
