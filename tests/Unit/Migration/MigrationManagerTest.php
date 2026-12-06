@@ -132,6 +132,21 @@ class MigrationManagerTest extends AppTestCase
         $manager->applyMigrations('sideways');
     }
 
+    public function testApplyMigrationsUpgradeCreatesTheMigrationsTable(): void
+    {
+        $this->createValidMigrationFile('create_table_alpha_table_1001', 'alpha_table');
+        $this->createValidMigrationFile('create_table_beta_table_1002', 'beta_table');
+
+        $manager = new MigrationManager();
+        $migrated = $manager->applyMigrations(MigrationManager::UPGRADE);
+
+        $this->assertSame(2, $migrated);
+
+        $entries = Database::query('SELECT id, migration FROM ' . MigrationTable::TABLE . ' ORDER BY id ASC');
+        $this->assertSame([1, 2], array_map('intval', array_column($entries, 'id')));
+        $this->assertSame(['create_table_alpha_table_1001', 'create_table_beta_table_1002'], array_column($entries, 'migration'));
+    }
+
     public function testApplyMigrationsUpgradeRunsPendingMigrationsInAscendingOrder(): void
     {
         $this->createMigrationsTable();

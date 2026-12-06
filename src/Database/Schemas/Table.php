@@ -12,6 +12,7 @@ namespace Quantum\Database\Schemas;
 
 use Quantum\Migration\Exceptions\MigrationException;
 use Quantum\Database\Exceptions\DatabaseException;
+use Quantum\Database\Enums\DatabaseType;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Database\Enums\TableAction;
 use Quantum\Database\Traits\TableTrait;
@@ -41,6 +42,11 @@ class Table
 
     private string $name;
 
+    /**
+     * The database driver the SQL is built for
+     */
+    private string $driver;
+
     private string $newName = '';
 
     private ?TableAction $action = null;
@@ -63,9 +69,10 @@ class Table
     /**
      * Table constructor.
      */
-    public function __construct(string $name)
+    public function __construct(string $name, string $driver = DatabaseType::MYSQL)
     {
         $this->name = $name;
+        $this->driver = $driver;
     }
 
     /**

@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace Quantum\Database\Traits;
 
+use Quantum\Database\Enums\DatabaseType;
 use Quantum\Database\Enums\TableAction;
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Enums\Key;
@@ -88,7 +89,7 @@ trait TableTrait
                     $columnString .= $this->composeColumn($entry['column'], $entry['action']);
                 }
 
-                if ($entry['column']->get('indexKey')) {
+                if ($entry['column']->get('indexKey') && !$this->isSqliteAutoIncrement($entry['column'])) {
                     $this->indexKeys[$entry['column']->get('indexKey')][] = [
                         'columnName' => $entry['column']->get('name'),
                         'indexName' => $entry['column']->get('indexName'),
@@ -115,6 +116,14 @@ trait TableTrait
      */
     protected function composeColumn(Column $column, ?string $action = null): string
     {
+        // SQLite increments only an INTEGER PRIMARY KEY column, declared in the column itself
+        if ($this->isSqliteAutoIncrement($column)) {
+            return
+                $this->columnAttrSql($column->get(Column::NAME), '`', '`') . ' INTEGER' .
+                $this->columnAttrSql($column->get(Column::NULLABLE, $action), ' ') .
+                $this->autoIncrementSql($column);
+        }
+
         return
             $this->columnAttrSql($column->get(Column::NAME), '`', '`') .
             $this->columnAttrSql($column->get(Column::NEW_NAME), ' TO `', '`') .
@@ -125,7 +134,30 @@ trait TableTrait
             $this->columnAttrSql($column->get(Column::DEFAULT), ' DEFAULT ' . ($column->defaultQuoted() ? '\'' : ''), ($column->defaultQuoted() ? '\'' : '')) .
             $this->columnAttrSql($column->get(Column::COMMENT), ' COMMENT \'', '\'') .
             $this->columnAttrSql($column->get(Column::AFTER), ' AFTER `', '`') .
-            $this->columnAttrSql($column->get(Column::AUTO_INCREMENT), ' ');
+            $this->autoIncrementSql($column);
+    }
+
+    /**
+     * Builds the auto-increment part of a column for the driver
+     */
+    protected function autoIncrementSql(Column $column): string
+    {
+        if ($column->get(Column::AUTO_INCREMENT) === null) {
+            return '';
+        }
+
+        return match ($this->driver) {
+            DatabaseType::SQLITE => ' PRIMARY KEY AUTOINCREMENT',
+            default => ' AUTO_INCREMENT',
+        };
+    }
+
+    /**
+     * Tells whether the column is an auto-increment column of a SQLite table
+     */
+    protected function isSqliteAutoIncrement(Column $column): bool
+    {
+        return $this->driver === DatabaseType::SQLITE && $column->get(Column::AUTO_INCREMENT) !== null;
     }
 
     /**

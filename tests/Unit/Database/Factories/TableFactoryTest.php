@@ -2,6 +2,8 @@
 
 namespace Quantum\Tests\Unit\Database\Factories;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Factories\TableFactory;
 use Quantum\Database\Schemas\Table;
@@ -10,6 +12,9 @@ use Quantum\Database\Database;
 use Quantum\Config\Setup;
 use Mockery;
 
+// overloading Table replaces the class for the whole process, so each test runs in its own
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
 class TableFactoryTest extends AppTestCase
 {
     private TableFactory $tableFactory;

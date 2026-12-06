@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Quantum\Database\Factories;
 
 use Quantum\Database\Exceptions\DatabaseException;
+use Quantum\Database\Enums\DatabaseType;
 use Quantum\Database\Enums\TableAction;
 use Quantum\Database\Schemas\Table;
 use Quantum\Database\Database;
@@ -95,6 +96,6 @@ class TableFactory
      */
     private function createInstance(string $name): Table
     {
-        return new Table($name);
+        return new Table($name, db()->getConfigs()['driver'] ?? DatabaseType::MYSQL);
     }
 }
