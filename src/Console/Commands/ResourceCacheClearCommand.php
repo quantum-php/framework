@@ -126,8 +126,8 @@ class ResourceCacheClearCommand extends CliCommand
                 config()->import(new Setup('config', 'modules'));
             }
 
-            if (config()->has('modules') && is_array(config()->get('modules.modules'))) {
-                $this->modules = array_keys(array_change_key_case(config()->get('modules.modules')));
+            if (config()->has('modules') && is_array(config()->get('modules'))) {
+                $this->modules = array_keys(array_change_key_case(config()->get('modules')));
             }
         } catch (ConfigException|DiException|ReflectionException $e) {
             $this->error($e->getMessage());
