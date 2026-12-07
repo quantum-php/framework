@@ -27,6 +27,8 @@ class TableTest extends TestCase
         $db = Mockery::mock('overload:Quantum\Database\Database');
 
         $db->shouldReceive('execute')->andReturn(true);
+
+        $db->shouldReceive('transaction')->andReturnUsing(fn (callable $callback) => $callback());
     }
 
     public function testSetActionAndGetQuery(): void

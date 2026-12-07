@@ -30,6 +30,14 @@ class MysqlDialect extends SchemaDialect
     }
 
     /**
+     * MySQL commits every schema change on its own, so a transaction around them cannot be committed or rolled back
+     */
+    public function supportsSchemaTransactions(): bool
+    {
+        return false;
+    }
+
+    /**
      * @inheritDoc
      */
     protected function autoIncrementColumn(Column $column, ?string $action): string

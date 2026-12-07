@@ -46,4 +46,9 @@ interface SchemaDialectInterface
      * Quotes a table, column or index name
      */
     public function quote(string $name): string;
+
+    /**
+     * Tells whether the database can run schema changes in a transaction, so they are rolled back when one fails
+     */
+    public function supportsSchemaTransactions(): bool;
 }

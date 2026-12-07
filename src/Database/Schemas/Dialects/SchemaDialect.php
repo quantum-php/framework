@@ -26,6 +26,14 @@ use Quantum\Database\Enums\Key;
 abstract class SchemaDialect implements SchemaDialectInterface
 {
     /**
+     * @inheritDoc
+     */
+    public function supportsSchemaTransactions(): bool
+    {
+        return true;
+    }
+
+    /**
      * Builds the definition of an auto-increment column
      */
     abstract protected function autoIncrementColumn(Column $column, ?string $action): string;

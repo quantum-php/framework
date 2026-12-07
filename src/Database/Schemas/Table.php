@@ -341,8 +341,29 @@ class Table
      */
     private function save(): void
     {
+        $statements = $this->getStatements();
+
+        if ($statements === []) {
+            return;
+        }
+
+        if ($this->dialect->supportsSchemaTransactions()) {
+            // all statements or none: a failed CREATE INDEX does not leave the new table behind
+            Database::transaction(fn () => $this->execute($statements));
+            return;
+        }
+
+        $this->execute($statements);
+    }
+
+    /**
+     * Runs the statements one by one
+     * @param array<int, string> $statements
+     */
+    private function execute(array $statements): void
+    {
         // one statement per call: a prepared query runs only the first of several statements
-        foreach ($this->getStatements() as $statement) {
+        foreach ($statements as $statement) {
             Database::execute($statement);
         }
     }

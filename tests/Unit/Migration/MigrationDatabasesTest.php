@@ -5,6 +5,7 @@ namespace Quantum\Tests\Unit\Migration;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Factories\TableFactory;
 use Quantum\Migration\MigrationManager;
 use Quantum\Migration\MigrationTable;
@@ -200,6 +201,45 @@ class MigrationDatabasesTest extends AppTestCase
             $this->assertFalse($tableFactory->checkTableExists('AuditTrail'));
         } finally {
             $this->dropQuotedTables($driver, ['AuditLog', 'AuditTrail']);
+        }
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function databasesWithSchemaTransactions(): array
+    {
+        return ['pgsql' => ['pgsql'], 'sqlite' => ['sqlite']];
+    }
+
+    #[DataProvider('databasesWithSchemaTransactions')]
+    public function testFailedIndexLeavesNoTable(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['drafts']);
+
+        try {
+            $tableFactory = new TableFactory();
+
+            // index names are shared by the whole database here, so this name is taken for posts.title
+            Database::execute('CREATE TABLE drafts (title VARCHAR(255))');
+            Database::execute('CREATE INDEX posts_title_index ON drafts (title)');
+
+            $table = $tableFactory->create('posts');
+            $table->addColumn('id', 'integer')->primary()->autoIncrement();
+            $table->addColumn('title', 'varchar', 255)->index();
+
+            try {
+                // a Table runs its statements when it is destroyed, as at the end of a migration
+                unset($table);
+                $this->fail('The CREATE INDEX of posts should fail');
+            } catch (DatabaseException) {
+            }
+
+            $this->assertFalse($tableFactory->checkTableExists('posts'));
+        } finally {
+            $this->dropTables();
+            $this->dropQuotedTables($driver, ['drafts']);
         }
     }
 
