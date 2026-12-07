@@ -307,6 +307,89 @@ class MigrationDatabasesTest extends AppTestCase
     }
 
     /**
+     * A primary key over two columns; SQLite cannot auto-increment a column of such a key
+     * @return array<string, array{string, bool}>
+     */
+    public static function compositePrimaryKeys(): array
+    {
+        return [
+            'mysql' => ['mysql', false],
+            'pgsql' => ['pgsql', false],
+            'sqlite' => ['sqlite', false],
+            'mysql with auto-increment' => ['mysql', true],
+            'pgsql with auto-increment' => ['pgsql', true],
+        ];
+    }
+
+    #[DataProvider('compositePrimaryKeys')]
+    public function testCompositePrimaryKeyIsOneKey(string $driver, bool $autoIncrement): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('id', 'integer');
+
+            if ($autoIncrement) {
+                $table->autoIncrement();
+            } else {
+                $table->primary();
+            }
+
+            $table->addColumn('tenant_id', 'integer')->primary();
+            // a Table runs its statements when it is destroyed, as at the end of a migration
+            unset($table);
+
+            $this->assertTrue(Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 1)'));
+            $this->assertTrue(Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 2)'), 'the same id with another tenant');
+
+            $this->expectException(DatabaseException::class);
+            Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 1)');
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    #[DataProvider('databasesWithoutSqlite')]
+    public function testAddCompositePrimaryKeyToAnExistingTable(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $tableFactory = new TableFactory();
+
+            $table = $tableFactory->create('items');
+            $table->addColumn('id', 'integer');
+            $table->addColumn('tenant_id', 'integer');
+            unset($table);
+
+            $table = $tableFactory->get('items');
+            $table->addIndex('id', Key::PRIMARY);
+            $table->addIndex('tenant_id', Key::PRIMARY);
+            unset($table);
+
+            $this->assertTrue(Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 1)'));
+            $this->assertTrue(Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 2)'), 'the same id with another tenant');
+
+            $this->expectException(DatabaseException::class);
+            Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 1)');
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    /**
+     * SQLite cannot add a primary key to an existing table without rebuilding it
+     * @return array<string, array{string}>
+     */
+    public static function databasesWithoutSqlite(): array
+    {
+        return ['mysql' => ['mysql'], 'pgsql' => ['pgsql']];
+    }
+
+    /**
      * Each change of an existing table, on each database; on SQLite, changing a column and dropping
      * an indexed column need the table rebuilt, which is not supported yet
      * @return array<string, array{string, string}>

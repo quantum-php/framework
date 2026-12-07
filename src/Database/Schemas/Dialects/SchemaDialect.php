@@ -168,12 +168,16 @@ abstract class SchemaDialect implements SchemaDialectInterface
                 throw DatabaseException::methodNotSupported($type->value, static::class);
             }
 
-            foreach ($index->getColumns() as $column) {
-                // a column that declares its primary key itself needs no separate one, but keeps any other key
-                if ($type === Key::PRIMARY && in_array($column, $inlinePrimaryKeyColumns, true)) {
-                    continue;
+            if ($type === Key::PRIMARY && array_intersect($index->getColumns(), $inlinePrimaryKeyColumns) !== []) {
+                // a column can declare the primary key itself only when it is the whole key
+                if (count($index->getColumns()) > 1) {
+                    throw DatabaseException::methodNotSupported('autoIncrement() in a primary key over several columns', static::class);
                 }
 
+                continue;
+            }
+
+            foreach ($index->getColumns() as $column) {
                 $keys[$type->value][] = ['column' => $column, 'name' => $index->getName()];
             }
         }
