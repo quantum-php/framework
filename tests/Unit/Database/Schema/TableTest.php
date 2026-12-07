@@ -561,6 +561,68 @@ class TableTest extends TestCase
         $this->assertSame($name, $table->getIndexes()[0]->getName());
     }
 
+    #[DataProvider('addIndexInAChangedTableProvider')]
+    public function testAddIndexInAChangedTableIsAStatementOfItsOwn(string $dialectClass, string $expectedSql): void
+    {
+        $table = new Table('posts', new $dialectClass());
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex('title', Key::UNIQUE);
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function addIndexInAChangedTableProvider(): array
+    {
+        return [
+            'sqlite' => [SqliteDialect::class, 'CREATE UNIQUE INDEX `posts_title_unique` ON `posts` (`title`);'],
+            'pgsql' => [PgsqlDialect::class, 'CREATE UNIQUE INDEX "posts_title_unique" ON "posts" ("title");'],
+        ];
+    }
+
+    public function testNewColumnWithAnIndexOnPgsql(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('slug', Type::VARCHAR, 255)->index();
+
+        $this->assertSame([
+            'ALTER TABLE "posts" ADD COLUMN "slug" VARCHAR(255) NOT NULL;',
+            'CREATE INDEX "posts_slug_index" ON "posts" ("slug");',
+        ], $table->getStatements());
+    }
+
+    #[DataProvider('dropIndexProvider')]
+    public function testDropIndexOnEveryDatabase(string $dialectClass, string $expectedSql): void
+    {
+        $table = new Table('posts', new $dialectClass());
+        $table->setAction(TableAction::ALTER);
+        $table->dropIndex('posts_title_unique');
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function dropIndexProvider(): array
+    {
+        return [
+            'mysql' => [MysqlDialect::class, 'ALTER TABLE `posts` DROP INDEX `posts_title_unique`;'],
+            'sqlite' => [SqliteDialect::class, 'DROP INDEX `posts_title_unique`;'],
+            'pgsql' => [PgsqlDialect::class, 'DROP INDEX "posts_title_unique";'],
+        ];
+    }
+
+    public function testIndexesAreDroppedBeforeTheTableChanges(): void
+    {
+        $table = new Table('posts');
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('slug', Type::VARCHAR, 255)->unique();
+        $table->dropIndex('posts_title_index');
+
+        $this->assertSame([
+            'ALTER TABLE `posts` DROP INDEX `posts_title_index`;',
+            'ALTER TABLE `posts` ADD COLUMN `slug` VARCHAR(255) NOT NULL, ADD UNIQUE `posts_slug_unique` (`slug`);',
+        ], $table->getStatements());
+    }
+
     public function testDropIndexAddsNoColumn(): void
     {
         $table = new Table('test');

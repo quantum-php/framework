@@ -57,13 +57,14 @@ abstract class SchemaDialect implements SchemaDialectInterface
      */
     public function alterTable(Table $table): array
     {
-        $changes = array_filter([$this->columnsSql($table), $this->keysSql($table, 'ADD ', Key::cases()), $this->dropIndexesSql($table)]);
+        $changes = array_filter([$this->columnsSql($table), $this->keysSql($table, 'ADD ', $this->tableKeyTypes())]);
 
-        if ($changes === []) {
-            return [];
-        }
-
-        return ['ALTER TABLE ' . $this->quote($table->getName()) . ' ' . implode(', ', $changes) . ';'];
+        // indexes are dropped first, so a column they use can be changed and a dropped name used again
+        return [
+            ...array_map(fn (string $name): string => $this->dropIndexSql($table, $name), $table->getDroppedIndexes()),
+            ...($changes === [] ? [] : ['ALTER TABLE ' . $this->quote($table->getName()) . ' ' . implode(', ', $changes) . ';']),
+            ...$this->indexStatements($table),
+        ];
     }
 
     /**
@@ -168,6 +169,14 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
+     * Builds the statement that drops an index
+     */
+    protected function dropIndexSql(Table $table, string $name): string
+    {
+        return 'DROP INDEX ' . $this->quote($name) . ';';
+    }
+
+    /**
      * Gets the key types that CREATE TABLE writes inside the table definition
      * @return array<int, Key>
      */
@@ -257,20 +266,6 @@ abstract class SchemaDialect implements SchemaDialectInterface
         }
 
         return $statements;
-    }
-
-    /**
-     * Builds the statements that drop indexes
-     */
-    private function dropIndexesSql(Table $table): string
-    {
-        $drops = [];
-
-        foreach ($table->getDroppedIndexes() as $name) {
-            $drops[] = 'DROP INDEX ' . $this->quote($name);
-        }
-
-        return implode(', ', $drops);
     }
 
     /**

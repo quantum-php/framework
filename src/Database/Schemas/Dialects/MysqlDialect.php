@@ -55,4 +55,12 @@ class MysqlDialect extends SchemaDialect
     {
         return 'RENAME TABLE ' . $this->quote($table->getName()) . ' TO ' . $this->quote($table->getNewName()) . ';';
     }
+
+    /**
+     * MySQL drops an index through its table
+     */
+    protected function dropIndexSql(Table $table, string $name): string
+    {
+        return 'ALTER TABLE ' . $this->quote($table->getName()) . ' DROP INDEX ' . $this->quote($name) . ';';
+    }
 }
