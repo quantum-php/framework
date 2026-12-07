@@ -56,6 +56,7 @@ class TableFactoryTest extends AppTestCase
     public function tearDown(): void
     {
         Database::execute('DROP TABLE IF EXISTS profiles');
+        Database::execute('DROP TABLE IF EXISTS `order`');
 
         parent::tearDown();
     }
@@ -113,6 +114,15 @@ class TableFactoryTest extends AppTestCase
         $table = $this->tableFactory->get('profiles');
 
         $this->assertInstanceOf(Table::class, $table);
+    }
+
+    public function testGetTableNamedAfterAReservedWord(): void
+    {
+        Database::execute('CREATE TABLE `order` (id INTEGER PRIMARY KEY)');
+
+        $this->assertTrue($this->tableFactory->checkTableExists('order'));
+
+        $this->assertInstanceOf(Table::class, $this->tableFactory->get('order'));
     }
 
     public function testAttemptToGetNonExistingTable(): void

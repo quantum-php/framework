@@ -92,11 +92,12 @@ class TableFactory
 
     /**
      * Checks if the DB table exists
+     * @throws DatabaseException
      */
     public function checkTableExists(string $name): bool
     {
         try {
-            Database::query('SELECT 1 FROM ' . $name);
+            Database::query('SELECT 1 FROM ' . $this->createDialect()->quote($name));
         } catch (Exception) {
             return false;
         }
@@ -109,15 +110,17 @@ class TableFactory
      */
     private function createInstance(string $name): Table
     {
-        return new Table($name, $this->createDialect(db()->getConfigs()['driver'] ?? DatabaseType::MYSQL));
+        return new Table($name, $this->createDialect());
     }
 
     /**
      * Creates the dialect of the database driver
      * @throws DatabaseException
      */
-    private function createDialect(string $driver): SchemaDialectInterface
+    private function createDialect(): SchemaDialectInterface
     {
+        $driver = db()->getConfigs()['driver'] ?? DatabaseType::MYSQL;
+
         if (!isset(self::DIALECTS[$driver])) {
             throw DatabaseException::driverNotSupported($driver);
         }

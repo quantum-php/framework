@@ -41,4 +41,9 @@ interface SchemaDialectInterface
      * Builds the statement that drops the table
      */
     public function dropTable(Table $table): string;
+
+    /**
+     * Quotes a table, column or index name
+     */
+    public function quote(string $name): string;
 }

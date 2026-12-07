@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Database\Factories\TableFactory;
 use Quantum\Migration\MigrationManager;
 use Quantum\Migration\MigrationTable;
+use Quantum\Database\Schemas\Table;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Database\Database;
 use Quantum\Config\Setup;
@@ -173,6 +174,35 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    #[DataProvider('databases')]
+    public function testTableIsFoundWhateverTheCaseOfItsName(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['AuditLog', 'AuditTrail']);
+
+        try {
+            $tableFactory = new TableFactory();
+
+            $table = $tableFactory->create('AuditLog');
+            $table->addColumn('id', 'integer')->primary()->autoIncrement();
+            $table->addColumn('action', 'varchar', 255);
+            // a Table runs its statements when it is destroyed, as at the end of a migration
+            unset($table);
+
+            $this->assertTrue($tableFactory->checkTableExists('AuditLog'));
+            $this->assertInstanceOf(Table::class, $tableFactory->get('AuditLog'));
+
+            $this->assertTrue($tableFactory->rename('AuditLog', 'AuditTrail'));
+            $this->assertFalse($tableFactory->checkTableExists('AuditLog'));
+            $this->assertTrue($tableFactory->checkTableExists('AuditTrail'));
+
+            $this->assertTrue($tableFactory->drop('AuditTrail'));
+            $this->assertFalse($tableFactory->checkTableExists('AuditTrail'));
+        } finally {
+            $this->dropQuotedTables($driver, ['AuditLog', 'AuditTrail']);
+        }
+    }
+
     /**
      * Points the application at the database, or skips the test when its server cannot be reached
      */
@@ -202,6 +232,19 @@ class MigrationDatabasesTest extends AppTestCase
     {
         foreach (self::TABLES as $table) {
             Database::execute('DROP TABLE IF EXISTS ' . $table);
+        }
+    }
+
+    /**
+     * Drops tables by their exact names, quoted the way the driver's dialect quotes them
+     * @param array<int, string> $tables
+     */
+    private function dropQuotedTables(string $driver, array $tables): void
+    {
+        $dialect = TableFactory::DIALECTS[$driver];
+
+        foreach ($tables as $table) {
+            Database::execute('DROP TABLE IF EXISTS ' . (new $dialect())->quote($table));
         }
     }
 

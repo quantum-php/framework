@@ -24,7 +24,7 @@ class MysqlDialect extends SchemaDialect
     /**
      * @inheritDoc
      */
-    protected function quote(string $name): string
+    public function quote(string $name): string
     {
         return '`' . $name . '`';
     }
