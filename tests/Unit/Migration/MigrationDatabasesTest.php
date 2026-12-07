@@ -389,6 +389,28 @@ class MigrationDatabasesTest extends AppTestCase
         return ['mysql' => ['mysql'], 'pgsql' => ['pgsql']];
     }
 
+    #[DataProvider('databases')]
+    public function testDefaultIsStoredAsWritten(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('id', 'integer')->autoIncrement();
+            $table->addColumn('name', 'varchar', 255)->default("O'Brien");
+            $table->addColumn('folder', 'varchar', 255)->default('C:\\temp\\');
+            // a Table runs its statements when it is destroyed, as at the end of a migration
+            unset($table);
+
+            Database::execute('INSERT INTO items (id) VALUES (1)');
+
+            $this->assertSame([['name' => "O'Brien", 'folder' => 'C:\\temp\\']], Database::query('SELECT name, folder FROM items'));
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
     /**
      * Each change of an existing table, on each database; on SQLite, changing a column and dropping
      * an indexed column need the table rebuilt, which is not supported yet

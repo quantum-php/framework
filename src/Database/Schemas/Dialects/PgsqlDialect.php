@@ -91,13 +91,12 @@ class PgsqlDialect extends SchemaDialect
         }
 
         $alter = 'ALTER COLUMN ' . $this->quote((string) $column->get(Column::NAME));
-        $default = $column->get(Column::DEFAULT);
-        $quote = $column->defaultQuoted() ? '\'' : '';
+        $default = $this->defaultSql($column);
 
         return implode(', ', [
             $alter . ' TYPE' . $this->typeSql($column),
             $alter . ($column->get(Column::NULLABLE) === 'NOT NULL' ? ' SET NOT NULL' : ' DROP NOT NULL'),
-            $alter . ($default === null ? ' DROP DEFAULT' : ' SET DEFAULT ' . $quote . $default . $quote),
+            $alter . ($default === null ? ' DROP DEFAULT' : ' SET DEFAULT ' . $default),
         ]);
     }
 
@@ -158,7 +157,7 @@ class PgsqlDialect extends SchemaDialect
 
             if ($comment !== null) {
                 $statements[] = 'COMMENT ON COLUMN ' . $this->quote($table->getName()) . '.' . $this->quote($entry['column']->get(Column::NAME))
-                    . ' IS \'' . str_replace('\'', '\'\'', $comment) . '\';';
+                    . ' IS ' . $this->quoteValue($comment) . ';';
             }
         }
 

@@ -54,13 +54,21 @@ class MysqlDialect extends SchemaDialect
     }
 
     /**
+     * MySQL also reads a backslash in a text value as an escape character
+     */
+    protected function quoteValue(string $value): string
+    {
+        return '\'' . str_replace(['\\', '\''], ['\\\\', '\'\''], $value) . '\'';
+    }
+
+    /**
      * MySQL keeps the comment in the column, and can place a new column after another one
      */
     protected function plainColumnSql(Column $column, ?string $action): string
     {
         return
             parent::plainColumnSql($column, $action) .
-            $this->part($column->get(Column::COMMENT), ' COMMENT \'', '\'') .
+            $this->part($column->get(Column::COMMENT) === null ? null : $this->quoteValue($column->get(Column::COMMENT)), ' COMMENT ') .
             $this->part($this->quoteIfSet($column->get(Column::AFTER)), ' AFTER ');
     }
 

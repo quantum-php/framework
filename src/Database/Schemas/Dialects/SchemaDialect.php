@@ -130,14 +130,34 @@ abstract class SchemaDialect implements SchemaDialectInterface
      */
     protected function plainColumnSql(Column $column, ?string $action): string
     {
-        $default = $column->defaultQuoted() ? '\'' : '';
-
         return
             $this->part($this->quoteIfSet($column->get(Column::NAME))) .
             $this->part($this->quoteIfSet($column->get(Column::NEW_NAME)), ' TO ') .
             $this->typeSql($column) .
             $this->part($column->get(Column::NULLABLE, $action), ' ') .
-            $this->part($column->get(Column::DEFAULT), ' DEFAULT ' . $default, $default);
+            $this->part($this->defaultSql($column), ' DEFAULT ');
+    }
+
+    /**
+     * Gets the default of a column as SQL: a text value quoted, an expression such as CURRENT_TIMESTAMP as it is
+     */
+    protected function defaultSql(Column $column): ?string
+    {
+        $default = $column->get(Column::DEFAULT);
+
+        if ($default === null) {
+            return null;
+        }
+
+        return $column->defaultQuoted() ? $this->quoteValue((string) $default) : (string) $default;
+    }
+
+    /**
+     * Quotes a text value, such as a default or a comment
+     */
+    protected function quoteValue(string $value): string
+    {
+        return '\'' . str_replace('\'', '\'\'', $value) . '\'';
     }
 
     /**
@@ -322,6 +342,6 @@ abstract class SchemaDialect implements SchemaDialectInterface
             return '';
         }
 
-        return $before . (is_array($value) ? "'" . implode("', '", $value) . "'" : $value) . $after;
+        return $before . (is_array($value) ? implode(', ', array_map(fn ($item): string => $this->quoteValue((string) $item), $value)) : $value) . $after;
     }
 }

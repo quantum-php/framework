@@ -761,6 +761,44 @@ class TableTest extends TestCase
         $this->assertSame(['idx_a', 'idx_b'], array_map(fn ($index) => $index->getName(), $table->getIndexes()));
     }
 
+    #[DataProvider('quotedValueProvider')]
+    public function testTextValuesAreEscaped(string $dialectClass, string $expectedSql): void
+    {
+        $table = new Table('people', new $dialectClass());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('name', Type::VARCHAR, 255)->default("O'Brien");
+        $table->addColumn('folder', Type::VARCHAR, 255)->default('C:\\temp\\');
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function quotedValueProvider(): array
+    {
+        return [
+            'mysql' => [MysqlDialect::class, "CREATE TABLE `people` (`name` VARCHAR(255) NOT NULL DEFAULT 'O''Brien', `folder` VARCHAR(255) NOT NULL DEFAULT 'C:\\\\temp\\\\');"],
+            'sqlite' => [SqliteDialect::class, "CREATE TABLE `people` (`name` VARCHAR(255) NOT NULL DEFAULT 'O''Brien', `folder` VARCHAR(255) NOT NULL DEFAULT 'C:\\temp\\');"],
+            'pgsql' => [PgsqlDialect::class, "CREATE TABLE \"people\" (\"name\" VARCHAR(255) NOT NULL DEFAULT 'O''Brien', \"folder\" VARCHAR(255) NOT NULL DEFAULT 'C:\\temp\\');"],
+        ];
+    }
+
+    public function testCommentAndEnumValuesAreEscapedOnMysql(): void
+    {
+        $table = new Table('people');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('kind', Type::ENUM, ["it's", 'b'])->comment("Bob's kind");
+
+        $this->assertEquals("CREATE TABLE `people` (`kind` ENUM('it''s', 'b') NOT NULL COMMENT 'Bob''s kind');", $table->getSql());
+    }
+
+    public function testModifiedDefaultIsEscapedOnPgsql(): void
+    {
+        $table = new Table('people', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->modifyColumn('name', Type::VARCHAR, 255)->default("O'Brien");
+
+        $this->assertStringContainsString("SET DEFAULT 'O''Brien'", $table->getSql());
+    }
+
     public function testDropIndexAddsNoColumn(): void
     {
         $table = new Table('test');
