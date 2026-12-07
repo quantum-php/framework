@@ -739,6 +739,28 @@ class TableTest extends TestCase
         $this->assertEquals('CREATE TABLE `items` (`id` INT NOT NULL, `tenant_id` INT NOT NULL, PRIMARY KEY (`id`, `tenant_id`));', $table->getSql());
     }
 
+    public function testSameKeyTwiceIsOneIndex(): void
+    {
+        $table = new Table('users');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('email', Type::VARCHAR, 255)->index()->index()->unique()->unique();
+        $table->addColumn('name', Type::VARCHAR, 255)->index('idx_name')->index('idx_name');
+
+        $this->assertSame(
+            [['users_email_index', Key::INDEX], ['users_email_unique', Key::UNIQUE], ['idx_name', Key::INDEX]],
+            array_map(fn ($index) => [$index->getName(), $index->getType()], $table->getIndexes())
+        );
+    }
+
+    public function testSameColumnWithTwoGivenNamesIsTwoIndexes(): void
+    {
+        $table = new Table('users');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('email', Type::VARCHAR, 255)->index('idx_a')->index('idx_b');
+
+        $this->assertSame(['idx_a', 'idx_b'], array_map(fn ($index) => $index->getName(), $table->getIndexes()));
+    }
+
     public function testDropIndexAddsNoColumn(): void
     {
         $table = new Table('test');
