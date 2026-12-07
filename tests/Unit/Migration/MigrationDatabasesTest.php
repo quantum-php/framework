@@ -18,8 +18,10 @@ use PDO;
 
 /**
  * Runs migrations shaped like the starter project's on each database the schema builder supports.
- * MySQL and PostgreSQL need a local server (127.0.0.1, database, user and password `quantum`);
- * without one their cases are skipped.
+ * The SQLite cases use an in-memory database and always run.
+ * The MySQL and PostgreSQL cases run only with the environment variable QUANTUM_TEST_DATABASES=1
+ * and a local server (127.0.0.1, database, user and password `quantum`).
+ * They drop the tables users, posts, comments, migrations, AuditLog, AuditTrail and drafts of that database.
  */
 // the database connection is static, so each database gets its own process
 #[RunTestsInSeparateProcesses]
@@ -255,6 +257,10 @@ class MigrationDatabasesTest extends AppTestCase
         }
 
         if ($driver !== 'sqlite') {
+            if (getenv('QUANTUM_TEST_DATABASES') !== '1') {
+                $this->markTestSkipped('Set QUANTUM_TEST_DATABASES=1 to run the ' . $driver . ' case: it drops tables of the local `quantum` database');
+            }
+
             try {
                 new PDO($driver . ':host=' . $connection['host'] . ';dbname=' . $connection['dbname'], $connection['username'], $connection['password']);
             } catch (PDOException $e) {
