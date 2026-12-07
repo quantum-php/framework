@@ -18,15 +18,15 @@ use Quantum\Database\Enums\Key;
  *
  * A key of a table: its type, its columns and its name. The primary key has no name.
  */
-final class Index
+final readonly class Index
 {
     /**
      * @param array<int, string> $columns
      */
     public function __construct(
-        private readonly Key $type,
-        private readonly array $columns,
-        private readonly ?string $name = null,
+        private Key $type,
+        private array $columns,
+        private ?string $name = null,
     ) {
     }
 
