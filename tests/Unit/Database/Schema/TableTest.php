@@ -675,6 +675,24 @@ class TableTest extends TestCase
         $this->assertEquals($expectedSql, $table->getSql());
     }
 
+    public function testEveryColumnChangeIsAStatementOfItsOwnOnSqlite(): void
+    {
+        $table = new Table('posts', new SqliteDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('slug', Type::VARCHAR, 255)->index();
+        $table->addColumn('summary', Type::TEXT)->nullable();
+        $table->renameColumn('body', 'content');
+        $table->dropColumn('image');
+
+        $this->assertSame([
+            'ALTER TABLE `posts` ADD COLUMN `slug` VARCHAR(255) NOT NULL;',
+            'ALTER TABLE `posts` ADD COLUMN `summary` TEXT NULL;',
+            'ALTER TABLE `posts` RENAME COLUMN `body` TO `content`;',
+            'ALTER TABLE `posts` DROP COLUMN `image`;',
+            'CREATE INDEX `posts_slug_index` ON `posts` (`slug`);',
+        ], $table->getStatements());
+    }
+
     public function testDropIndexAddsNoColumn(): void
     {
         $table = new Table('test');

@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Quantum\Database\Schemas\Dialects;
 
 use Quantum\Database\Schemas\Column;
+use Quantum\Database\Schemas\Table;
 use Quantum\Database\Enums\Key;
 
 /**
@@ -69,5 +70,14 @@ class SqliteDialect extends SchemaDialect
     protected function tableKeyTypes(): array
     {
         return [Key::PRIMARY];
+    }
+
+    /**
+     * SQLite takes one change per ALTER TABLE, so every change is a statement of its own
+     * @inheritDoc
+     */
+    protected function alterTableStatements(Table $table, array $changes): array
+    {
+        return array_map(fn (string $change): string => 'ALTER TABLE ' . $this->quote($table->getName()) . ' ' . $change . ';', $changes);
     }
 }

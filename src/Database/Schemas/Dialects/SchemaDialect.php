@@ -40,7 +40,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
      */
     public function createTable(Table $table): array
     {
-        $definitions = array_filter([$this->columnsSql($table), $this->keysSql($table, '', $this->tableKeyTypes())]);
+        $definitions = [...$this->columnDefinitions($table), ...$this->keyDefinitions($table, '', $this->tableKeyTypes())];
 
         if ($definitions === []) {
             return [];
@@ -57,14 +57,28 @@ abstract class SchemaDialect implements SchemaDialectInterface
      */
     public function alterTable(Table $table): array
     {
-        $changes = array_filter([$this->columnsSql($table), $this->keysSql($table, 'ADD ', $this->tableKeyTypes())]);
+        $changes = [...$this->columnDefinitions($table), ...$this->keyDefinitions($table, 'ADD ', $this->tableKeyTypes())];
 
         // indexes are dropped first, so a column they use can be changed and a dropped name used again
         return [
             ...array_map(fn (string $name): string => $this->dropIndexSql($table, $name), $table->getDroppedIndexes()),
-            ...($changes === [] ? [] : ['ALTER TABLE ' . $this->quote($table->getName()) . ' ' . implode(', ', $changes) . ';']),
+            ...$this->alterTableStatements($table, $changes),
             ...$this->indexStatements($table),
         ];
+    }
+
+    /**
+     * Builds the ALTER TABLE statements of the changes: one statement with all of them
+     * @param array<int, string> $changes
+     * @return array<int, string>
+     */
+    protected function alterTableStatements(Table $table, array $changes): array
+    {
+        if ($changes === []) {
+            return [];
+        }
+
+        return ['ALTER TABLE ' . $this->quote($table->getName()) . ' ' . implode(', ', $changes) . ';'];
     }
 
     /**
@@ -212,8 +226,9 @@ abstract class SchemaDialect implements SchemaDialectInterface
 
     /**
      * Builds the column definitions of the table
+     * @return array<int, string>
      */
-    private function columnsSql(Table $table): string
+    private function columnDefinitions(Table $table): array
     {
         $columns = [];
 
@@ -221,14 +236,15 @@ abstract class SchemaDialect implements SchemaDialectInterface
             $columns[] = $entry['action'] ? $this->changedColumnSql($entry['column'], $entry['action']) : $this->columnSql($entry['column'], null);
         }
 
-        return implode(', ', $columns);
+        return $columns;
     }
 
     /**
      * Builds the primary key and the index keys of the given types
      * @param array<int, Key> $types
+     * @return array<int, string>
      */
-    private function keysSql(Table $table, string $prefix, array $types): string
+    private function keyDefinitions(Table $table, string $prefix, array $types): array
     {
         $keys = $this->keys($table);
         $sql = [];
@@ -250,7 +266,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
             }
         }
 
-        return implode(', ', $sql);
+        return $sql;
     }
 
     /**
