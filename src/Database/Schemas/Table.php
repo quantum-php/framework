@@ -60,6 +60,12 @@ class Table
     private array $indexes = [];
 
     /**
+     * The names of the indexes to drop
+     * @var array<int, string>
+     */
+    private array $droppedIndexes = [];
+
+    /**
      * Table constructor.
      */
     public function __construct(string $name, ?SchemaDialectInterface $dialect = null)
@@ -100,6 +106,15 @@ class Table
     public function getIndexes(): array
     {
         return $this->primaryKey === null ? $this->indexes : [$this->primaryKey, ...$this->indexes];
+    }
+
+    /**
+     * Gets the names of the indexes to drop
+     * @return array<int, string>
+     */
+    public function getDroppedIndexes(): array
+    {
+        return $this->droppedIndexes;
     }
 
     /**
@@ -209,10 +224,7 @@ class Table
     public function dropIndex(string $indexName): void
     {
         if ($this->action === TableAction::ALTER) {
-            $this->columns[] = [
-                'column' => (new Column('dummy'))->indexDrop($indexName),
-                'action' => Column::DROP_INDEX,
-            ];
+            $this->droppedIndexes[] = $indexName;
         }
     }
 

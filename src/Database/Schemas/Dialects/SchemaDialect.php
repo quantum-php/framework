@@ -201,10 +201,6 @@ abstract class SchemaDialect implements SchemaDialectInterface
         $columns = [];
 
         foreach ($table->getColumns() as $entry) {
-            if ($entry['action'] === Column::ADD_INDEX || $entry['action'] === Column::DROP_INDEX) {
-                continue;
-            }
-
             $columns[] = ($entry['action'] ? $entry['action'] . ' COLUMN ' : '') . $this->columnSql($entry['column'], $entry['action']);
         }
 
@@ -274,12 +270,8 @@ abstract class SchemaDialect implements SchemaDialectInterface
     {
         $drops = [];
 
-        foreach ($table->getColumns() as $entry) {
-            $index = $entry['column']->get('indexDrop');
-
-            if ($index) {
-                $drops[] = 'DROP INDEX ' . $this->quote($index);
-            }
+        foreach ($table->getDroppedIndexes() as $name) {
+            $drops[] = 'DROP INDEX ' . $this->quote($name);
         }
 
         return implode(', ', $drops);

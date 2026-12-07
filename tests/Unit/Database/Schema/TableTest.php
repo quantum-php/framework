@@ -517,6 +517,17 @@ class TableTest extends TestCase
         $this->assertSame([], $table->getIndexes());
     }
 
+    public function testDropIndexAddsNoColumn(): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::ALTER);
+        $table->dropIndex('idx_name');
+        $table->dropIndex('idx_title');
+
+        $this->assertSame([], $table->getColumns());
+        $this->assertSame(['idx_name', 'idx_title'], $table->getDroppedIndexes());
+    }
+
     public function testAfterColumn(): void
     {
         $table = new Table('test');

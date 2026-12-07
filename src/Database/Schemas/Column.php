@@ -39,16 +39,6 @@ class Column
     public const DROP = 'DROP';
 
     /**
-     * Action add index
-     */
-    public const ADD_INDEX = 'ADD_INDEX';
-
-    /**
-     * Action drop index
-     */
-    public const DROP_INDEX = 'DROP_INDEX';
-
-    /**
      * Name property
      */
     public const NAME = 'name';
@@ -137,8 +127,6 @@ class Column
 
     private ?string $autoincrement = null;
 
-    private ?string $indexDrop = null;
-
     private ?string $comment = null;
 
     private ?string $afterColumn = null;
@@ -163,12 +151,6 @@ class Column
     public function renameTo(string $newName): Column
     {
         $this->newName = $newName;
-        return $this;
-    }
-
-    public function indexDrop(string $indexName): Column
-    {
-        $this->indexDrop = $indexName;
         return $this;
     }
 
