@@ -96,8 +96,11 @@ class TableFactory
      */
     public function checkTableExists(string $name): bool
     {
+        // outside the try: a driver without a dialect is reported, not taken for a missing table
+        $table = $this->createDialect()->quote($name);
+
         try {
-            Database::query('SELECT 1 FROM ' . $this->createDialect()->quote($name));
+            Database::query('SELECT 1 FROM ' . $table);
         } catch (Exception) {
             return false;
         }

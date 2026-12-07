@@ -82,6 +82,20 @@ class TableFactoryTest extends AppTestCase
         $this->tableFactory->create('profiles');
     }
 
+    public function testGetTableOnADriverWithoutDialect(): void
+    {
+        // a real Database that reports a driver without a dialect
+        $database = Mockery::mock(Database::class . '[getConfigs]', []);
+        $database->shouldReceive('getConfigs')->andReturn(['driver' => 'oracle']);
+
+        Di::set(Database::class, $database);
+
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('oracle');
+
+        $this->tableFactory->get('profiles');
+    }
+
     public function testAttemptToCreateTableWhichAlreadyExists(): void
     {
         Database::execute('CREATE TABLE profiles (
