@@ -19,7 +19,6 @@ use Quantum\Database\Enums\DatabaseType;
 use Quantum\Database\Enums\TableAction;
 use Quantum\Database\Schemas\Table;
 use Quantum\Database\Database;
-use Exception;
 
 /**
  * Class TableFactory
@@ -96,16 +95,8 @@ class TableFactory
      */
     public function checkTableExists(string $name): bool
     {
-        // outside the try: a driver without a dialect is reported, not taken for a missing table
-        $table = $this->createDialect()->quote($name);
-
-        try {
-            Database::query('SELECT 1 FROM ' . $table);
-        } catch (Exception) {
-            return false;
-        }
-
-        return true;
+        // the database's list of tables answers without an error, which would break an open transaction on PostgreSQL
+        return Database::query($this->createDialect()->tableExistsSql(), [$name]) !== [];
     }
 
     /**

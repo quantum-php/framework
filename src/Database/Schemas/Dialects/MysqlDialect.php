@@ -24,9 +24,17 @@ class MysqlDialect extends SchemaDialect
     /**
      * @inheritDoc
      */
-    public function quote(string $name): string
+    protected function quote(string $name): string
     {
         return '`' . $name . '`';
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function tableExistsSql(): string
+    {
+        return "SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ? AND table_type = 'BASE TABLE'";
     }
 
     /**

@@ -43,9 +43,9 @@ interface SchemaDialectInterface
     public function dropTable(Table $table): string;
 
     /**
-     * Quotes a table, column or index name
+     * Builds the query that finds a table, not a view, by its exact name, given as the only parameter
      */
-    public function quote(string $name): string;
+    public function tableExistsSql(): string;
 
     /**
      * Tells whether the database can run schema changes in a transaction, so they are rolled back when one fails

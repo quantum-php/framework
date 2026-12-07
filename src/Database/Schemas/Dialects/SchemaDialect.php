@@ -26,6 +26,11 @@ use Quantum\Database\Enums\Key;
 abstract class SchemaDialect implements SchemaDialectInterface
 {
     /**
+     * Quotes a table, column or index name
+     */
+    abstract protected function quote(string $name): string;
+
+    /**
      * @inheritDoc
      */
     public function supportsSchemaTransactions(): bool

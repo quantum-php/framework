@@ -25,9 +25,17 @@ class SqliteDialect extends SchemaDialect
     /**
      * @inheritDoc
      */
-    public function quote(string $name): string
+    protected function quote(string $name): string
     {
         return '`' . $name . '`';
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function tableExistsSql(): string
+    {
+        return "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?";
     }
 
     /**

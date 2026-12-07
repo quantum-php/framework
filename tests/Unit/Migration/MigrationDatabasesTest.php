@@ -22,7 +22,7 @@ use PDO;
  * The SQLite cases use an in-memory database and always run.
  * The MySQL and PostgreSQL cases run only with the environment variable QUANTUM_TEST_DATABASES=1
  * and a local server (127.0.0.1, database, user and password `quantum`).
- * They drop the tables users, posts, comments, migrations, AuditLog, AuditTrail and drafts of that database.
+ * They drop the tables users, posts, comments, migrations, AuditLog, AuditTrail, drafts and items, and the view items_view, of that database.
  */
 // the database connection is static, so each database gets its own process
 #[RunTestsInSeparateProcesses]
@@ -207,6 +207,36 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    #[DataProvider('databases')]
+    public function testLookupFindsOnlyTables(string $driver): void
+    {
+        $this->useDatabase($driver);
+        Database::execute('DROP VIEW IF EXISTS items_view');
+
+        try {
+            $tableFactory = new TableFactory();
+
+            // PostgreSQL reads an unquoted user as CURRENT_USER
+            $this->assertFalse($tableFactory->checkTableExists('user'));
+
+            Database::beginTransaction();
+
+            try {
+                $this->assertFalse($tableFactory->checkTableExists('missing'));
+
+                // the lookup did not break the open transaction
+                $this->assertSame([['one' => 1]], array_map(fn (array $row): array => ['one' => (int) $row['one']], Database::query('SELECT 1 AS one')));
+            } finally {
+                Database::rollback();
+            }
+
+            Database::execute('CREATE VIEW items_view AS SELECT 1 AS one');
+            $this->assertFalse($tableFactory->checkTableExists('items_view'), 'a view is not a table');
+        } finally {
+            Database::execute('DROP VIEW IF EXISTS items_view');
+        }
+    }
+
     /**
      * @return array<string, array{string}>
      */
@@ -382,15 +412,15 @@ class MigrationDatabasesTest extends AppTestCase
     }
 
     /**
-     * Drops tables by their exact names, quoted the way the driver's dialect quotes them
+     * Drops tables by their exact names, quoted the way the driver quotes names
      * @param array<int, string> $tables
      */
     private function dropQuotedTables(string $driver, array $tables): void
     {
-        $dialect = TableFactory::DIALECTS[$driver];
+        $quote = $driver === 'pgsql' ? '"' : '`';
 
         foreach ($tables as $table) {
-            Database::execute('DROP TABLE IF EXISTS ' . (new $dialect())->quote($table));
+            Database::execute('DROP TABLE IF EXISTS ' . $quote . $table . $quote);
         }
     }
 
