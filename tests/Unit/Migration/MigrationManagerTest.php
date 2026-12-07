@@ -4,6 +4,7 @@ namespace Quantum\Tests\Unit\Migration;
 
 use Quantum\Migration\Exceptions\MigrationException;
 use Quantum\Storage\Exceptions\FileSystemException;
+use Quantum\Database\Factories\TableFactory;
 use Quantum\Migration\MigrationManager;
 use Quantum\Migration\MigrationTable;
 use Quantum\Tests\Unit\AppTestCase;
@@ -132,9 +133,43 @@ class MigrationManagerTest extends AppTestCase
         $manager->applyMigrations('sideways');
     }
 
+    public function testApplyMigrationsUpgradeCreatesTheMigrationsTable(): void
+    {
+        $this->createValidMigrationFile('create_table_alpha_table_1001', 'alpha_table');
+        $this->createValidMigrationFile('create_table_beta_table_1002', 'beta_table');
+
+        $manager = new MigrationManager();
+        $migrated = $manager->applyMigrations(MigrationManager::UPGRADE);
+
+        $this->assertSame(2, $migrated);
+
+        $entries = Database::query('SELECT id, migration FROM ' . MigrationTable::TABLE . ' ORDER BY id ASC');
+        $this->assertSame([1, 2], array_map('intval', array_column($entries, 'id')));
+        $this->assertSame(['create_table_alpha_table_1001', 'create_table_beta_table_1002'], array_column($entries, 'migration'));
+    }
+
+    public function testApplyMigrationsUpgradeCreatesTheIndexesOfANewTable(): void
+    {
+        $this->createMigrationFile('create_table_indexed_table_3001', <<<'MIGRATION'
+            $table = $tableFactory->create('indexed_table');
+            $table->addColumn('id', 'integer')->primary()->autoIncrement();
+            $table->addColumn('user_uuid', 'char', 36)->index();
+            $table->addColumn('slug', 'varchar', 255)->unique();
+            MIGRATION);
+
+        try {
+            (new MigrationManager())->applyMigrations(MigrationManager::UPGRADE);
+
+            $indexes = Database::query("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'indexed_table' AND sql IS NOT NULL ORDER BY name");
+
+            $this->assertSame(['indexed_table_slug_unique', 'indexed_table_user_uuid_index'], array_column($indexes, 'name'));
+        } finally {
+            Database::execute('DROP TABLE IF EXISTS indexed_table');
+        }
+    }
+
     public function testApplyMigrationsUpgradeRunsPendingMigrationsInAscendingOrder(): void
     {
-        $this->createMigrationsTable();
         $this->createValidMigrationFile('create_table_alpha_table_1001', 'alpha_table');
         $this->createValidMigrationFile('create_table_beta_table_1002', 'beta_table');
 
@@ -153,7 +188,6 @@ class MigrationManagerTest extends AppTestCase
 
     public function testApplyMigrationsDowngradeRespectsStepAndOrder(): void
     {
-        $this->createMigrationsTable();
         $this->createValidMigrationFile('create_table_alpha_table_2001', 'alpha_table');
         $this->createValidMigrationFile('create_table_beta_table_2002', 'beta_table');
 
@@ -173,7 +207,6 @@ class MigrationManagerTest extends AppTestCase
 
     public function testApplyMigrationsUpgradeThrowsWhenNothingToMigrate(): void
     {
-        $this->createMigrationsTable();
         $manager = new MigrationManager();
 
         $this->expectException(MigrationException::class);
@@ -184,7 +217,6 @@ class MigrationManagerTest extends AppTestCase
 
     public function testApplyMigrationsUpgradeThrowsForInvalidMigrationClass(): void
     {
-        $this->createMigrationsTable();
         $this->createInvalidMigrationFile('create_table_gamma_table_1003');
 
         $manager = new MigrationManager();
@@ -237,6 +269,26 @@ class MigrationManagerTest extends AppTestCase
         file_put_contents($this->migrationDir . DS . $className . '.php', $content);
     }
 
+    /**
+     * Writes a migration whose up() runs the given code with $tableFactory
+     */
+    private function createMigrationFile(string $className, string $up): void
+    {
+        $content = "<?php\n"
+            . 'class ' . $className . " extends \Quantum\Migration\Migration\n"
+            . "{\n"
+            . "    public function up(\Quantum\Database\Factories\TableFactory \$tableFactory): void\n"
+            . "    {\n"
+            . $up . "\n"
+            . "    }\n\n"
+            . "    public function down(\Quantum\Database\Factories\TableFactory \$tableFactory): void\n"
+            . "    {\n"
+            . "    }\n"
+            . "}\n";
+
+        file_put_contents($this->migrationDir . DS . $className . '.php', $content);
+    }
+
     private function createInvalidMigrationFile(string $className): void
     {
         $content = "<?php\n"
@@ -258,12 +310,11 @@ class MigrationManagerTest extends AppTestCase
         return true;
     }
 
+    /**
+     * Creates the migrations table the way the framework does
+     */
     private function createMigrationsTable(): void
     {
-        Database::execute('CREATE TABLE IF NOT EXISTS ' . MigrationTable::TABLE . ' (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            migration VARCHAR(255),
-            applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )');
+        (new MigrationTable())->up(new TableFactory());
     }
 }

@@ -4,6 +4,9 @@ namespace Quantum\Tests\Unit\Database\Schema;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use Quantum\Database\Schemas\Dialects\SqliteDialect;
+use Quantum\Database\Schemas\Dialects\PgsqlDialect;
+use Quantum\Database\Exceptions\DatabaseException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Database\Enums\TableAction;
 use Quantum\Database\Schemas\Column;
@@ -83,6 +86,203 @@ class TableTest extends TestCase
         $table->modifyColumn('name', 'varchar', 50);
 
         $expectedSql = 'ALTER TABLE `test` MODIFY COLUMN `name` VARCHAR(50) NOT NULL;';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testAutoIncrementColumnOnSqlite(): void
+    {
+        $table = new Table('test', new SqliteDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT, 11)->autoIncrement();
+        $table->addColumn('name', Type::VARCHAR, 255);
+
+        $expectedSql = 'CREATE TABLE `test` (`id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, `name` VARCHAR(255) NOT NULL);';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testAutoIncrementColumnOnSqliteDropsSizeAndAttribute(): void
+    {
+        $table = new Table('test', new SqliteDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', 'bigint', 20)->primary()->autoIncrement()->attribute(Column::ATTR_UNSIGNED);
+
+        $expectedSql = 'CREATE TABLE `test` (`id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT);';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testCommentAndAfterAreLeftOutOnSqlite(): void
+    {
+        $table = new Table('test', new SqliteDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('name', Type::VARCHAR, 255)->comment('The user name')->after('id');
+
+        $this->assertEquals('CREATE TABLE `test` (`name` VARCHAR(255) NOT NULL);', $table->getSql());
+    }
+
+    #[DataProvider('keysWithoutIndexProvider')]
+    public function testKeyWithoutIndexOnTheDatabaseThrowsOnCreate(string $dialectClass, Key $key): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('The method `' . $key->value . '` is not supported for `' . $dialectClass . '`.');
+
+        $table = new Table('test', new $dialectClass());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('body', Type::TEXT)->{$key->value}();
+
+        unset($table);
+    }
+
+    #[DataProvider('keysWithoutIndexProvider')]
+    public function testKeyWithoutIndexOnTheDatabaseThrowsOnAlter(string $dialectClass, Key $key): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('The method `' . $key->value . '` is not supported for `' . $dialectClass . '`.');
+
+        $table = new Table('test', new $dialectClass());
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex('body', $key);
+
+        unset($table);
+    }
+
+    public static function keysWithoutIndexProvider(): array
+    {
+        return [
+            'fulltext on sqlite' => [SqliteDialect::class, Key::FULLTEXT],
+            'spatial on sqlite' => [SqliteDialect::class, Key::SPATIAL],
+            'fulltext on pgsql' => [PgsqlDialect::class, Key::FULLTEXT],
+            'spatial on pgsql' => [PgsqlDialect::class, Key::SPATIAL],
+        ];
+    }
+
+    public function testNamedIndexOnAnAutoIncrementColumnOnSqlite(): void
+    {
+        $table = new Table('test', new SqliteDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT, 11)->autoIncrement()->index('idx_id');
+
+        $expectedSql = 'CREATE TABLE `test` (`id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT); '
+            . 'CREATE INDEX `idx_id` ON `test` (`id`);';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testAttributeIsLeftOutOnSqlite(): void
+    {
+        $table = new Table('test', new SqliteDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('views', Type::INT, 11)->attribute(Column::ATTR_UNSIGNED)->default(0);
+
+        $this->assertEquals('CREATE TABLE `test` (`views` INT(11) NOT NULL DEFAULT \'0\');', $table->getSql());
+    }
+
+    public function testRenameTableOnSqlite(): void
+    {
+        $table = new Table('test', new SqliteDialect());
+        $table->setAction(TableAction::RENAME, ['newName' => 'general']);
+
+        $this->assertEquals('ALTER TABLE `test` RENAME TO `general`;', $table->getSql());
+    }
+
+    public function testCreateTableOnPgsql(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', 'integer', 11)->primary()->autoIncrement();
+        $table->addColumn('user_uuid', Type::CHAR, 36)->index();
+        $table->addColumn('slug', Type::VARCHAR, 255)->unique()->comment('The URL part, it\'s unique');
+        $table->addColumn('views', Type::INT, 11)->attribute(Column::ATTR_UNSIGNED)->default(0);
+        $table->addColumn('content', Type::TEXT)->nullable();
+        $table->addColumn('created_at', Type::TIMESTAMP)->default('CURRENT_TIMESTAMP', false);
+
+        $expectedSql = 'CREATE TABLE "posts" ("id" INTEGER NOT NULL GENERATED BY DEFAULT AS IDENTITY, '
+            . '"user_uuid" CHAR(36) NOT NULL, "slug" VARCHAR(255) NOT NULL, "views" INT NOT NULL DEFAULT \'0\', '
+            . '"content" TEXT NULL, "created_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY ("id")); '
+            . 'CREATE INDEX "posts_user_uuid_index" ON "posts" ("user_uuid"); '
+            . 'CREATE UNIQUE INDEX "posts_slug_unique" ON "posts" ("slug"); '
+            . 'COMMENT ON COLUMN "posts"."slug" IS \'The URL part, it\'\'s unique\';';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testMysqlOnlyTypesOnPgsql(): void
+    {
+        $table = new Table('test', new PgsqlDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', 'bigint', 20)->attribute(Column::ATTR_UNSIGNED);
+        $table->addColumn('active', Type::TINYINT, 1);
+        $table->addColumn('price', Type::DOUBLE);
+        $table->addColumn('photo', Type::BLOB);
+        $table->addColumn('hash', Type::BINARY, 16);
+        $table->addColumn('published_at', Type::DATETIME);
+
+        $expectedSql = 'CREATE TABLE "test" ("id" BIGINT NOT NULL, "active" SMALLINT NOT NULL, '
+            . '"price" DOUBLE PRECISION NOT NULL, "photo" BYTEA NOT NULL, "hash" BYTEA NOT NULL, '
+            . '"published_at" TIMESTAMP NOT NULL);';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testMoreMysqlOnlyTypesOnPgsql(): void
+    {
+        $table = new Table('test', new PgsqlDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('price', Type::DOUBLE, '10,2');
+        $table->addColumn('ratio', Type::FLOAT, '10,2');
+        $table->addColumn('rank', 'mediumint', 8);
+        $table->addColumn('intro', 'tinytext');
+        $table->addColumn('body', 'mediumtext');
+        $table->addColumn('archive', 'longtext');
+
+        $expectedSql = 'CREATE TABLE "test" ("price" DOUBLE PRECISION NOT NULL, "ratio" FLOAT NOT NULL, '
+            . '"rank" INTEGER NOT NULL, "intro" TEXT NOT NULL, "body" TEXT NOT NULL, "archive" TEXT NOT NULL);';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testRenameTableOnPgsql(): void
+    {
+        $table = new Table('test', new PgsqlDialect());
+        $table->setAction(TableAction::RENAME, ['newName' => 'general']);
+
+        $this->assertEquals('ALTER TABLE "test" RENAME TO "general";', $table->getSql());
+    }
+
+    public function testDropTableOnPgsql(): void
+    {
+        $table = new Table('test', new PgsqlDialect());
+        $table->setAction(TableAction::DROP);
+
+        $this->assertEquals('DROP TABLE "test"', $table->getSql());
+    }
+
+    public function testGetSqlGivesTheSameSqlEveryTime(): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT, 11)->primary();
+        $table->addColumn('email', Type::VARCHAR, 255)->unique();
+
+        $this->assertSame($table->getSql(), $table->getSql());
+    }
+
+    public function testIndexesOnSqliteAreSeparateStatements(): void
+    {
+        $table = new Table('posts', new SqliteDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT, 11)->autoIncrement();
+        $table->addColumn('user_uuid', Type::VARCHAR, 36)->index();
+        $table->addColumn('slug', Type::VARCHAR, 255)->unique();
+        $table->addColumn('title', Type::VARCHAR, 255)->index('idx_title');
+
+        $expectedSql = 'CREATE TABLE `posts` (`id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
+            . '`user_uuid` VARCHAR(36) NOT NULL, `slug` VARCHAR(255) NOT NULL, `title` VARCHAR(255) NOT NULL); '
+            . 'CREATE INDEX `posts_user_uuid_index` ON `posts` (`user_uuid`); '
+            . 'CREATE INDEX `idx_title` ON `posts` (`title`); '
+            . 'CREATE UNIQUE INDEX `posts_slug_unique` ON `posts` (`slug`);';
 
         $this->assertEquals($expectedSql, $table->getSql());
     }

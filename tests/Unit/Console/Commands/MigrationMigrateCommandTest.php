@@ -96,8 +96,6 @@ class MigrationMigrateCommandTest extends AppTestCase
 
     public function testExecSucceedsWhenThereIsNothingToMigrate(): void
     {
-        $this->createMigrationsTable();
-
         $tester = new CommandTester($this->command);
         $tester->execute([]);
 
@@ -107,8 +105,6 @@ class MigrationMigrateCommandTest extends AppTestCase
 
     public function testExecFailsForAnInvalidMigrationClass(): void
     {
-        $this->createMigrationsTable();
-
         file_put_contents($this->migrationDir . DS . 'create_table_gamma_table_1003.php', "<?php\nclass create_table_gamma_table_1003\n{\n}\n");
 
         $tester = new CommandTester($this->command);
@@ -134,14 +130,5 @@ class MigrationMigrateCommandTest extends AppTestCase
 
         $this->assertStringContainsString('sqlserver', $tester->getDisplay());
         $this->assertSame(Command::FAILURE, $tester->getStatusCode());
-    }
-
-    private function createMigrationsTable(): void
-    {
-        Database::execute('CREATE TABLE IF NOT EXISTS ' . MigrationTable::TABLE . ' (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            migration VARCHAR(255),
-            applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )');
     }
 }
