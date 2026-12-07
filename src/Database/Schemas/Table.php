@@ -234,12 +234,15 @@ class Table
     }
 
     /**
-     * Makes the last column auto incremental, and its primary key
+     * Makes the last column auto incremental, and a new column its primary key;
+     * a modified column keeps the keys it has, as with MySQL's MODIFY
      */
     public function autoIncrement(): Table
     {
-        $this->columns[$this->columnKey()]['column']->autoIncrement();
-        return $this->primary();
+        $key = $this->columnKey();
+        $this->columns[$key]['column']->autoIncrement();
+
+        return $this->columns[$key]['action'] === Column::MODIFY ? $this : $this->primary();
     }
 
     /**

@@ -453,6 +453,54 @@ class MigrationDatabasesTest extends AppTestCase
         return $cases;
     }
 
+    /**
+     * Like MySQL's MODIFY, modifyColumn() keeps an auto-increment column only with autoIncrement()
+     * @return array<string, array{string, bool}>
+     */
+    public static function autoIncrementModifications(): array
+    {
+        return [
+            'mysql keeps it' => ['mysql', true],
+            'mysql drops it' => ['mysql', false],
+            'pgsql keeps it' => ['pgsql', true],
+            'pgsql drops it' => ['pgsql', false],
+        ];
+    }
+
+    #[DataProvider('autoIncrementModifications')]
+    public function testModifyAnAutoIncrementColumn(string $driver, bool $autoIncrement): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $tableFactory = new TableFactory();
+
+            $table = $tableFactory->create('items');
+            $table->addColumn('id', 'integer')->autoIncrement();
+            $table->addColumn('name', 'varchar', 50);
+            unset($table);
+
+            $table = $tableFactory->get('items');
+            $table->modifyColumn('id', 'bigint');
+
+            if ($autoIncrement) {
+                $table->autoIncrement();
+            }
+
+            unset($table);
+
+            if ($autoIncrement) {
+                $this->assertTrue(Database::execute("INSERT INTO items (name) VALUES ('a')"), 'the id is still generated');
+            } else {
+                $this->expectException(DatabaseException::class);
+                Database::execute("INSERT INTO items (name) VALUES ('a')");
+            }
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
     #[DataProvider('tableChanges')]
     public function testChangeAnExistingTable(string $driver, string $change): void
     {

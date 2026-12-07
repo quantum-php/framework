@@ -82,7 +82,8 @@ class PgsqlDialect extends SchemaDialect
 
     /**
      * PostgreSQL has no MODIFY: a changed column gets its type, NOT NULL and default each in an ALTER COLUMN of its own.
-     * Like MySQL's MODIFY, the change redefines the column, so a default that is not given is dropped.
+     * Like MySQL's MODIFY, the change redefines the column: a default that is not given is dropped,
+     * and so is the identity of a column modified without autoIncrement().
      */
     protected function changedColumnSql(Column $column, string $action): string
     {
@@ -91,13 +92,21 @@ class PgsqlDialect extends SchemaDialect
         }
 
         $alter = 'ALTER COLUMN ' . $this->quote((string) $column->get(Column::NAME));
-        $default = $this->defaultSql($column);
-
-        return implode(', ', [
+        $changes = [
             $alter . ' TYPE' . $this->typeSql($column),
             $alter . ($column->get(Column::NULLABLE) === 'NOT NULL' ? ' SET NOT NULL' : ' DROP NOT NULL'),
-            $alter . ($default === null ? ' DROP DEFAULT' : ' SET DEFAULT ' . $default),
-        ]);
+        ];
+
+        // an identity column keeps its identity and has no default
+        if ($column->get(Column::AUTO_INCREMENT) !== null) {
+            return implode(', ', $changes);
+        }
+
+        $default = $this->defaultSql($column);
+        $changes[] = $alter . ' DROP IDENTITY IF EXISTS';
+        $changes[] = $alter . ($default === null ? ' DROP DEFAULT' : ' SET DEFAULT ' . $default);
+
+        return implode(', ', $changes);
     }
 
     /**
