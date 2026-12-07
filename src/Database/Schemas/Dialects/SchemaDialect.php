@@ -229,8 +229,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
             }
 
             foreach ($keys[$type->value] as $key) {
-                $name = $key['name'] ? ' ' . $this->quote($key['name']) : '';
-                $sql[] = $prefix . strtoupper($type->value) . $name . ' (' . $this->quote($key['column']) . ')';
+                $sql[] = $prefix . strtoupper($type->value) . ' ' . $this->quote((string) $key['name']) . ' (' . $this->quote($key['column']) . ')';
             }
         }
 
@@ -252,10 +251,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
             }
 
             foreach ($keys[$type->value] ?? [] as $key) {
-                // index names are shared by the whole database, so a default name includes the table
-                $name = $key['name'] ?? $table->getName() . '_' . $key['column'] . '_' . $type->value;
-
-                $statements[] = 'CREATE ' . ($type === Key::UNIQUE ? 'UNIQUE ' : '') . 'INDEX ' . $this->quote($name)
+                $statements[] = 'CREATE ' . ($type === Key::UNIQUE ? 'UNIQUE ' : '') . 'INDEX ' . $this->quote((string) $key['name'])
                     . ' ON ' . $this->quote($table->getName()) . ' (' . $this->quote($key['column']) . ');';
             }
         }

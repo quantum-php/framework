@@ -32,6 +32,11 @@ use Quantum\Database\Database;
  */
 class Table
 {
+    /**
+     * The longest index name: PostgreSQL's limit, the lowest of the supported databases
+     */
+    private const MAX_INDEX_NAME_LENGTH = 63;
+
     private readonly string $name;
 
     /**
@@ -368,7 +373,7 @@ class Table
     private function addKey(Key $type, string $column, ?string $name = null): void
     {
         if ($type !== Key::PRIMARY) {
-            $this->indexes[] = new Index($type, [$column], $name);
+            $this->indexes[] = new Index($type, [$column], $name ?? $this->defaultIndexName($type, [$column]));
             return;
         }
 
@@ -377,6 +382,25 @@ class Table
         if (!in_array($column, $columns, true)) {
             $this->primaryKey = new Index(Key::PRIMARY, [...$columns, $column]);
         }
+    }
+
+    /**
+     * Builds the default index name, <table>_<columns>_<type>, the same on every database.
+     * Index names are shared by the whole database on SQLite and PostgreSQL, so the name includes the table.
+     * A name over the limit keeps its start and ends with a short hash of the full name.
+     * @param array<int, string> $columns
+     */
+    private function defaultIndexName(Key $type, array $columns): string
+    {
+        $name = $this->name . '_' . implode('_', $columns) . '_' . $type->value;
+
+        if (strlen($name) <= self::MAX_INDEX_NAME_LENGTH) {
+            return $name;
+        }
+
+        $hash = substr(sha1($name), 0, 8);
+
+        return substr($name, 0, self::MAX_INDEX_NAME_LENGTH - strlen($hash) - 1) . '_' . $hash;
     }
 
     /**

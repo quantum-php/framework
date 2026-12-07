@@ -5,6 +5,7 @@ namespace Quantum\Tests\Unit\Database\Schema;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use Quantum\Database\Schemas\Dialects\SqliteDialect;
+use Quantum\Database\Schemas\Dialects\MysqlDialect;
 use Quantum\Database\Schemas\Dialects\PgsqlDialect;
 use Quantum\Database\Exceptions\DatabaseException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -306,7 +307,7 @@ class TableTest extends TestCase
         $table->addColumn('username', Type::INT, 11)->unique();
         $table->addColumn('email', Type::INT, 11)->unique();
 
-        $expectedSql = 'CREATE TABLE `test` (`profile_id` INT(11) NOT NULL, `username` INT(11) NOT NULL, `email` INT(11) NOT NULL, INDEX (`profile_id`), UNIQUE (`username`), UNIQUE (`email`));';
+        $expectedSql = 'CREATE TABLE `test` (`profile_id` INT(11) NOT NULL, `username` INT(11) NOT NULL, `email` INT(11) NOT NULL, INDEX `test_profile_id_index` (`profile_id`), UNIQUE `test_username_unique` (`username`), UNIQUE `test_email_unique` (`email`));';
 
         $this->assertEquals($expectedSql, $table->getSql());
     }
@@ -373,7 +374,7 @@ class TableTest extends TestCase
         $table->setAction(TableAction::ALTER);
         $table->addIndex('name', Key::INDEX);
 
-        $expectedSql = 'ALTER TABLE `test` ADD INDEX (`name`);';
+        $expectedSql = 'ALTER TABLE `test` ADD INDEX `test_name_index` (`name`);';
 
         $this->assertEquals($expectedSql, $table->getSql());
     }
@@ -505,7 +506,7 @@ class TableTest extends TestCase
         $this->assertCount(3, $indexes);
         $this->assertSame([Key::PRIMARY, ['post_id', 'tag_id'], null], [$indexes[0]->getType(), $indexes[0]->getColumns(), $indexes[0]->getName()]);
         $this->assertSame([Key::UNIQUE, ['slug'], 'idx_slug'], [$indexes[1]->getType(), $indexes[1]->getColumns(), $indexes[1]->getName()]);
-        $this->assertSame([Key::INDEX, ['title'], null], [$indexes[2]->getType(), $indexes[2]->getColumns(), $indexes[2]->getName()]);
+        $this->assertSame([Key::INDEX, ['title'], 'test_title_index'], [$indexes[2]->getType(), $indexes[2]->getColumns(), $indexes[2]->getName()]);
     }
 
     public function testGetIndexesIsEmptyWithoutKeys(): void
@@ -515,6 +516,49 @@ class TableTest extends TestCase
         $table->addColumn('title', Type::VARCHAR, 255);
 
         $this->assertSame([], $table->getIndexes());
+    }
+
+    #[DataProvider('dialectProvider')]
+    public function testDefaultIndexNameIsTheSameOnEveryDatabase(string $dialectClass): void
+    {
+        $table = new Table('posts', new $dialectClass());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('user_uuid', Type::CHAR, 36)->index();
+
+        $this->assertStringContainsString('posts_user_uuid_index', $table->getSql());
+    }
+
+    public static function dialectProvider(): array
+    {
+        return [
+            'mysql' => [MysqlDialect::class],
+            'sqlite' => [SqliteDialect::class],
+            'pgsql' => [PgsqlDialect::class],
+        ];
+    }
+
+    public function testLongDefaultIndexNameIsShortenedTo63Bytes(): void
+    {
+        $table = new Table('customer_subscription_billing_events');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('external_reference_id', Type::VARCHAR, 64)->unique();
+
+        $fullName = 'customer_subscription_billing_events_external_reference_id_unique';
+        $name = (string) $table->getIndexes()[0]->getName();
+
+        $this->assertSame(63, strlen($name));
+        $this->assertSame(substr($fullName, 0, 54) . '_' . substr(sha1($fullName), 0, 8), $name);
+    }
+
+    public function testGivenIndexNameIsKeptAsItIs(): void
+    {
+        $name = 'a_given_index_name_that_is_longer_than_sixty_three_bytes_on_purpose';
+
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('title', Type::VARCHAR, 255)->index($name);
+
+        $this->assertSame($name, $table->getIndexes()[0]->getName());
     }
 
     public function testDropIndexAddsNoColumn(): void
