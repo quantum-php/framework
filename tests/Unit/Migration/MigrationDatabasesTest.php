@@ -11,6 +11,7 @@ use Quantum\Migration\MigrationManager;
 use Quantum\Migration\MigrationTable;
 use Quantum\Database\Schemas\Table;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Database\Enums\Key;
 use Quantum\Database\Database;
 use Quantum\Config\Setup;
 use PDOException;
@@ -246,6 +247,91 @@ class MigrationDatabasesTest extends AppTestCase
     }
 
     /**
+     * Each change of an existing table, on each database; on SQLite, changing a column and dropping
+     * an indexed column need the table rebuilt, which is not supported yet
+     * @return array<string, array{string, string}>
+     */
+    public static function tableChanges(): array
+    {
+        $changes = [
+            'add one column', 'add two columns', 'add a column with an index', 'modify a column',
+            'rename a column', 'drop a column', 'drop an indexed column', 'add an index', 'drop an index',
+        ];
+
+        $cases = [];
+
+        foreach (array_keys(self::databases()) as $driver) {
+            foreach ($changes as $change) {
+                if ($driver === 'sqlite' && in_array($change, ['modify a column', 'drop an indexed column'], true)) {
+                    continue;
+                }
+
+                $cases[$driver . ': ' . $change] = [$driver, $change];
+            }
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('tableChanges')]
+    public function testChangeAnExistingTable(string $driver, string $change): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $tableFactory = new TableFactory();
+
+            $table = $tableFactory->create('items');
+            $table->addColumn('id', 'integer')->primary()->autoIncrement();
+            $table->addColumn('name', 'varchar', 100)->index();
+            $table->addColumn('views', 'integer')->default(0);
+            // a Table runs its statements when it is destroyed, as at the end of a migration
+            unset($table);
+
+            Database::execute("INSERT INTO items (name, views) VALUES ('first', 5)");
+
+            $table = $tableFactory->get('items');
+
+            match ($change) {
+                'add one column' => $table->addColumn('slug', 'varchar', 255)->nullable(),
+                'add two columns' => [$table->addColumn('slug', 'varchar', 255)->nullable(), $table->addColumn('summary', 'text')->nullable()],
+                'add a column with an index' => $table->addColumn('slug', 'varchar', 255)->nullable()->index(),
+                'modify a column' => $table->modifyColumn('name', 'varchar', 500),
+                'rename a column' => $table->renameColumn('name', 'title'),
+                'drop a column' => $table->dropColumn('views'),
+                'drop an indexed column' => $table->dropColumn('name'),
+                'add an index' => $table->addIndex('views', Key::INDEX),
+                'drop an index' => $table->dropIndex('items_name_index'),
+            };
+
+            unset($table);
+
+            $this->assertCount(1, Database::query('SELECT * FROM items'), 'the row is kept');
+
+            $columns = Database::fetchColumns('items');
+
+            match ($change) {
+                'add one column', 'add a column with an index' => $this->assertSame(['id', 'name', 'views', 'slug'], $columns),
+                'add two columns' => $this->assertSame(['id', 'name', 'views', 'slug', 'summary'], $columns),
+                // a name longer than the old 100 characters fits now
+                'modify a column' => $this->assertTrue(Database::execute("INSERT INTO items (name, views) VALUES ('" . str_repeat('x', 300) . "', 0)")),
+                'rename a column' => $this->assertSame([['title' => 'first']], Database::query('SELECT title FROM items')),
+                'drop a column' => $this->assertSame(['id', 'name'], $columns),
+                'drop an indexed column' => $this->assertSame(['id', 'views'], $columns),
+                'add an index' => $this->assertTrue($this->indexNameIsTaken('items_views_index', 'views')),
+                'drop an index' => $this->assertFalse($this->indexNameIsTaken('items_name_index', 'name')),
+            };
+
+            if ($change === 'add a column with an index') {
+                $this->assertTrue($this->indexNameIsTaken('items_slug_index', 'slug'));
+            }
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    /**
      * Points the application at the database, or skips the test when its server cannot be reached
      */
     private function useDatabase(string $driver): void
@@ -279,6 +365,20 @@ class MigrationDatabasesTest extends AppTestCase
         foreach (self::TABLES as $table) {
             Database::execute('DROP TABLE IF EXISTS ' . $table);
         }
+    }
+
+    /**
+     * Tells whether an index of the items table has the name: creating another one with it fails
+     */
+    private function indexNameIsTaken(string $index, string $column): bool
+    {
+        try {
+            Database::execute('CREATE INDEX ' . $index . ' ON items (' . $column . ')');
+        } catch (DatabaseException) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
