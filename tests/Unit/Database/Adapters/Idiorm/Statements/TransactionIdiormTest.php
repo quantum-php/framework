@@ -30,6 +30,19 @@ class TransactionIdiormTest extends IdiormDbalTestCase
         $this->assertEmpty($result);
     }
 
+    public function testInTransaction(): void
+    {
+        $this->assertFalse(IdiormDbal::inTransaction());
+
+        IdiormDbal::beginTransaction();
+
+        $this->assertTrue(IdiormDbal::inTransaction());
+
+        IdiormDbal::rollback();
+
+        $this->assertFalse(IdiormDbal::inTransaction());
+    }
+
     public function testBeginTransactionAndCommit(): void
     {
         IdiormDbal::beginTransaction();

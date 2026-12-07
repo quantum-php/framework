@@ -28,6 +28,8 @@ class TableTest extends TestCase
 
         $db->shouldReceive('execute')->andReturn(true);
 
+        $db->shouldReceive('inTransaction')->andReturn(false);
+
         $db->shouldReceive('transaction')->andReturnUsing(fn (callable $callback) => $callback());
     }
 

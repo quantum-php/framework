@@ -276,6 +276,36 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    #[DataProvider('databasesWithSchemaTransactions')]
+    public function testTableIsSavedInATransactionTheCallerOpened(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            Database::beginTransaction();
+
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('id', 'integer')->primary()->autoIncrement();
+            $table->addColumn('name', 'varchar', 100)->index();
+            // a Table runs its statements when it is destroyed, as at the end of a migration
+            unset($table);
+
+            $this->assertTrue(Database::inTransaction(), 'the caller\'s transaction is still open');
+
+            Database::rollback();
+
+            // the table was part of the caller's transaction, so its rollback removed it
+            $this->assertFalse((new TableFactory())->checkTableExists('items'));
+        } finally {
+            if (Database::inTransaction()) {
+                Database::rollback();
+            }
+
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
     /**
      * Each change of an existing table, on each database; on SQLite, changing a column and dropping
      * an indexed column need the table rebuilt, which is not supported yet

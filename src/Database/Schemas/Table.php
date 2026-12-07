@@ -347,7 +347,8 @@ class Table
             return;
         }
 
-        if ($this->dialect->supportsSchemaTransactions()) {
+        // inside a transaction the caller opened, the statements are part of it
+        if ($this->dialect->supportsSchemaTransactions() && !Database::inTransaction()) {
             // all statements or none: a failed CREATE INDEX does not leave the new table behind
             Database::transaction(fn () => $this->execute($statements));
             return;

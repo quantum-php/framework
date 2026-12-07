@@ -50,6 +50,15 @@ trait TransactionTrait
     }
 
     /**
+     * Tells whether a transaction is open
+     * @throws BaseException|ReflectionException
+     */
+    public static function inTransaction(): bool
+    {
+        return (bool) self::resolveTransaction(__FUNCTION__);
+    }
+
+    /**
      * Resolves the transaction method call
      * @return mixed
      * @throws BaseException|ReflectionException

@@ -57,4 +57,17 @@ trait Transaction
 
         (self::$ormClass)::get_db()->rollBack();
     }
+
+    /**
+     * Tells whether a transaction is open
+     * @throws BaseException
+     */
+    public static function inTransaction(): bool
+    {
+        if (!self::getConnection()) {
+            throw DatabaseException::missingConfig('database');
+        }
+
+        return (self::$ormClass)::get_db()->inTransaction();
+    }
 }
