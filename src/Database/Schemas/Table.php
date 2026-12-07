@@ -431,7 +431,7 @@ class Table
 
         $hash = substr(sha1($name), 0, 8);
 
-        return substr($name, 0, self::MAX_INDEX_NAME_LENGTH - strlen($hash) - 1) . '_' . $hash;
+        return mb_strcut($name, 0, self::MAX_INDEX_NAME_LENGTH - strlen($hash) - 1) . '_' . $hash;
     }
 
     /**

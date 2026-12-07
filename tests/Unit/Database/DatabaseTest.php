@@ -182,4 +182,17 @@ class DatabaseTest extends AppTestCase
 
         $this->assertEmpty($rows);
     }
+
+    public function testDatabaseTransactionClosureFailureAfterTheTransactionEnded(): void
+    {
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('Something went wrong!');
+
+        Database::transaction(function (): void {
+            // as when the database ends the transaction itself on an error
+            Database::rollback();
+
+            throw new \Exception('Something went wrong!');
+        });
+    }
 }

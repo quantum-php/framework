@@ -811,6 +811,18 @@ class TableTest extends TestCase
         $this->assertStringContainsString("SET DEFAULT 'O''Brien'", $table->getSql());
     }
 
+    public function testLongIndexNameIsNotCutInsideACharacter(): void
+    {
+        $table = new Table('a' . str_repeat('ü', 40));
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('title', Type::VARCHAR, 255)->index();
+
+        $name = $table->getIndexes()[0]->getName();
+
+        $this->assertTrue(mb_check_encoding($name, 'UTF-8'));
+        $this->assertLessThanOrEqual(63, strlen($name));
+    }
+
     public function testDropIndexAddsNoColumn(): void
     {
         $table = new Table('test');

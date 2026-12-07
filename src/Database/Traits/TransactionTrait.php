@@ -90,7 +90,11 @@ trait TransactionTrait
             self::commit();
             return $result;
         } catch (Throwable $e) {
-            self::rollback();
+            // the database may have ended the transaction itself on the error
+            if (self::inTransaction()) {
+                self::rollback();
+            }
+
             throw $e;
         }
     }
