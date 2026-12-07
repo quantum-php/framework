@@ -96,6 +96,14 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
+     * Builds the change of a column in ALTER TABLE: ADD, MODIFY, RENAME or DROP
+     */
+    protected function changedColumnSql(Column $column, string $action): string
+    {
+        return $action . ' COLUMN ' . $this->columnSql($column, $action);
+    }
+
+    /**
      * Builds the definition of a column without auto-increment
      */
     protected function plainColumnSql(Column $column, ?string $action): string
@@ -210,7 +218,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
         $columns = [];
 
         foreach ($table->getColumns() as $entry) {
-            $columns[] = ($entry['action'] ? $entry['action'] . ' COLUMN ' : '') . $this->columnSql($entry['column'], $entry['action']);
+            $columns[] = $entry['action'] ? $this->changedColumnSql($entry['column'], $entry['action']) : $this->columnSql($entry['column'], null);
         }
 
         return implode(', ', $columns);

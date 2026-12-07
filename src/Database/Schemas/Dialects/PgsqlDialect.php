@@ -56,9 +56,41 @@ class PgsqlDialect extends SchemaDialect
     /**
      * @inheritDoc
      */
+    public function alterTable(Table $table): array
+    {
+        return [
+            ...parent::alterTable($table),
+            ...$this->commentStatements($table),
+        ];
+    }
+
+    /**
+     * @inheritDoc
+     */
     protected function quote(string $name): string
     {
         return '"' . $name . '"';
+    }
+
+    /**
+     * PostgreSQL has no MODIFY: a changed column gets its type, NOT NULL and default each in an ALTER COLUMN of its own.
+     * Like MySQL's MODIFY, the change redefines the column, so a default that is not given is dropped.
+     */
+    protected function changedColumnSql(Column $column, string $action): string
+    {
+        if ($action !== Column::MODIFY) {
+            return parent::changedColumnSql($column, $action);
+        }
+
+        $alter = 'ALTER COLUMN ' . $this->quote((string) $column->get(Column::NAME));
+        $default = $column->get(Column::DEFAULT);
+        $quote = $column->defaultQuoted() ? '\'' : '';
+
+        return implode(', ', [
+            $alter . ' TYPE' . $this->typeSql($column),
+            $alter . ($column->get(Column::NULLABLE) === 'NOT NULL' ? ' SET NOT NULL' : ' DROP NOT NULL'),
+            $alter . ($default === null ? ' DROP DEFAULT' : ' SET DEFAULT ' . $quote . $default . $quote),
+        ]);
     }
 
     /**

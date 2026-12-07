@@ -623,6 +623,58 @@ class TableTest extends TestCase
         ], $table->getStatements());
     }
 
+    public function testModifyColumnOnPgsql(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->modifyColumn('title', Type::VARCHAR, 500)->default('none');
+
+        $expectedSql = 'ALTER TABLE "posts" ALTER COLUMN "title" TYPE VARCHAR(500), '
+            . 'ALTER COLUMN "title" SET NOT NULL, ALTER COLUMN "title" SET DEFAULT \'none\';';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testModifyColumnOnPgsqlDropsNotNullAndDefault(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->modifyColumn('views', 'bigint')->nullable();
+
+        $expectedSql = 'ALTER TABLE "posts" ALTER COLUMN "views" TYPE BIGINT, '
+            . 'ALTER COLUMN "views" DROP NOT NULL, ALTER COLUMN "views" DROP DEFAULT;';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testModifyColumnOnPgsqlWithAnUnquotedDefaultAndAComment(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->modifyColumn('created_at', Type::TIMESTAMP)->default('CURRENT_TIMESTAMP', false)->comment('Set on insert');
+
+        $this->assertSame([
+            'ALTER TABLE "posts" ALTER COLUMN "created_at" TYPE TIMESTAMP, '
+                . 'ALTER COLUMN "created_at" SET NOT NULL, ALTER COLUMN "created_at" SET DEFAULT CURRENT_TIMESTAMP;',
+            'COMMENT ON COLUMN "posts"."created_at" IS \'Set on insert\';',
+        ], $table->getStatements());
+    }
+
+    public function testAddRenameAndDropColumnOnPgsql(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('slug', Type::VARCHAR, 255);
+        $table->addColumn('summary', Type::TEXT)->nullable();
+        $table->renameColumn('body', 'content');
+        $table->dropColumn('image');
+
+        $expectedSql = 'ALTER TABLE "posts" ADD COLUMN "slug" VARCHAR(255) NOT NULL, ADD COLUMN "summary" TEXT NULL, '
+            . 'RENAME COLUMN "body" TO "content", DROP COLUMN "image";';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
     public function testDropIndexAddsNoColumn(): void
     {
         $table = new Table('test');
