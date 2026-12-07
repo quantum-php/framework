@@ -446,6 +446,32 @@ class TableTest extends TestCase
         $this->assertEquals($expectedSql, $table->getSql());
     }
 
+    public function testGetIndexesGivesTheKeysOfTheColumns(): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('post_id', Type::INT, 11)->primary();
+        $table->addColumn('tag_id', Type::INT, 11)->primary();
+        $table->addColumn('slug', Type::VARCHAR, 255)->unique('idx_slug');
+        $table->addColumn('title', Type::VARCHAR, 255)->index();
+
+        $indexes = $table->getIndexes();
+
+        $this->assertCount(3, $indexes);
+        $this->assertSame([Key::PRIMARY, ['post_id', 'tag_id'], null], [$indexes[0]->getType(), $indexes[0]->getColumns(), $indexes[0]->getName()]);
+        $this->assertSame([Key::UNIQUE, ['slug'], 'idx_slug'], [$indexes[1]->getType(), $indexes[1]->getColumns(), $indexes[1]->getName()]);
+        $this->assertSame([Key::INDEX, ['title'], null], [$indexes[2]->getType(), $indexes[2]->getColumns(), $indexes[2]->getName()]);
+    }
+
+    public function testGetIndexesIsEmptyWithoutKeys(): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('title', Type::VARCHAR, 255);
+
+        $this->assertSame([], $table->getIndexes());
+    }
+
     public function testAfterColumn(): void
     {
         $table = new Table('test');

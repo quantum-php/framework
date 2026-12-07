@@ -128,20 +128,22 @@ abstract class SchemaDialect implements SchemaDialectInterface
     protected function keys(Table $table): array
     {
         $keys = [];
+        $inlinePrimaryKeyColumns = $this->inlinePrimaryKeyColumns($table);
 
-        foreach ($table->getColumns() as $entry) {
-            $type = $entry['column']->get('indexKey');
+        foreach ($table->getIndexes() as $index) {
+            $type = $index->getType();
 
-            if ($type && !in_array(Key::from($type), $this->supportedKeyTypes(), true)) {
-                throw DatabaseException::methodNotSupported($type, static::class);
+            if (!in_array($type, $this->supportedKeyTypes(), true)) {
+                throw DatabaseException::methodNotSupported($type->value, static::class);
             }
 
-            // a column that declares its primary key itself needs no separate one, but keeps any other key
-            if ($type && !($type === Key::PRIMARY->value && $this->hasInlinePrimaryKey($entry['column']))) {
-                $keys[$type][] = [
-                    'column' => $entry['column']->get(Column::NAME),
-                    'name' => $entry['column']->get('indexName'),
-                ];
+            foreach ($index->getColumns() as $column) {
+                // a column that declares its primary key itself needs no separate one, but keeps any other key
+                if ($type === Key::PRIMARY && in_array($column, $inlinePrimaryKeyColumns, true)) {
+                    continue;
+                }
+
+                $keys[$type->value][] = ['column' => $column, 'name' => $index->getName()];
             }
         }
 
@@ -172,6 +174,23 @@ abstract class SchemaDialect implements SchemaDialectInterface
     protected function tableKeyTypes(): array
     {
         return Key::cases();
+    }
+
+    /**
+     * Gets the names of the columns that declare their primary key themselves
+     * @return array<int, string>
+     */
+    private function inlinePrimaryKeyColumns(Table $table): array
+    {
+        $names = [];
+
+        foreach ($table->getColumns() as $entry) {
+            if ($this->hasInlinePrimaryKey($entry['column'])) {
+                $names[] = (string) $entry['column']->get(Column::NAME);
+            }
+        }
+
+        return $names;
     }
 
     /**

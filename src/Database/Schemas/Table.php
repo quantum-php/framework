@@ -89,6 +89,35 @@ class Table
     }
 
     /**
+     * Gets the keys of the table, the primary key first: one key over all its columns
+     * @return array<int, Index>
+     */
+    public function getIndexes(): array
+    {
+        $primaryColumns = [];
+        $indexes = [];
+
+        foreach ($this->columns as $entry) {
+            $type = $entry['column']->get('indexKey');
+
+            if ($type === null) {
+                continue;
+            }
+
+            $column = (string) $entry['column']->get(Column::NAME);
+
+            if ($type === Key::PRIMARY->value) {
+                $primaryColumns[] = $column;
+                continue;
+            }
+
+            $indexes[] = new Index(Key::from($type), [$column], $entry['column']->get('indexName'));
+        }
+
+        return $primaryColumns === [] ? $indexes : [new Index(Key::PRIMARY, $primaryColumns), ...$indexes];
+    }
+
+    /**
      * Table destructor
      * Saves the data before object goes out of scope
      * @throws DatabaseException
