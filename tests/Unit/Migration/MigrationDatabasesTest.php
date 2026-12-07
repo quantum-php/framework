@@ -207,6 +207,21 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    public function testSqliteFindsATableInAnyCase(): void
+    {
+        $this->useDatabase('sqlite');
+        $this->dropQuotedTables('sqlite', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (id INTEGER)');
+
+            // SQLite table names do not depend on case
+            $this->assertTrue((new TableFactory())->checkTableExists('Items'));
+        } finally {
+            $this->dropQuotedTables('sqlite', ['items']);
+        }
+    }
+
     #[DataProvider('databases')]
     public function testLookupFindsOnlyTables(string $driver): void
     {

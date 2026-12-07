@@ -35,7 +35,7 @@ class SqliteDialect extends SchemaDialect
      */
     public function tableExistsSql(): string
     {
-        return "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?";
+        return "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE";
     }
 
     /**
