@@ -24,12 +24,6 @@ use Quantum\Database\Database;
  * Class Table
  * @package Quantum\Database
  *
- * @method self autoIncrement()
- * @method self primary()
- * @method self index(string $name = null)
- * @method self unique(string $name = null)
- * @method self fulltext(string $name = null)
- * @method self spatial(string $name = null)
  * @method self nullable(bool $indeed = true)
  * @method self default($value, bool $quoted = true)
  * @method self defaultQuoted()
@@ -53,6 +47,17 @@ class Table
      * @var array<int, array{column: Column, action: string|null}>
      */
     private array $columns = [];
+
+    /**
+     * The primary key: one key over all its columns
+     */
+    private ?Index $primaryKey = null;
+
+    /**
+     * The keys other than the primary key, in the order they were added
+     * @var array<int, Index>
+     */
+    private array $indexes = [];
 
     /**
      * Table constructor.
@@ -94,27 +99,7 @@ class Table
      */
     public function getIndexes(): array
     {
-        $primaryColumns = [];
-        $indexes = [];
-
-        foreach ($this->columns as $entry) {
-            $type = $entry['column']->get('indexKey');
-
-            if ($type === null) {
-                continue;
-            }
-
-            $column = (string) $entry['column']->get(Column::NAME);
-
-            if ($type === Key::PRIMARY->value) {
-                $primaryColumns[] = $column;
-                continue;
-            }
-
-            $indexes[] = new Index(Key::from($type), [$column], $entry['column']->get('indexName'));
-        }
-
-        return $primaryColumns === [] ? $indexes : [new Index(Key::PRIMARY, $primaryColumns), ...$indexes];
+        return $this->primaryKey === null ? $this->indexes : [$this->primaryKey, ...$this->indexes];
     }
 
     /**
@@ -214,18 +199,7 @@ class Table
     public function addIndex(string $columnName, Key $indexType, ?string $indexName = null): void
     {
         if ($this->action === TableAction::ALTER) {
-            $this->columns[] = [
-                'column' => new Column($columnName),
-                'action' => Column::ADD_INDEX,
-            ];
-
-            match ($indexType) {
-                Key::PRIMARY => $this->primary(),
-                Key::INDEX => $this->index($indexName),
-                Key::UNIQUE => $this->unique($indexName),
-                Key::FULLTEXT => $this->fulltext($indexName),
-                Key::SPATIAL => $this->spatial($indexName),
-            };
+            $this->addKey($indexType, $columnName, $indexName);
         }
     }
 
@@ -240,6 +214,60 @@ class Table
                 'action' => Column::DROP_INDEX,
             ];
         }
+    }
+
+    /**
+     * Makes the last column auto incremental, and its primary key
+     */
+    public function autoIncrement(): Table
+    {
+        $this->columns[$this->columnKey()]['column']->autoIncrement();
+        return $this->primary();
+    }
+
+    /**
+     * Adds the last column to the primary key
+     */
+    public function primary(): Table
+    {
+        $this->addKey(Key::PRIMARY, $this->lastColumnName());
+        return $this;
+    }
+
+    /**
+     * Adds an index over the last column
+     */
+    public function index(?string $name = null): Table
+    {
+        $this->addKey(Key::INDEX, $this->lastColumnName(), $name);
+        return $this;
+    }
+
+    /**
+     * Adds a unique key over the last column
+     */
+    public function unique(?string $name = null): Table
+    {
+        $this->addKey(Key::UNIQUE, $this->lastColumnName(), $name);
+        return $this;
+    }
+
+    /**
+     * Adds a fulltext key over the last column
+     */
+    public function fulltext(?string $name = null): Table
+    {
+        $this->addKey(Key::FULLTEXT, $this->lastColumnName(), $name);
+        return $this;
+    }
+
+    /**
+     * Adds a spatial key over the last column
+     */
+    public function spatial(?string $name = null): Table
+    {
+        $this->addKey(Key::SPATIAL, $this->lastColumnName(), $name);
+        return $this;
     }
 
     /**
@@ -320,6 +348,31 @@ class Table
         }
 
         return !is_null($columnIndex);
+    }
+
+    /**
+     * Adds a key over a column: the column joins the one primary key, any other key is an index of its own
+     */
+    private function addKey(Key $type, string $column, ?string $name = null): void
+    {
+        if ($type !== Key::PRIMARY) {
+            $this->indexes[] = new Index($type, [$column], $name);
+            return;
+        }
+
+        $columns = $this->primaryKey?->getColumns() ?? [];
+
+        if (!in_array($column, $columns, true)) {
+            $this->primaryKey = new Index(Key::PRIMARY, [...$columns, $column]);
+        }
+    }
+
+    /**
+     * Gets the name of the last added column
+     */
+    private function lastColumnName(): string
+    {
+        return (string) $this->columns[$this->columnKey()]['column']->get(Column::NAME);
     }
 
     /**

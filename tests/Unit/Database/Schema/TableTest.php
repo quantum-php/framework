@@ -446,6 +446,51 @@ class TableTest extends TestCase
         $this->assertEquals($expectedSql, $table->getSql());
     }
 
+    #[DataProvider('keyMethodProvider')]
+    public function testKeyMethodsAddAKeyOfTheirType(string $method, Key $key, ?string $name): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('title', Type::VARCHAR, 255)->{$method}(...($name === null ? [] : [$name]));
+
+        $index = $table->getIndexes()[0];
+
+        $this->assertSame([$key, ['title'], $name], [$index->getType(), $index->getColumns(), $index->getName()]);
+    }
+
+    public static function keyMethodProvider(): array
+    {
+        return [
+            'primary' => ['primary', Key::PRIMARY, null],
+            'index' => ['index', Key::INDEX, 'idx_title'],
+            'unique' => ['unique', Key::UNIQUE, 'idx_unique_title'],
+            'fulltext' => ['fulltext', Key::FULLTEXT, 'idx_fulltext_title'],
+            'spatial' => ['spatial', Key::SPATIAL, 'idx_spatial_title'],
+        ];
+    }
+
+    public function testAutoIncrementMakesThePrimaryKeyOnce(): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT, 11)->primary()->autoIncrement();
+
+        $this->assertCount(1, $table->getIndexes());
+        $this->assertSame(['id'], $table->getIndexes()[0]->getColumns());
+    }
+
+    public function testColumnKeepsSeveralKeys(): void
+    {
+        $table = new Table('users');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('email', Type::VARCHAR, 255)->unique('idx_email_unique')->index('idx_email');
+
+        $expectedSql = 'CREATE TABLE `users` (`email` VARCHAR(255) NOT NULL, '
+            . 'INDEX `idx_email` (`email`), UNIQUE `idx_email_unique` (`email`));';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
     public function testGetIndexesGivesTheKeysOfTheColumns(): void
     {
         $table = new Table('test');
