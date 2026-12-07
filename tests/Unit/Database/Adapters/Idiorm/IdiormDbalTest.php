@@ -52,6 +52,24 @@ class IdiormDbalTest extends IdiormDbalTestCase
         $this->assertFalse($this->getBaseConfig()['logging']);
     }
 
+    public function testIdiormMysqlConnectionStringHasTheCharset(): void
+    {
+        $config = ['host' => '127.0.0.1', 'dbname' => 'quantum', 'charset' => 'utf8mb4'];
+
+        $baseConfig = $this->invokePrivateMethod(new IdiormDbal('users'), 'getBaseConfig', ['mysql', $config]);
+
+        $this->assertSame('mysql:host=127.0.0.1;dbname=quantum;charset=utf8mb4', $baseConfig['connection_string']);
+    }
+
+    public function testIdiormPgsqlConnectionStringSetsTheCharsetAsClientEncoding(): void
+    {
+        $config = ['host' => '127.0.0.1', 'dbname' => 'quantum', 'port' => 5432, 'charset' => 'utf8'];
+
+        $baseConfig = $this->invokePrivateMethod(new IdiormDbal('users'), 'getBaseConfig', ['pgsql', $config]);
+
+        $this->assertSame("pgsql:host=127.0.0.1;dbname=quantum;port=5432;options='--client_encoding=utf8'", $baseConfig['connection_string']);
+    }
+
     public function testIdiormRunsAQueryWithANullParameterWhileDeprecationsAreReported(): void
     {
         IdiormDbal::execute('CREATE TABLE nullable_values (id INTEGER PRIMARY KEY, name TEXT)');

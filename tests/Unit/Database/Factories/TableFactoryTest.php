@@ -2,14 +2,20 @@
 
 namespace Quantum\Tests\Unit\Database\Factories;
 
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Factories\TableFactory;
 use Quantum\Database\Schemas\Table;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Database\Database;
+use Quantum\Di\Di;
 use Quantum\Config\Setup;
 use Mockery;
 
+// overloading Table replaces the class for the whole process, so each test runs in its own
+#[RunTestsInSeparateProcesses]
+#[PreserveGlobalState(false)]
 class TableFactoryTest extends AppTestCase
 {
     private TableFactory $tableFactory;
@@ -59,6 +65,20 @@ class TableFactoryTest extends AppTestCase
         $table = $this->tableFactory->create('profiles');
 
         $this->assertInstanceOf(Table::class, $table);
+    }
+
+    public function testCreateTableOnADriverWithoutDialect(): void
+    {
+        // a real Database that reports a driver without a dialect
+        $database = Mockery::mock(Database::class . '[getConfigs]', []);
+        $database->shouldReceive('getConfigs')->andReturn(['driver' => 'oracle']);
+
+        Di::set(Database::class, $database);
+
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('oracle');
+
+        $this->tableFactory->create('profiles');
     }
 
     public function testAttemptToCreateTableWhichAlreadyExists(): void
