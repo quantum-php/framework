@@ -90,11 +90,19 @@ class PgsqlDialect extends SchemaDialect
     }
 
     /**
+     * PostgreSQL has no FULLTEXT or SPATIAL keys of MySQL's kind
+     */
+    protected function supportedKeyTypes(): array
+    {
+        return [Key::PRIMARY, Key::INDEX, Key::UNIQUE];
+    }
+
+    /**
      * PostgreSQL has no INDEX or UNIQUE keys inside CREATE TABLE: they get their own CREATE INDEX statements
      */
     protected function tableKeyTypes(): array
     {
-        return [Key::PRIMARY, Key::FULLTEXT, Key::SPATIAL];
+        return [Key::PRIMARY];
     }
 
     /**

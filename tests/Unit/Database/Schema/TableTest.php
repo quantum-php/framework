@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use Quantum\Database\Schemas\Dialects\SqliteDialect;
 use Quantum\Database\Schemas\Dialects\PgsqlDialect;
+use Quantum\Database\Exceptions\DatabaseException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Database\Enums\TableAction;
 use Quantum\Database\Schemas\Column;
@@ -119,6 +120,42 @@ class TableTest extends TestCase
         $table->addColumn('name', Type::VARCHAR, 255)->comment('The user name')->after('id');
 
         $this->assertEquals('CREATE TABLE `test` (`name` VARCHAR(255) NOT NULL);', $table->getSql());
+    }
+
+    #[DataProvider('keysWithoutIndexProvider')]
+    public function testKeyWithoutIndexOnTheDatabaseThrowsOnCreate(string $dialectClass, Key $key): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('The method `' . $key->value . '` is not supported for `' . $dialectClass . '`.');
+
+        $table = new Table('test', new $dialectClass());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('body', Type::TEXT)->{$key->value}();
+
+        unset($table);
+    }
+
+    #[DataProvider('keysWithoutIndexProvider')]
+    public function testKeyWithoutIndexOnTheDatabaseThrowsOnAlter(string $dialectClass, Key $key): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('The method `' . $key->value . '` is not supported for `' . $dialectClass . '`.');
+
+        $table = new Table('test', new $dialectClass());
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex('body', $key);
+
+        unset($table);
+    }
+
+    public static function keysWithoutIndexProvider(): array
+    {
+        return [
+            'fulltext on sqlite' => [SqliteDialect::class, Key::FULLTEXT],
+            'spatial on sqlite' => [SqliteDialect::class, Key::SPATIAL],
+            'fulltext on pgsql' => [PgsqlDialect::class, Key::FULLTEXT],
+            'spatial on pgsql' => [PgsqlDialect::class, Key::SPATIAL],
+        ];
     }
 
     public function testNamedIndexOnAnAutoIncrementColumnOnSqlite(): void

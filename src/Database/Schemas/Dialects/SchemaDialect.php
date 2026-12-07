@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Quantum\Database\Schemas\Dialects;
 
 use Quantum\Database\Contracts\SchemaDialectInterface;
+use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Schemas\Table;
 use Quantum\Database\Enums\Key;
@@ -122,6 +123,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
     /**
      * Gets the keys of the table by type, in the order of the columns
      * @return array<string, array<int, array{column: string, name: string|null}>>
+     * @throws DatabaseException
      */
     protected function keys(Table $table): array
     {
@@ -129,6 +131,10 @@ abstract class SchemaDialect implements SchemaDialectInterface
 
         foreach ($table->getColumns() as $entry) {
             $type = $entry['column']->get('indexKey');
+
+            if ($type && !in_array(Key::from($type), $this->supportedKeyTypes(), true)) {
+                throw DatabaseException::methodNotSupported($type, static::class);
+            }
 
             // a column that declares its primary key itself needs no separate one, but keeps any other key
             if ($type && !($type === Key::PRIMARY->value && $this->hasInlinePrimaryKey($entry['column']))) {
@@ -148,6 +154,15 @@ abstract class SchemaDialect implements SchemaDialectInterface
     protected function hasInlinePrimaryKey(Column $column): bool
     {
         return false;
+    }
+
+    /**
+     * Gets the key types the database can build
+     * @return array<int, Key>
+     */
+    protected function supportedKeyTypes(): array
+    {
+        return Key::cases();
     }
 
     /**
