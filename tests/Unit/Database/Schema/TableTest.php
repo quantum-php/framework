@@ -251,6 +251,153 @@ class TableTest extends TestCase
         $this->assertEquals($expectedSql, $table->getSql());
     }
 
+    #[DataProvider('typeNamesProvider')]
+    public function testEveryTypeName(string $dialect, string $expectedSql): void
+    {
+        $table = new Table('types', new $dialect());
+        $table->setAction(TableAction::CREATE);
+
+        foreach (self::TYPE_NAMES as [$type, $size]) {
+            $table->addColumn('c_' . $type, $type, $size);
+        }
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function typeNamesProvider(): array
+    {
+        return [
+            'mysql' => [MysqlDialect::class, 'CREATE TABLE `types` (`c_tinyint` TINYINT(1) NOT NULL, `c_smallint` SMALLINT(6) NOT NULL, '
+                . '`c_mediumint` MEDIUMINT(8) NOT NULL, `c_int` INT(11) NOT NULL, `c_bigint` BIGINT(20) NOT NULL, '
+                . '`c_decimal` DECIMAL(10,2) NOT NULL, `c_float` FLOAT NOT NULL, `c_double` DOUBLE NOT NULL, `c_bool` BOOL NOT NULL, '
+                . '`c_char` CHAR(36) NOT NULL, `c_varchar` VARCHAR(255) NOT NULL, `c_tinytext` TINYTEXT NOT NULL, `c_text` TEXT NOT NULL, '
+                . '`c_mediumtext` MEDIUMTEXT NOT NULL, `c_longtext` LONGTEXT NOT NULL, `c_binary` BINARY(16) NOT NULL, '
+                . '`c_varbinary` VARBINARY(255) NOT NULL, `c_blob` BLOB NOT NULL, `c_date` DATE NOT NULL, `c_time` TIME NOT NULL, '
+                . '`c_datetime` DATETIME NOT NULL, `c_timestamp` TIMESTAMP NOT NULL, `c_year` YEAR NOT NULL, `c_json` JSON NOT NULL, '
+                . "`c_enum` ENUM('a', 'b') NOT NULL, `c_geometry` GEOMETRY NOT NULL, `c_integer` INTEGER(11) NOT NULL, `c_jsonb` JSONB NOT NULL);"],
+            'sqlite' => [SqliteDialect::class, 'CREATE TABLE `types` (`c_tinyint` TINYINT(1) NOT NULL, `c_smallint` SMALLINT(6) NOT NULL, '
+                . '`c_mediumint` MEDIUMINT(8) NOT NULL, `c_int` INT(11) NOT NULL, `c_bigint` BIGINT(20) NOT NULL, '
+                . '`c_decimal` DECIMAL(10,2) NOT NULL, `c_float` FLOAT NOT NULL, `c_double` DOUBLE NOT NULL, `c_bool` BOOL NOT NULL, '
+                . '`c_char` CHAR(36) NOT NULL, `c_varchar` VARCHAR(255) NOT NULL, `c_tinytext` TINYTEXT NOT NULL, `c_text` TEXT NOT NULL, '
+                . '`c_mediumtext` MEDIUMTEXT NOT NULL, `c_longtext` LONGTEXT NOT NULL, `c_binary` BLOB NOT NULL, '
+                . '`c_varbinary` BLOB NOT NULL, `c_blob` BLOB NOT NULL, `c_date` DATE NOT NULL, `c_time` TIME NOT NULL, '
+                . '`c_datetime` DATETIME NOT NULL, `c_timestamp` TIMESTAMP NOT NULL, `c_year` YEAR NOT NULL, `c_json` TEXT NOT NULL, '
+                . "`c_enum` VARCHAR(255) NOT NULL CONSTRAINT `enum_c_enum` CHECK (`c_enum` IN ('a', 'b')), `c_geometry` GEOMETRY NOT NULL, `c_integer` INTEGER(11) NOT NULL, `c_jsonb` JSONB NOT NULL);"],
+            'pgsql' => [PgsqlDialect::class, 'CREATE TABLE "types" ("c_tinyint" SMALLINT NOT NULL, "c_smallint" SMALLINT NOT NULL, '
+                . '"c_mediumint" INTEGER NOT NULL, "c_int" INT NOT NULL, "c_bigint" BIGINT NOT NULL, '
+                . '"c_decimal" DECIMAL(10,2) NOT NULL, "c_float" FLOAT NOT NULL, "c_double" DOUBLE PRECISION NOT NULL, "c_bool" BOOLEAN NOT NULL, '
+                . '"c_char" CHAR(36) NOT NULL, "c_varchar" VARCHAR(255) NOT NULL, "c_tinytext" TEXT NOT NULL, "c_text" TEXT NOT NULL, '
+                . '"c_mediumtext" TEXT NOT NULL, "c_longtext" TEXT NOT NULL, "c_binary" BYTEA NOT NULL, '
+                . '"c_varbinary" BYTEA NOT NULL, "c_blob" BYTEA NOT NULL, "c_date" DATE NOT NULL, "c_time" TIME NOT NULL, '
+                . '"c_datetime" TIMESTAMP NOT NULL, "c_timestamp" TIMESTAMP NOT NULL, "c_year" SMALLINT NOT NULL, "c_json" JSON NOT NULL, '
+                . "\"c_enum\" VARCHAR(255) NOT NULL CONSTRAINT \"enum_c_enum\" CHECK (\"c_enum\" IN ('a', 'b')), \"c_geometry\" GEOMETRY NOT NULL, \"c_integer\" INTEGER NOT NULL, \"c_jsonb\" JSONB NOT NULL);"],
+        ];
+    }
+
+    /**
+     * Every supported type name with a size where it takes one, then two names that are not supported
+     */
+    private const TYPE_NAMES = [
+        ['tinyint', 1], ['smallint', 6], ['mediumint', 8], ['int', 11], ['bigint', 20],
+        ['decimal', '10,2'], ['float', null], ['double', null], ['bool', null],
+        ['char', 36], ['varchar', 255], ['tinytext', null], ['text', null], ['mediumtext', null], ['longtext', null],
+        ['binary', 16], ['varbinary', 255], ['blob', null],
+        ['date', null], ['time', null], ['datetime', null], ['timestamp', null], ['year', null],
+        ['json', null], ['enum', ['a', 'b']], ['geometry', null],
+        ['integer', 11], ['jsonb', null],
+    ];
+
+    public function testDatetimeKeepsItsPrecisionOnPgsql(): void
+    {
+        $table = new Table('test', new PgsqlDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('seconds', Type::DATETIME, 0);
+        $table->addColumn('milliseconds', Type::DATETIME, 3);
+        $table->addColumn('default', Type::DATETIME);
+
+        $expectedSql = 'CREATE TABLE "test" ("seconds" TIMESTAMP(0) NOT NULL, "milliseconds" TIMESTAMP(3) NOT NULL, '
+            . '"default" TIMESTAMP NOT NULL);';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testBooleanTakesNoSizeOnPgsql(): void
+    {
+        $table = new Table('test', new PgsqlDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('active', Type::BOOL, 1);
+
+        $this->assertEquals('CREATE TABLE "test" ("active" BOOLEAN NOT NULL);', $table->getSql());
+    }
+
+    #[DataProvider('enumColumnProvider')]
+    public function testEnumIsAVarcharWithACheck(string $dialect, string $expectedSql): void
+    {
+        $table = new Table('posts', new $dialect());
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('status', Type::ENUM, ['draft', "it's"])->default('draft');
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function enumColumnProvider(): array
+    {
+        return [
+            'sqlite' => [SqliteDialect::class, "ALTER TABLE `posts` ADD COLUMN `status` VARCHAR(255) NOT NULL DEFAULT 'draft' CONSTRAINT `enum_status` CHECK (`status` IN ('draft', 'it''s'));"],
+            'pgsql' => [PgsqlDialect::class, "ALTER TABLE \"posts\" ADD COLUMN \"status\" VARCHAR(255) NOT NULL DEFAULT 'draft' CONSTRAINT \"enum_status\" CHECK (\"status\" IN ('draft', 'it''s'));"],
+        ];
+    }
+
+    #[DataProvider('enumWithoutValuesProvider')]
+    public function testEnumWithoutValuesThrows(string $dialect, mixed $values): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('enum without values');
+
+        $table = new Table('posts', new $dialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('status', Type::ENUM, $values);
+
+        unset($table);
+    }
+
+    public static function enumWithoutValuesProvider(): array
+    {
+        return [
+            'sqlite, none' => [SqliteDialect::class, null],
+            'sqlite, empty' => [SqliteDialect::class, []],
+            'pgsql, none' => [PgsqlDialect::class, null],
+            'pgsql, empty' => [PgsqlDialect::class, []],
+        ];
+    }
+
+    #[DataProvider('columnNamedInTheSameChangeProvider')]
+    public function testModifyingAColumnNamedInTheSameChangeThrowsOnPgsql(string $way): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('modifyColumn() on a column renamed or added in the same change');
+
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+
+        match ($way) {
+            'renamed' => $table->renameColumn('status', 'state'),
+            'added' => $table->addColumn('state', Type::VARCHAR, 20),
+        };
+
+        $table->modifyColumn('State', Type::VARCHAR, 50);
+
+        unset($table);
+    }
+
+    public static function columnNamedInTheSameChangeProvider(): array
+    {
+        return [
+            'renamed' => ['renamed'],
+            'added' => ['added'],
+        ];
+    }
+
     public function testRenameTableOnPgsql(): void
     {
         $table = new Table('test', new PgsqlDialect());

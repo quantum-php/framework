@@ -10,8 +10,10 @@ declare(strict_types=1);
 
 namespace Quantum\Database\Schemas\Dialects;
 
+use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Schemas\Table;
+use Quantum\Database\Enums\Type;
 use Quantum\Database\Enums\Key;
 
 /**
@@ -23,24 +25,9 @@ use Quantum\Database\Enums\Key;
 class PgsqlDialect extends SchemaDialect
 {
     /**
-     * The PostgreSQL types of the MySQL types it does not have
+     * PostgreSQL's own types that take no size, so a MySQL size such as INTEGER(11) is left out
      */
-    private const TYPES = [
-        'TINYINT' => 'SMALLINT',
-        'MEDIUMINT' => 'INTEGER',
-        'DOUBLE' => 'DOUBLE PRECISION',
-        'DATETIME' => 'TIMESTAMP',
-        'BLOB' => 'BYTEA',
-        'BINARY' => 'BYTEA',
-        'TINYTEXT' => 'TEXT',
-        'MEDIUMTEXT' => 'TEXT',
-        'LONGTEXT' => 'TEXT',
-    ];
-
-    /**
-     * The types that take no size in PostgreSQL, or not MySQL's size such as (10,2)
-     */
-    private const SIZELESS_TYPES = ['SMALLINT', 'INT', 'INTEGER', 'BIGINT', 'DOUBLE PRECISION', 'FLOAT', 'BYTEA', 'TEXT'];
+    private const SIZELESS_TYPES = ['INTEGER', 'DOUBLE PRECISION', 'BYTEA'];
 
     /**
      * @inheritDoc
@@ -69,6 +56,9 @@ class PgsqlDialect extends SchemaDialect
      */
     protected function alterTableStatements(Table $table, array $changes): array
     {
+        // the checks of the modified columns go first, so a modified enum can get its new one
+        $drops = array_map(fn (string $name): string => 'DROP CONSTRAINT ' . $this->quote($name), $table->getDroppedChecks());
+        $changes = [...$drops, ...$changes];
         $statements = [];
         $together = [];
 
@@ -124,8 +114,21 @@ class PgsqlDialect extends SchemaDialect
     }
 
     /**
-     * PostgreSQL has no MODIFY: a changed column gets its type, NOT NULL and default each in an ALTER COLUMN of its own.
+     * PostgreSQL keeps the checks of a column when its type changes
+     */
+    public function columnChecksSql(): ?string
+    {
+        // the enum check on this column alone, by its enum_ name (see checkSql()): a check written by hand stays
+        return 'SELECT c.conname AS name FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] '
+            . "WHERE c.conrelid = to_regclass(quote_ident(?)) AND c.contype = 'c' AND cardinality(c.conkey) = 1 AND a.attname = ? "
+            . "AND c.conname LIKE 'enum\\_%'";
+    }
+
+    /**
+     * PostgreSQL has no MODIFY: a changed column gets its type, NOT NULL and default each in an ALTER COLUMN of its own,
+     * and an enum its check in an ADD of its own, since its checks were dropped (see Table::getDroppedChecks()).
      * Unlike MySQL's MODIFY, it removes neither the default nor the identity of the column.
+     * @throws DatabaseException
      */
     protected function changedColumnSql(Column $column, string $action): string
     {
@@ -145,6 +148,12 @@ class PgsqlDialect extends SchemaDialect
             $changes[] = $alter . ' SET DEFAULT ' . $default;
         }
 
+        $check = $this->checkSql($column);
+
+        if ($check !== null) {
+            $changes[] = 'ADD ' . $check;
+        }
+
         return implode(', ', $changes);
     }
 
@@ -157,23 +166,37 @@ class PgsqlDialect extends SchemaDialect
     }
 
     /**
-     * PostgreSQL has its own names for some MySQL types, no size on integers, and no attributes such as UNSIGNED
+     * PostgreSQL has its own names for some types, no size on integers, and no attributes such as UNSIGNED
      */
-    protected function typeSql(Column $column): string
+    protected function portableType(Type $type, Column $column): string
     {
-        $type = $column->get(Column::TYPE);
+        return match ($type) {
+            Type::TINYINT, Type::SMALLINT, Type::YEAR => 'SMALLINT',
+            Type::MEDIUMINT => 'INTEGER',
+            Type::INT => 'INT',
+            Type::BIGINT => 'BIGINT',
+            Type::FLOAT => 'FLOAT',
+            Type::DOUBLE => 'DOUBLE PRECISION',
+            Type::BOOL => 'BOOLEAN',
+            Type::TINYTEXT, Type::TEXT, Type::MEDIUMTEXT, Type::LONGTEXT => 'TEXT',
+            Type::BINARY, Type::VARBINARY, Type::BLOB => 'BYTEA',
+            // with its precision of fractional seconds, such as TIMESTAMP(3)
+            Type::DATETIME => 'TIMESTAMP' . $this->size($column),
+            // with a CHECK on its values, see checkSql()
+            Type::ENUM => 'VARCHAR(255)',
+            Type::DECIMAL, Type::CHAR, Type::VARCHAR, Type::DATE, Type::TIME, Type::TIMESTAMP, Type::JSON,
+            Type::GEOMETRY => $this->nativeType($column),
+        };
+    }
 
-        if ($type === null) {
-            return '';
-        }
+    /**
+     * @inheritDoc
+     */
+    protected function nativeType(Column $column): string
+    {
+        $name = (string) $column->get(Column::TYPE);
 
-        $type = self::TYPES[$type] ?? $type;
-
-        if (in_array($type, self::SIZELESS_TYPES, true)) {
-            return ' ' . $type;
-        }
-
-        return ' ' . $type . $this->part($column->get(Column::CONSTRAINT), '(', ')');
+        return in_array($name, self::SIZELESS_TYPES, true) ? $name : parent::nativeType($column);
     }
 
     /**

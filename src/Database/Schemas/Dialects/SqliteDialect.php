@@ -13,6 +13,7 @@ namespace Quantum\Database\Schemas\Dialects;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Schemas\Table;
+use Quantum\Database\Enums\Type;
 use Quantum\Database\Enums\Key;
 
 /**
@@ -58,6 +59,14 @@ class SqliteDialect extends SchemaDialect
     }
 
     /**
+     * SQLite cannot modify a column, so a check is never left behind
+     */
+    public function columnChecksSql(): ?string
+    {
+        return null;
+    }
+
+    /**
      * SQLite increments only an INTEGER PRIMARY KEY column, declared in the column itself
      */
     protected function autoIncrementColumn(Column $column, ?string $action): string
@@ -68,11 +77,20 @@ class SqliteDialect extends SchemaDialect
     }
 
     /**
-     * SQLite has no column attributes such as UNSIGNED
+     * SQLite takes any type name, but stores a value that looks like a number as a number under a name it does not know,
+     * which would change JSON and binary values. It has no column attributes such as UNSIGNED
      */
-    protected function typeSql(Column $column): string
+    protected function portableType(Type $type, Column $column): string
     {
-        return $this->part($column->get(Column::TYPE), ' ') . $this->part($column->get(Column::CONSTRAINT), '(', ')');
+        return match ($type) {
+            Type::BINARY, Type::VARBINARY, Type::BLOB => 'BLOB',
+            Type::JSON => 'TEXT',
+            // with a CHECK on its values, see checkSql()
+            Type::ENUM => 'VARCHAR(255)',
+            Type::TINYINT, Type::SMALLINT, Type::MEDIUMINT, Type::INT, Type::BIGINT, Type::DECIMAL, Type::FLOAT, Type::DOUBLE,
+            Type::BOOL, Type::CHAR, Type::VARCHAR, Type::TINYTEXT, Type::TEXT, Type::MEDIUMTEXT, Type::LONGTEXT, Type::DATE,
+            Type::DATETIME, Type::TIME, Type::TIMESTAMP, Type::YEAR, Type::GEOMETRY => $this->nativeType($column),
+        };
     }
 
     /**
