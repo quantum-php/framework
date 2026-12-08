@@ -55,6 +55,14 @@ class MysqlDialect extends SchemaDialect
     }
 
     /**
+     * MySQL has an ENUM type, so the schema builder writes no checks
+     */
+    public function columnChecksSql(): ?string
+    {
+        return null;
+    }
+
+    /**
      * MySQL commits every schema change on its own, so a transaction around them cannot be committed or rolled back
      */
     public function supportsSchemaTransactions(): bool

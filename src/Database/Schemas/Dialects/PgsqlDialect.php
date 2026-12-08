@@ -56,6 +56,9 @@ class PgsqlDialect extends SchemaDialect
      */
     protected function alterTableStatements(Table $table, array $changes): array
     {
+        // the checks of the modified columns go first, so a modified enum can get its new one
+        $drops = array_map(fn (string $name): string => 'DROP CONSTRAINT ' . $this->quote($name), $table->getDroppedChecks());
+        $changes = [...$drops, ...$changes];
         $statements = [];
         $together = [];
 
@@ -111,18 +114,25 @@ class PgsqlDialect extends SchemaDialect
     }
 
     /**
-     * PostgreSQL has no MODIFY: a changed column gets its type, NOT NULL and default each in an ALTER COLUMN of its own.
+     * PostgreSQL keeps the checks of a column when its type changes
+     */
+    public function columnChecksSql(): ?string
+    {
+        // the checks over this column alone: a check over several columns stays
+        return 'SELECT c.conname AS name FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] '
+            . "WHERE c.conrelid = to_regclass(quote_ident(?)) AND c.contype = 'c' AND cardinality(c.conkey) = 1 AND a.attname = ?";
+    }
+
+    /**
+     * PostgreSQL has no MODIFY: a changed column gets its type, NOT NULL and default each in an ALTER COLUMN of its own,
+     * and an enum its check in an ADD of its own, since its checks were dropped (see Table::getDroppedChecks()).
      * Unlike MySQL's MODIFY, it removes neither the default nor the identity of the column.
+     * @throws DatabaseException
      */
     protected function changedColumnSql(Column $column, string $action): string
     {
         if ($action !== Column::MODIFY) {
             return parent::changedColumnSql($column, $action);
-        }
-
-        // ALTER COLUMN takes no CHECK, and the column's current one would stay
-        if ($this->isEnum($column)) {
-            throw DatabaseException::methodNotSupported('modifyColumn() with enum', static::class);
         }
 
         $alter = 'ALTER COLUMN ' . $this->quote((string) $column->get(Column::NAME));
@@ -135,6 +145,12 @@ class PgsqlDialect extends SchemaDialect
 
         if ($default !== null) {
             $changes[] = $alter . ' SET DEFAULT ' . $default;
+        }
+
+        $check = $this->checkSql($column);
+
+        if ($check !== null) {
+            $changes[] = 'ADD ' . $check;
         }
 
         return implode(', ', $changes);

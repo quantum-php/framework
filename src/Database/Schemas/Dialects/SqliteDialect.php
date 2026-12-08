@@ -59,6 +59,14 @@ class SqliteDialect extends SchemaDialect
     }
 
     /**
+     * SQLite cannot modify a column, so a check is never left behind
+     */
+    public function columnChecksSql(): ?string
+    {
+        return null;
+    }
+
+    /**
      * SQLite increments only an INTEGER PRIMARY KEY column, declared in the column itself
      */
     protected function autoIncrementColumn(Column $column, ?string $action): string

@@ -636,6 +636,67 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    public function testPgsqlModifiedEnumLosesItsCheckButKeepsOthers(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (status VARCHAR(255) NOT NULL, title VARCHAR(20) NOT NULL, CHECK (status <> title))');
+
+            $table = (new TableFactory())->get('items');
+            $table->modifyColumn('status', Type::ENUM, ['draft', 'live']);
+            unset($table);
+
+            $table = (new TableFactory())->get('items');
+            $table->modifyColumn('status', 'varchar', 100);
+            unset($table);
+
+            // the enum's check is gone, the one over two columns stays
+            Database::execute("INSERT INTO items (status, title) VALUES ('archived', 'a')");
+
+            try {
+                Database::execute("INSERT INTO items (status, title) VALUES ('same', 'same')");
+                $this->fail('The check over two columns is dropped');
+            } catch (DatabaseException) {
+                // kept, as it should be
+            }
+
+            $this->assertSame([['status' => 'archived']], Database::query('SELECT status FROM items'));
+        } finally {
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
+    public function testPgsqlEnumGetsANewValue(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        try {
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('status', Type::ENUM, ['draft', 'live']);
+            unset($table);
+
+            $table = (new TableFactory())->get('items');
+            $table->modifyColumn('status', Type::ENUM, ['draft', 'live', 'archived']);
+            unset($table);
+
+            Database::execute("INSERT INTO items (status) VALUES ('archived')");
+
+            try {
+                Database::execute("INSERT INTO items (status) VALUES ('gone')");
+                $this->fail('A value outside the enum is stored');
+            } catch (DatabaseException) {
+                // rejected, as it should be
+            }
+
+            $this->assertSame([['status' => 'archived']], Database::query('SELECT status FROM items'));
+        } finally {
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
     #[DataProvider('databases')]
     public function testEnumTakesOnlyItsValues(string $driver): void
     {

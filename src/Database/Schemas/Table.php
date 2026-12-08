@@ -71,6 +71,12 @@ class Table
     private array $droppedIndexes = [];
 
     /**
+     * The names of the checks to drop, found when the table is saved
+     * @var array<int, string>
+     */
+    private array $droppedChecks = [];
+
+    /**
      * Table constructor.
      */
     public function __construct(string $name, ?SchemaDialectInterface $dialect = null)
@@ -120,6 +126,15 @@ class Table
     public function getDroppedIndexes(): array
     {
         return $this->droppedIndexes;
+    }
+
+    /**
+     * Gets the names of the checks of the modified columns to drop, found when the table is saved
+     * @return array<int, string>
+     */
+    public function getDroppedChecks(): array
+    {
+        return $this->droppedChecks;
     }
 
     /**
@@ -309,7 +324,8 @@ class Table
 
     /**
      * Gets the statements of the action, in the order they run. Saving may add some that need the database to be
-     * known: on SQLite, the drops of the indexes that use a dropped column
+     * known: on SQLite, the drops of the indexes that use a dropped column, and on PostgreSQL, the drops of the checks
+     * of a modified column
      * @return array<int, string>
      */
     public function getStatements(): array
@@ -346,6 +362,7 @@ class Table
     private function save(): void
     {
         $this->dropIndexesOfDroppedColumns();
+        $this->dropChecksOfModifiedColumns();
 
         $statements = $this->getStatements();
 
@@ -376,20 +393,10 @@ class Table
             return;
         }
 
-        // names the migration has given to columns so far: their indexes are looked up before it runs,
-        // so such a name would find the indexes of the column that had it before
-        $givenNames = [];
+        foreach ($this->columns as $position => $entry) {
+            $name = (string) $entry['column']->get(Column::NAME);
 
-        foreach ($this->columns as $entry) {
-            $name = strtolower((string) $entry['column']->get(Column::NAME));
-
-            if ($entry['action'] === Column::ADD) {
-                $givenNames[] = $name;
-            } elseif ($entry['action'] === Column::RENAME) {
-                $givenNames[] = strtolower((string) $entry['column']->get(Column::NEW_NAME));
-            }
-
-            if ($entry['action'] !== Column::DROP || in_array($name, $givenNames, true)) {
+            if ($entry['action'] !== Column::DROP || $this->isNamedBefore($position, $name)) {
                 continue;
             }
 
@@ -402,6 +409,56 @@ class Table
                 }
             }
         }
+    }
+
+    /**
+     * Drops the checks on a modified column alone, where the database keeps them through a change of its type
+     * @throws DatabaseException
+     */
+    private function dropChecksOfModifiedColumns(): void
+    {
+        $sql = $this->dialect->columnChecksSql();
+
+        if ($sql === null) {
+            return;
+        }
+
+        foreach ($this->columns as $position => $entry) {
+            if ($entry['action'] !== Column::MODIFY) {
+                continue;
+            }
+
+            $name = (string) $entry['column']->get(Column::NAME);
+
+            // its checks would be looked up on another column, or on none, and the old one would stay
+            if ($this->isNamedBefore($position, $name)) {
+                throw DatabaseException::methodNotSupported('modifyColumn() on a column renamed or added in the same change', $this->dialect::class);
+            }
+
+            $checks = array_column(Database::query($sql, [$this->name, $name]), 'name');
+            $this->droppedChecks = array_values(array_unique([...$this->droppedChecks, ...$checks]));
+        }
+    }
+
+    /**
+     * Tells whether the change gives the name to a column, by adding or renaming one, before the given position.
+     * The database is asked before the change runs, so it would answer for the column that has the name then
+     */
+    private function isNamedBefore(int $position, string $name): bool
+    {
+        foreach (array_slice($this->columns, 0, $position) as $entry) {
+            $given = match ($entry['action']) {
+                Column::ADD => $entry['column']->get(Column::NAME),
+                Column::RENAME => $entry['column']->get(Column::NEW_NAME),
+                default => null,
+            };
+
+            if ($given !== null && strcasecmp((string) $given, $name) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

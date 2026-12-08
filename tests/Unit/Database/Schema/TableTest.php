@@ -371,16 +371,31 @@ class TableTest extends TestCase
         ];
     }
 
-    public function testModifyColumnToEnumThrowsOnPgsql(): void
+    #[DataProvider('columnNamedInTheSameChangeProvider')]
+    public function testModifyingAColumnNamedInTheSameChangeThrowsOnPgsql(string $way): void
     {
         $this->expectException(DatabaseException::class);
-        $this->expectExceptionMessage('modifyColumn() with enum');
+        $this->expectExceptionMessage('modifyColumn() on a column renamed or added in the same change');
 
         $table = new Table('posts', new PgsqlDialect());
         $table->setAction(TableAction::ALTER);
-        $table->modifyColumn('status', Type::ENUM, ['draft', 'live']);
+
+        match ($way) {
+            'renamed' => $table->renameColumn('status', 'state'),
+            'added' => $table->addColumn('state', Type::VARCHAR, 20),
+        };
+
+        $table->modifyColumn('State', Type::VARCHAR, 50);
 
         unset($table);
+    }
+
+    public static function columnNamedInTheSameChangeProvider(): array
+    {
+        return [
+            'renamed' => ['renamed'],
+            'added' => ['added'],
+        ];
     }
 
     public function testRenameTableOnPgsql(): void
