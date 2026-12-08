@@ -251,6 +251,62 @@ class TableTest extends TestCase
         $this->assertEquals($expectedSql, $table->getSql());
     }
 
+    #[DataProvider('typeNamesProvider')]
+    public function testEveryTypeName(string $dialect, string $expectedSql): void
+    {
+        $table = new Table('types', new $dialect());
+        $table->setAction(TableAction::CREATE);
+
+        foreach (self::TYPE_NAMES as [$type, $size]) {
+            $table->addColumn('c_' . $type, $type, $size);
+        }
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function typeNamesProvider(): array
+    {
+        return [
+            'mysql' => [MysqlDialect::class, 'CREATE TABLE `types` (`c_tinyint` TINYINT(1) NOT NULL, `c_smallint` SMALLINT(6) NOT NULL, '
+                . '`c_mediumint` MEDIUMINT(8) NOT NULL, `c_int` INT(11) NOT NULL, `c_bigint` BIGINT(20) NOT NULL, '
+                . '`c_decimal` DECIMAL(10,2) NOT NULL, `c_float` FLOAT NOT NULL, `c_double` DOUBLE NOT NULL, `c_bool` BOOL NOT NULL, '
+                . '`c_char` CHAR(36) NOT NULL, `c_varchar` VARCHAR(255) NOT NULL, `c_tinytext` TINYTEXT NOT NULL, `c_text` TEXT NOT NULL, '
+                . '`c_mediumtext` MEDIUMTEXT NOT NULL, `c_longtext` LONGTEXT NOT NULL, `c_binary` BINARY(16) NOT NULL, '
+                . '`c_varbinary` VARBINARY(255) NOT NULL, `c_blob` BLOB NOT NULL, `c_date` DATE NOT NULL, `c_time` TIME NOT NULL, '
+                . '`c_datetime` DATETIME NOT NULL, `c_timestamp` TIMESTAMP NOT NULL, `c_year` YEAR NOT NULL, `c_json` JSON NOT NULL, '
+                . "`c_enum` ENUM('a', 'b') NOT NULL, `c_geometry` GEOMETRY NOT NULL, `c_integer` INTEGER(11) NOT NULL, `c_jsonb` JSONB NOT NULL);"],
+            'sqlite' => [SqliteDialect::class, 'CREATE TABLE `types` (`c_tinyint` TINYINT(1) NOT NULL, `c_smallint` SMALLINT(6) NOT NULL, '
+                . '`c_mediumint` MEDIUMINT(8) NOT NULL, `c_int` INT(11) NOT NULL, `c_bigint` BIGINT(20) NOT NULL, '
+                . '`c_decimal` DECIMAL(10,2) NOT NULL, `c_float` FLOAT NOT NULL, `c_double` DOUBLE NOT NULL, `c_bool` BOOL NOT NULL, '
+                . '`c_char` CHAR(36) NOT NULL, `c_varchar` VARCHAR(255) NOT NULL, `c_tinytext` TINYTEXT NOT NULL, `c_text` TEXT NOT NULL, '
+                . '`c_mediumtext` MEDIUMTEXT NOT NULL, `c_longtext` LONGTEXT NOT NULL, `c_binary` BINARY(16) NOT NULL, '
+                . '`c_varbinary` VARBINARY(255) NOT NULL, `c_blob` BLOB NOT NULL, `c_date` DATE NOT NULL, `c_time` TIME NOT NULL, '
+                . '`c_datetime` DATETIME NOT NULL, `c_timestamp` TIMESTAMP NOT NULL, `c_year` YEAR NOT NULL, `c_json` JSON NOT NULL, '
+                . "`c_enum` ENUM('a', 'b') NOT NULL, `c_geometry` GEOMETRY NOT NULL, `c_integer` INTEGER(11) NOT NULL, `c_jsonb` JSONB NOT NULL);"],
+            'pgsql' => [PgsqlDialect::class, 'CREATE TABLE "types" ("c_tinyint" SMALLINT NOT NULL, "c_smallint" SMALLINT NOT NULL, '
+                . '"c_mediumint" INTEGER NOT NULL, "c_int" INT NOT NULL, "c_bigint" BIGINT NOT NULL, '
+                . '"c_decimal" DECIMAL(10,2) NOT NULL, "c_float" FLOAT NOT NULL, "c_double" DOUBLE PRECISION NOT NULL, "c_bool" BOOL NOT NULL, '
+                . '"c_char" CHAR(36) NOT NULL, "c_varchar" VARCHAR(255) NOT NULL, "c_tinytext" TEXT NOT NULL, "c_text" TEXT NOT NULL, '
+                . '"c_mediumtext" TEXT NOT NULL, "c_longtext" TEXT NOT NULL, "c_binary" BYTEA NOT NULL, '
+                . '"c_varbinary" VARBINARY(255) NOT NULL, "c_blob" BYTEA NOT NULL, "c_date" DATE NOT NULL, "c_time" TIME NOT NULL, '
+                . '"c_datetime" TIMESTAMP NOT NULL, "c_timestamp" TIMESTAMP NOT NULL, "c_year" YEAR NOT NULL, "c_json" JSON NOT NULL, '
+                . "\"c_enum\" ENUM('a', 'b') NOT NULL, \"c_geometry\" GEOMETRY NOT NULL, \"c_integer\" INTEGER NOT NULL, \"c_jsonb\" JSONB NOT NULL);"],
+        ];
+    }
+
+    /**
+     * Every supported type name with a size where it takes one, then two names that are not supported
+     */
+    private const TYPE_NAMES = [
+        ['tinyint', 1], ['smallint', 6], ['mediumint', 8], ['int', 11], ['bigint', 20],
+        ['decimal', '10,2'], ['float', null], ['double', null], ['bool', null],
+        ['char', 36], ['varchar', 255], ['tinytext', null], ['text', null], ['mediumtext', null], ['longtext', null],
+        ['binary', 16], ['varbinary', 255], ['blob', null],
+        ['date', null], ['time', null], ['datetime', null], ['timestamp', null], ['year', null],
+        ['json', null], ['enum', ['a', 'b']], ['geometry', null],
+        ['integer', 11], ['jsonb', null],
+    ];
+
     public function testRenameTableOnPgsql(): void
     {
         $table = new Table('test', new PgsqlDialect());

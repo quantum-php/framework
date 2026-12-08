@@ -12,6 +12,7 @@ namespace Quantum\Database\Schemas\Dialects;
 
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Schemas\Table;
+use Quantum\Database\Enums\Type;
 use Quantum\Database\Enums\Key;
 
 /**
@@ -23,24 +24,9 @@ use Quantum\Database\Enums\Key;
 class PgsqlDialect extends SchemaDialect
 {
     /**
-     * The PostgreSQL types of the MySQL types it does not have
+     * PostgreSQL's own types that take no size, so a MySQL size such as INTEGER(11) is left out
      */
-    private const TYPES = [
-        'TINYINT' => 'SMALLINT',
-        'MEDIUMINT' => 'INTEGER',
-        'DOUBLE' => 'DOUBLE PRECISION',
-        'DATETIME' => 'TIMESTAMP',
-        'BLOB' => 'BYTEA',
-        'BINARY' => 'BYTEA',
-        'TINYTEXT' => 'TEXT',
-        'MEDIUMTEXT' => 'TEXT',
-        'LONGTEXT' => 'TEXT',
-    ];
-
-    /**
-     * The types that take no size in PostgreSQL, or not MySQL's size such as (10,2)
-     */
-    private const SIZELESS_TYPES = ['SMALLINT', 'INT', 'INTEGER', 'BIGINT', 'DOUBLE PRECISION', 'FLOAT', 'BYTEA', 'TEXT'];
+    private const SIZELESS_TYPES = ['INTEGER', 'DOUBLE PRECISION', 'BYTEA'];
 
     /**
      * @inheritDoc
@@ -157,23 +143,33 @@ class PgsqlDialect extends SchemaDialect
     }
 
     /**
-     * PostgreSQL has its own names for some MySQL types, no size on integers, and no attributes such as UNSIGNED
+     * PostgreSQL has its own names for some types, no size on integers, and no attributes such as UNSIGNED
      */
-    protected function typeSql(Column $column): string
+    protected function portableType(Type $type, Column $column): string
     {
-        $type = $column->get(Column::TYPE);
+        return match ($type) {
+            Type::TINYINT, Type::SMALLINT => 'SMALLINT',
+            Type::MEDIUMINT => 'INTEGER',
+            Type::INT => 'INT',
+            Type::BIGINT => 'BIGINT',
+            Type::FLOAT => 'FLOAT',
+            Type::DOUBLE => 'DOUBLE PRECISION',
+            Type::TINYTEXT, Type::TEXT, Type::MEDIUMTEXT, Type::LONGTEXT => 'TEXT',
+            Type::BINARY, Type::BLOB => 'BYTEA',
+            Type::DATETIME => 'TIMESTAMP',
+            Type::DECIMAL, Type::BOOL, Type::CHAR, Type::VARCHAR, Type::VARBINARY, Type::ENUM, Type::DATE, Type::TIME,
+            Type::TIMESTAMP, Type::YEAR, Type::JSON, Type::GEOMETRY => $this->nativeType($column),
+        };
+    }
 
-        if ($type === null) {
-            return '';
-        }
+    /**
+     * @inheritDoc
+     */
+    protected function nativeType(Column $column): string
+    {
+        $name = (string) $column->get(Column::TYPE);
 
-        $type = self::TYPES[$type] ?? $type;
-
-        if (in_array($type, self::SIZELESS_TYPES, true)) {
-            return ' ' . $type;
-        }
-
-        return ' ' . $type . $this->part($column->get(Column::CONSTRAINT), '(', ')');
+        return in_array($name, self::SIZELESS_TYPES, true) ? $name : parent::nativeType($column);
     }
 
     /**

@@ -14,6 +14,7 @@ use Quantum\Database\Contracts\SchemaDialectInterface;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Schemas\Table;
+use Quantum\Database\Enums\Type;
 use Quantum\Database\Enums\Key;
 
 /**
@@ -161,14 +162,40 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
-     * Builds the type of a column, with its size and attribute
+     * Builds the type of a column: a type the schema builder supports in the database's own form, any other as it is given
      */
     protected function typeSql(Column $column): string
     {
-        return
-            $this->part($column->get(Column::TYPE), ' ') .
-            $this->part($column->get(Column::CONSTRAINT), '(', ')') .
-            $this->part($column->get(Column::ATTRIBUTE), ' ');
+        $name = $column->get(Column::TYPE);
+
+        if ($name === null) {
+            return '';
+        }
+
+        $type = Type::tryFrom(strtolower($name));
+
+        return ' ' . ($type === null ? $this->nativeType($column) : $this->portableType($type, $column));
+    }
+
+    /**
+     * Builds a type the schema builder supports, in the database's own form
+     */
+    abstract protected function portableType(Type $type, Column $column): string;
+
+    /**
+     * Builds a type the schema builder does not know, as it is given, with its size
+     */
+    protected function nativeType(Column $column): string
+    {
+        return $column->get(Column::TYPE) . $this->size($column);
+    }
+
+    /**
+     * Builds the size of a column, such as (255) or (10,2), or nothing when it has none
+     */
+    protected function size(Column $column): string
+    {
+        return $this->part($column->get(Column::CONSTRAINT), '(', ')');
     }
 
     /**

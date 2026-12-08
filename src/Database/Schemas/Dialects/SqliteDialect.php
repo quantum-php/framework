@@ -13,6 +13,7 @@ namespace Quantum\Database\Schemas\Dialects;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Schemas\Table;
+use Quantum\Database\Enums\Type;
 use Quantum\Database\Enums\Key;
 
 /**
@@ -68,11 +69,11 @@ class SqliteDialect extends SchemaDialect
     }
 
     /**
-     * SQLite has no column attributes such as UNSIGNED
+     * SQLite takes any type name, and has no column attributes such as UNSIGNED
      */
-    protected function typeSql(Column $column): string
+    protected function portableType(Type $type, Column $column): string
     {
-        return $this->part($column->get(Column::TYPE), ' ') . $this->part($column->get(Column::CONSTRAINT), '(', ')');
+        return $this->nativeType($column);
     }
 
     /**

@@ -18,6 +18,7 @@ The format is based on Keep a Changelog.
 - `SchemaDialectInterface::tableExistsSql()`, the query that finds a table (not a view) by its exact name, and `SchemaDialectInterface::supportsSchemaTransactions()`, which tells whether the database can run schema changes in a transaction (#754)
 - `SchemaDialectInterface::indexExistsSql()`, the query that finds an index of a table, or `null` where the database checks it itself (#754)
 - `SchemaDialectInterface::columnIndexesSql()`, the query that finds the indexes that use a column, or `null` where the database handles them itself (#758)
+- `Quantum\Database\Enums\Type` cases `SMALLINT`, `MEDIUMINT`, `BIGINT`, `TINYTEXT`, `MEDIUMTEXT`, `LONGTEXT`, `VARBINARY`, `TIME` and `YEAR`, so `Type` lists every type name the schema builder supports (#757)
 - `Database::inTransaction()`, which tells whether a transaction is open (#754)
 
 ### Changed

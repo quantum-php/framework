@@ -12,6 +12,7 @@ namespace Quantum\Database\Schemas\Dialects;
 
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Schemas\Table;
+use Quantum\Database\Enums\Type;
 
 /**
  * Class MysqlDialect
@@ -67,6 +68,22 @@ class MysqlDialect extends SchemaDialect
     protected function autoIncrementColumn(Column $column, ?string $action): string
     {
         return $this->plainColumnSql($column, $action) . ' AUTO_INCREMENT';
+    }
+
+    /**
+     * The supported types are MySQL's own
+     */
+    protected function portableType(Type $type, Column $column): string
+    {
+        return $this->nativeType($column);
+    }
+
+    /**
+     * MySQL writes a type with its attribute, such as UNSIGNED
+     */
+    protected function nativeType(Column $column): string
+    {
+        return parent::nativeType($column) . $this->part($column->get(Column::ATTRIBUTE), ' ');
     }
 
     /**
