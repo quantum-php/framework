@@ -634,19 +634,19 @@ class TableTest extends TestCase
         $table->modifyColumn('title', Type::VARCHAR, 500)->default('none');
 
         $expectedSql = 'ALTER TABLE "posts" ALTER COLUMN "title" TYPE VARCHAR(500), '
-            . 'ALTER COLUMN "title" SET NOT NULL, ALTER COLUMN "title" DROP IDENTITY IF EXISTS, ALTER COLUMN "title" SET DEFAULT \'none\';';
+            . 'ALTER COLUMN "title" SET NOT NULL, ALTER COLUMN "title" SET DEFAULT \'none\';';
 
         $this->assertEquals($expectedSql, $table->getSql());
     }
 
-    public function testModifyColumnOnPgsqlDropsNotNullAndDefault(): void
+    public function testModifyColumnOnPgsqlDropsOnlyNotNull(): void
     {
         $table = new Table('posts', new PgsqlDialect());
         $table->setAction(TableAction::ALTER);
         $table->modifyColumn('views', 'bigint')->nullable();
 
         $expectedSql = 'ALTER TABLE "posts" ALTER COLUMN "views" TYPE BIGINT, '
-            . 'ALTER COLUMN "views" DROP NOT NULL, ALTER COLUMN "views" DROP IDENTITY IF EXISTS, ALTER COLUMN "views" DROP DEFAULT;';
+            . 'ALTER COLUMN "views" DROP NOT NULL;';
 
         $this->assertEquals($expectedSql, $table->getSql());
     }
@@ -671,7 +671,7 @@ class TableTest extends TestCase
 
         $this->assertSame([
             'ALTER TABLE "posts" ALTER COLUMN "created_at" TYPE TIMESTAMP, '
-                . 'ALTER COLUMN "created_at" SET NOT NULL, ALTER COLUMN "created_at" DROP IDENTITY IF EXISTS, ALTER COLUMN "created_at" SET DEFAULT CURRENT_TIMESTAMP;',
+                . 'ALTER COLUMN "created_at" SET NOT NULL, ALTER COLUMN "created_at" SET DEFAULT CURRENT_TIMESTAMP;',
             'COMMENT ON COLUMN "posts"."created_at" IS \'Set on insert\';',
         ], $table->getStatements());
     }
