@@ -233,6 +233,28 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    public function testSqliteKeepsTheIndexOfAColumnRenamedAwayFromADroppedName(): void
+    {
+        $this->useDatabase('sqlite');
+        $this->dropQuotedTables('sqlite', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (slug VARCHAR(20), draft VARCHAR(20))');
+            Database::execute('CREATE UNIQUE INDEX items_slug ON items (slug)');
+
+            $table = (new TableFactory())->get('items');
+            $table->renameColumn('slug', 'legacy');
+            $table->renameColumn('draft', 'slug');
+            $table->dropColumn('slug');
+            unset($table);
+
+            $this->assertSame(['legacy'], Database::fetchColumns('items'));
+            $this->assertTrue($this->indexNameIsTaken('items_slug', 'legacy'), 'the index of the kept column stays');
+        } finally {
+            $this->dropQuotedTables('sqlite', ['items']);
+        }
+    }
+
     public function testSqliteDropsAColumnAndItsIndexNamedByTheMigration(): void
     {
         $this->useDatabase('sqlite');

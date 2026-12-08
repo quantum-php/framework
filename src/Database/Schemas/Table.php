@@ -375,12 +375,17 @@ class Table
             return;
         }
 
+        $renamedTo = array_map(fn (array $entry): string => strtolower((string) $entry['column']->get(Column::NEW_NAME)), $this->columns);
+
         foreach ($this->columns as $entry) {
-            if ($entry['action'] !== Column::DROP) {
+            $name = (string) $entry['column']->get(Column::NAME);
+
+            // a name a rename gave to a column still belongs to another one here, whose indexes must stay
+            if ($entry['action'] !== Column::DROP || in_array(strtolower($name), $renamedTo, true)) {
                 continue;
             }
 
-            $indexes = array_column(Database::query($sql, [$this->name, $entry['column']->get(Column::NAME)]), 'name');
+            $indexes = array_column(Database::query($sql, [$this->name, $name]), 'name');
 
             foreach ($indexes as $index) {
                 // the migration may drop it already; the database reads names in any case
