@@ -207,6 +207,78 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    public function testSqliteDropsAColumnThatIndexesUse(): void
+    {
+        $this->useDatabase('sqlite');
+        $this->dropQuotedTables('sqlite', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (slug VARCHAR(20), title VARCHAR(20))');
+            Database::execute('CREATE UNIQUE INDEX items_slug ON items (slug)');
+            Database::execute('CREATE INDEX items_both ON items (title, slug)');
+            Database::execute('CREATE INDEX items_title ON items (title)');
+            Database::execute("INSERT INTO items (slug, title) VALUES ('a', 'first')");
+
+            $table = (new TableFactory())->get('items');
+            $table->dropColumn('SLUG');
+            unset($table);
+
+            $this->assertSame(['title'], Database::fetchColumns('items'));
+            $this->assertSame([['title' => 'first']], Database::query('SELECT title FROM items'));
+            $this->assertTrue($this->indexNameIsTaken('items_title', 'title'), 'the other index stays');
+            $this->assertFalse($this->indexNameIsTaken('items_slug', 'title'));
+            $this->assertFalse($this->indexNameIsTaken('items_both', 'title'));
+        } finally {
+            $this->dropQuotedTables('sqlite', ['items']);
+        }
+    }
+
+    public function testSqliteDropsAColumnAndItsIndexNamedByTheMigration(): void
+    {
+        $this->useDatabase('sqlite');
+        $this->dropQuotedTables('sqlite', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (slug VARCHAR(20), title VARCHAR(20))');
+            Database::execute('CREATE INDEX items_slug ON items (slug)');
+
+            $table = (new TableFactory())->get('items');
+            $table->dropIndex('Items_Slug');
+            $table->dropColumn('slug');
+            unset($table);
+
+            $this->assertSame(['title'], Database::fetchColumns('items'));
+        } finally {
+            $this->dropQuotedTables('sqlite', ['items']);
+        }
+    }
+
+    public function testSqliteKeepsTheIndexesWhenDroppingAColumnFails(): void
+    {
+        $this->useDatabase('sqlite');
+        $this->dropQuotedTables('sqlite', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (id INTEGER PRIMARY KEY, slug VARCHAR(20))');
+            Database::execute('CREATE INDEX items_slug ON items (slug)');
+
+            try {
+                $table = (new TableFactory())->get('items');
+                $table->dropColumn('slug');
+                $table->dropColumn('id');
+                unset($table);
+                $this->fail('SQLite cannot drop a primary key column');
+            } catch (DatabaseException $e) {
+                $this->assertStringContainsString('PRIMARY KEY', $e->getMessage());
+            }
+
+            $this->assertSame(['id', 'slug'], Database::fetchColumns('items'));
+            $this->assertTrue($this->indexNameIsTaken('items_slug', 'slug'));
+        } finally {
+            $this->dropQuotedTables('sqlite', ['items']);
+        }
+    }
+
     public function testSqliteRefusesAPrimaryKeyOnAnExistingTable(): void
     {
         $this->useDatabase('sqlite');

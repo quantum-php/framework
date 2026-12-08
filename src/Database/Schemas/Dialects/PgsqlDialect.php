@@ -116,6 +116,14 @@ class PgsqlDialect extends SchemaDialect
     }
 
     /**
+     * PostgreSQL drops the indexes of a dropped column itself
+     */
+    public function columnIndexesSql(): ?string
+    {
+        return null;
+    }
+
+    /**
      * PostgreSQL has no MODIFY: a changed column gets its type, NOT NULL and default each in an ALTER COLUMN of its own.
      * Unlike MySQL's MODIFY, it removes neither the default nor the identity of the column.
      */
