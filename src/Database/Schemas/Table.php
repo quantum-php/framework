@@ -308,7 +308,8 @@ class Table
     }
 
     /**
-     * Gets the statements of the action, in the order they run
+     * Gets the statements of the action, in the order they run. Saving may add some that need the database to be
+     * known: on SQLite, the drops of the indexes that use a dropped column
      * @return array<int, string>
      */
     public function getStatements(): array
