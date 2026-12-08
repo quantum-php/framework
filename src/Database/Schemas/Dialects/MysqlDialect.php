@@ -38,6 +38,14 @@ class MysqlDialect extends SchemaDialect
     }
 
     /**
+     * MySQL drops an index through its table
+     */
+    public function indexExistsSql(): ?string
+    {
+        return null;
+    }
+
+    /**
      * MySQL commits every schema change on its own, so a transaction around them cannot be committed or rolled back
      */
     public function supportsSchemaTransactions(): bool

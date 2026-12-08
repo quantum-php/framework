@@ -350,6 +350,8 @@ class Table
             return;
         }
 
+        $this->validateDroppedIndexes();
+
         // inside a transaction the caller opened, the statements are part of it
         if ($this->dialect->supportsSchemaTransactions() && !Database::inTransaction()) {
             // all statements or none: a failed CREATE INDEX does not leave the new table behind
@@ -358,6 +360,25 @@ class Table
         }
 
         $this->execute($statements);
+    }
+
+    /**
+     * Checks that the indexes to drop are this table's, where the database would drop them by name alone
+     * @throws DatabaseException
+     */
+    private function validateDroppedIndexes(): void
+    {
+        $sql = $this->dialect->indexExistsSql();
+
+        if ($sql === null) {
+            return;
+        }
+
+        foreach ($this->droppedIndexes as $index) {
+            if (Database::query($sql, [$this->name, $index]) === []) {
+                throw DatabaseException::notFound('Index on table ' . $this->name, $index);
+            }
+        }
     }
 
     /**

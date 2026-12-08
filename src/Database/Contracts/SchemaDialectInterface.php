@@ -48,6 +48,12 @@ interface SchemaDialectInterface
     public function tableExistsSql(): string;
 
     /**
+     * Builds the query that finds an index of a table, given the table and the index name as parameters.
+     * Null when the statement that drops an index names its table, so the database checks it itself
+     */
+    public function indexExistsSql(): ?string;
+
+    /**
      * Tells whether the database can run schema changes in a transaction, so they are rolled back when one fails
      */
     public function supportsSchemaTransactions(): bool;

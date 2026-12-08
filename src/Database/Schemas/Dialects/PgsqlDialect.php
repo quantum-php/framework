@@ -107,6 +107,15 @@ class PgsqlDialect extends SchemaDialect
     }
 
     /**
+     * @inheritDoc
+     */
+    public function indexExistsSql(): ?string
+    {
+        // to_regclass() reads each name as the DROP INDEX statement will: quoted, through the search_path
+        return 'SELECT 1 FROM pg_index WHERE indrelid = to_regclass(quote_ident(?)) AND indexrelid = to_regclass(quote_ident(?))';
+    }
+
+    /**
      * PostgreSQL has no MODIFY: a changed column gets its type, NOT NULL and default each in an ALTER COLUMN of its own.
      * Unlike MySQL's MODIFY, it removes neither the default nor the identity of the column.
      */

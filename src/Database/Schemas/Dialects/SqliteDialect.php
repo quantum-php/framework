@@ -40,6 +40,14 @@ class SqliteDialect extends SchemaDialect
     }
 
     /**
+     * @inheritDoc
+     */
+    public function indexExistsSql(): ?string
+    {
+        return "SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = ? COLLATE NOCASE AND name = ? COLLATE NOCASE";
+    }
+
+    /**
      * SQLite increments only an INTEGER PRIMARY KEY column, declared in the column itself
      */
     protected function autoIncrementColumn(Column $column, ?string $action): string

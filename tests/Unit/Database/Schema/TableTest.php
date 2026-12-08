@@ -31,6 +31,9 @@ class TableTest extends TestCase
         $db->shouldReceive('inTransaction')->andReturn(false);
 
         $db->shouldReceive('transaction')->andReturnUsing(fn (callable $callback) => $callback());
+
+        // an index to drop is found on its table
+        $db->shouldReceive('query')->andReturn([['found' => 1]]);
     }
 
     public function testSetActionAndGetQuery(): void

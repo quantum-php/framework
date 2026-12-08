@@ -656,6 +656,53 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    #[DataProvider('databasesWithSchemaTransactions')]
+    public function testDropIndexRefusesAnIndexOfAnotherTable(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items', 'others']);
+
+        try {
+            Database::execute('CREATE TABLE items (slug VARCHAR(20))');
+            Database::execute('CREATE TABLE others (slug VARCHAR(20))');
+            Database::execute('CREATE UNIQUE INDEX items_slug ON items (slug)');
+
+            try {
+                $table = (new TableFactory())->get('others');
+                $table->addColumn('title', 'varchar', 255)->nullable();
+                $table->dropIndex('items_slug');
+                unset($table);
+                $this->fail('The index belongs to another table');
+            } catch (DatabaseException $e) {
+                $this->assertStringContainsString('`items_slug` not found', $e->getMessage());
+            }
+
+            $this->assertTrue($this->indexNameIsTaken('items_slug', 'slug'), 'the index is kept');
+            $this->assertSame(['slug'], Database::fetchColumns('others'), 'nothing ran');
+        } finally {
+            $this->dropQuotedTables($driver, ['items', 'others']);
+        }
+    }
+
+    public function testSqliteDropsAnIndexNamedInAnyCase(): void
+    {
+        $this->useDatabase('sqlite');
+        $this->dropQuotedTables('sqlite', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (slug VARCHAR(20))');
+            Database::execute('CREATE INDEX items_slug ON items (slug)');
+
+            $table = (new TableFactory())->get('ITEMS');
+            $table->dropIndex('Items_Slug');
+            unset($table);
+
+            $this->assertFalse($this->indexNameIsTaken('items_slug', 'slug'));
+        } finally {
+            $this->dropQuotedTables('sqlite', ['items']);
+        }
+    }
+
     #[DataProvider('tableChanges')]
     public function testChangeAnExistingTable(string $driver, string $change): void
     {
