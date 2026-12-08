@@ -376,13 +376,20 @@ class Table
             return;
         }
 
-        $renamedTo = array_map(fn (array $entry): string => strtolower((string) $entry['column']->get(Column::NEW_NAME)), $this->columns);
+        // names the migration has given to columns so far: their indexes are looked up before it runs,
+        // so such a name would find the indexes of the column that had it before
+        $givenNames = [];
 
         foreach ($this->columns as $entry) {
-            $name = (string) $entry['column']->get(Column::NAME);
+            $name = strtolower((string) $entry['column']->get(Column::NAME));
 
-            // a name a rename gave to a column still belongs to another one here, whose indexes must stay
-            if ($entry['action'] !== Column::DROP || in_array(strtolower($name), $renamedTo, true)) {
+            if ($entry['action'] === Column::ADD) {
+                $givenNames[] = $name;
+            } elseif ($entry['action'] === Column::RENAME) {
+                $givenNames[] = strtolower((string) $entry['column']->get(Column::NEW_NAME));
+            }
+
+            if ($entry['action'] !== Column::DROP || in_array($name, $givenNames, true)) {
                 continue;
             }
 
