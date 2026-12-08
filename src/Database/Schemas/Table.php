@@ -401,9 +401,14 @@ class Table
             $index = new Index($type, [$column], $name ?? $this->defaultIndexName($type, [$column]));
 
             // the same key asked for twice is one index: a second one with the same name would fail
-            if (!in_array($index, $this->indexes)) {
-                $this->indexes[] = $index;
+            foreach ($this->indexes as $existing) {
+                // compared strictly, so the names '1' and '01' stay two
+                if ([$existing->getType(), $existing->getColumns(), $existing->getName()] === [$type, [$column], $index->getName()]) {
+                    return;
+                }
             }
+
+            $this->indexes[] = $index;
 
             return;
         }

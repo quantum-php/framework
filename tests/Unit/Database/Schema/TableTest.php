@@ -764,6 +764,16 @@ class TableTest extends TestCase
         );
     }
 
+    public function testIndexNamesAreComparedStrictly(): void
+    {
+        $table = new Table('users');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex('email', Key::INDEX, '1');
+        $table->addIndex('email', Key::INDEX, '01');
+
+        $this->assertSame(['1', '01'], array_map(fn ($index) => $index->getName(), $table->getIndexes()));
+    }
+
     public function testSameColumnWithTwoGivenNamesIsTwoIndexes(): void
     {
         $table = new Table('users');
