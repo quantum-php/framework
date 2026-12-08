@@ -142,11 +142,17 @@ abstract class SchemaDialect implements SchemaDialectInterface
 
     /**
      * Builds the CHECK that keeps an enum column to its values, for a database without an ENUM type
+     * @throws DatabaseException
      */
     protected function checkSql(Column $column): ?string
     {
         if (!$this->isEnum($column)) {
             return null;
+        }
+
+        // CHECK (... IN ()) would reject every value
+        if (empty($column->get(Column::CONSTRAINT))) {
+            throw DatabaseException::methodNotSupported('enum without values', static::class);
         }
 
         return 'CHECK (' . $this->quote((string) $column->get(Column::NAME)) . ' IN (' . $this->part($column->get(Column::CONSTRAINT)) . '))';

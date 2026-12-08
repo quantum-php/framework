@@ -334,6 +334,29 @@ class TableTest extends TestCase
         ];
     }
 
+    #[DataProvider('enumWithoutValuesProvider')]
+    public function testEnumWithoutValuesThrows(string $dialect, mixed $values): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('enum without values');
+
+        $table = new Table('posts', new $dialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('status', Type::ENUM, $values);
+
+        unset($table);
+    }
+
+    public static function enumWithoutValuesProvider(): array
+    {
+        return [
+            'sqlite, none' => [SqliteDialect::class, null],
+            'sqlite, empty' => [SqliteDialect::class, []],
+            'pgsql, none' => [PgsqlDialect::class, null],
+            'pgsql, empty' => [PgsqlDialect::class, []],
+        ];
+    }
+
     public function testModifyColumnToEnumThrowsOnPgsql(): void
     {
         $this->expectException(DatabaseException::class);
