@@ -9,8 +9,8 @@ use Quantum\Database\Factories\TableFactory;
 use Quantum\Database\Schemas\Table;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Database\Database;
-use Quantum\Di\Di;
 use Quantum\Config\Setup;
+use Quantum\Di\Di;
 use Mockery;
 
 // overloading Table replaces the class for the whole process, so each test runs in its own

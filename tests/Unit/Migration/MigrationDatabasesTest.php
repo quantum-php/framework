@@ -4,8 +4,8 @@ namespace Quantum\Tests\Unit\Migration;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Database\Exceptions\DatabaseException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Database\Factories\TableFactory;
 use Quantum\Migration\MigrationManager;
 use Quantum\Migration\MigrationTable;
