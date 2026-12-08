@@ -69,7 +69,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
 
         // indexes are dropped first, so a column they use can be changed and a dropped name used again
         return [
-            ...array_map(fn (string $name): string => $this->dropIndexSql($table, $name), $table->getDroppedIndexes()),
+            ...$this->dropIndexStatements($table),
             ...$this->alterTableStatements($table, $changes),
             ...$this->indexStatements($table),
         ];
@@ -223,11 +223,12 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
-     * Builds the statement that drops an index
+     * Builds the statements that drop indexes
+     * @return array<int, string>
      */
-    protected function dropIndexSql(Table $table, string $name): string
+    protected function dropIndexStatements(Table $table): array
     {
-        return 'DROP INDEX ' . $this->quote($name) . ';';
+        return array_map(fn (string $name): string => 'DROP INDEX ' . $this->quote($name) . ';', $table->getDroppedIndexes());
     }
 
     /**

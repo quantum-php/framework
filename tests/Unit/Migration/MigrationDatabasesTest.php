@@ -610,6 +610,52 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    public function testMysqlKeepsAnIndexWhenItsReplacementFails(): void
+    {
+        $this->useDatabase('mysql');
+        $this->dropQuotedTables('mysql', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (name VARCHAR(20), KEY items_name_index (name))');
+            Database::execute("INSERT INTO items (name) VALUES ('a'), ('a')");
+
+            try {
+                $table = (new TableFactory())->get('items');
+                $table->dropIndex('items_name_index');
+                $table->addIndex('name', Key::UNIQUE);
+                unset($table);
+                $this->fail('A unique index over duplicates cannot be built');
+            } catch (DatabaseException $e) {
+                $this->assertStringContainsString('Duplicate entry', $e->getMessage());
+            }
+
+            $this->assertTrue($this->indexNameIsTaken('items_name_index', 'name'));
+        } finally {
+            $this->dropQuotedTables('mysql', ['items']);
+        }
+    }
+
+    public function testMysqlReplacesTheIndexOfAForeignKeyColumn(): void
+    {
+        $this->useDatabase('mysql');
+        $this->dropQuotedTables('mysql', ['items', 'parents']);
+
+        try {
+            Database::execute('CREATE TABLE parents (id INTEGER PRIMARY KEY)');
+            Database::execute('CREATE TABLE items (parent_id INTEGER, KEY old_index (parent_id), FOREIGN KEY (parent_id) REFERENCES parents (id))');
+
+            $table = (new TableFactory())->get('items');
+            $table->dropIndex('old_index');
+            $table->addIndex('parent_id', Key::INDEX, 'new_index');
+            unset($table);
+
+            $this->assertTrue($this->indexNameIsTaken('new_index', 'parent_id'));
+            $this->assertFalse($this->indexNameIsTaken('old_index', 'parent_id'));
+        } finally {
+            $this->dropQuotedTables('mysql', ['items', 'parents']);
+        }
+    }
+
     #[DataProvider('tableChanges')]
     public function testChangeAnExistingTable(string $driver, string $change): void
     {

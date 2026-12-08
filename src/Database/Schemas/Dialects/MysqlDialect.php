@@ -81,10 +81,22 @@ class MysqlDialect extends SchemaDialect
     }
 
     /**
-     * MySQL drops an index through its table
+     * MySQL drops an index in the ALTER TABLE of the other changes, see alterTableStatements()
      */
-    protected function dropIndexSql(Table $table, string $name): string
+    protected function dropIndexStatements(Table $table): array
     {
-        return 'ALTER TABLE ' . $this->quote($table->getName()) . ' DROP INDEX ' . $this->quote($name) . ';';
+        return [];
+    }
+
+    /**
+     * MySQL commits every statement on its own, so the drops go into one with the other changes:
+     * when a change fails, the indexes are still there
+     * @inheritDoc
+     */
+    protected function alterTableStatements(Table $table, array $changes): array
+    {
+        $drops = array_map(fn (string $name): string => 'DROP INDEX ' . $this->quote($name), $table->getDroppedIndexes());
+
+        return parent::alterTableStatements($table, [...$drops, ...$changes]);
     }
 }

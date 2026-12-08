@@ -616,14 +616,27 @@ class TableTest extends TestCase
 
     public function testIndexesAreDroppedBeforeTheTableChanges(): void
     {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('slug', Type::VARCHAR, 255)->unique();
+        $table->dropIndex('posts_title_index');
+
+        $this->assertSame([
+            'DROP INDEX "posts_title_index";',
+            'ALTER TABLE "posts" ADD COLUMN "slug" VARCHAR(255) NOT NULL;',
+            'CREATE UNIQUE INDEX "posts_slug_unique" ON "posts" ("slug");',
+        ], $table->getStatements());
+    }
+
+    public function testMysqlDropsIndexesInTheSameStatement(): void
+    {
         $table = new Table('posts');
         $table->setAction(TableAction::ALTER);
         $table->addColumn('slug', Type::VARCHAR, 255)->unique();
         $table->dropIndex('posts_title_index');
 
         $this->assertSame([
-            'ALTER TABLE `posts` DROP INDEX `posts_title_index`;',
-            'ALTER TABLE `posts` ADD COLUMN `slug` VARCHAR(255) NOT NULL, ADD UNIQUE `posts_slug_unique` (`slug`);',
+            'ALTER TABLE `posts` DROP INDEX `posts_title_index`, ADD COLUMN `slug` VARCHAR(255) NOT NULL, ADD UNIQUE `posts_slug_unique` (`slug`);',
         ], $table->getStatements());
     }
 
