@@ -235,6 +235,24 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    public function testPgsqlFindsATableInALaterSchemaOfTheSearchPath(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        try {
+            Database::execute('CREATE SCHEMA IF NOT EXISTS ahead');
+            Database::execute('CREATE TABLE public.items (id INTEGER)');
+            Database::execute('SET search_path TO ahead, public');
+
+            $this->assertTrue((new TableFactory())->checkTableExists('items'));
+        } finally {
+            Database::execute('SET search_path TO public');
+            Database::execute('DROP SCHEMA IF EXISTS ahead');
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
     #[DataProvider('databases')]
     public function testLookupFindsOnlyTables(string $driver): void
     {

@@ -77,7 +77,8 @@ class PgsqlDialect extends SchemaDialect
      */
     public function tableExistsSql(): string
     {
-        return "SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = ? AND table_type = 'BASE TABLE'";
+        // every schema of the search_path, as for a name written without a schema
+        return "SELECT 1 FROM information_schema.tables WHERE table_schema = ANY (current_schemas(false)) AND table_name = ? AND table_type = 'BASE TABLE'";
     }
 
     /**
