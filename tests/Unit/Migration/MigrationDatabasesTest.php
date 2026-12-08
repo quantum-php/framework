@@ -668,6 +668,31 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    public function testPgsqlModifyKeepsAHandWrittenCheck(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (views INT NOT NULL CHECK (views >= 0))');
+
+            $table = (new TableFactory())->get('items');
+            $table->modifyColumn('views', 'bigint');
+            unset($table);
+
+            try {
+                Database::execute('INSERT INTO items (views) VALUES (-1)');
+                $this->fail('The hand-written check is dropped');
+            } catch (DatabaseException) {
+                // kept, as it should be
+            }
+
+            $this->assertSame([], Database::query('SELECT views FROM items'));
+        } finally {
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
     public function testPgsqlEnumGetsANewValue(): void
     {
         $this->useDatabase('pgsql');

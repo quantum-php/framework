@@ -60,9 +60,10 @@ interface SchemaDialectInterface
     public function columnIndexesSql(): ?string;
 
     /**
-     * Builds the query that finds the names (`name`) of the CHECK constraints on a column alone, given the table and
-     * the column as parameters, so a modified column loses the check of what it was. Null when the schema builder
-     * writes no checks the database keeps through a change of the column
+     * Builds the query that finds the names (`name`) of the CHECK constraints the schema builder wrote on a column for an
+     * enum, given the table and the column as parameters, so a modified column loses the check of what it was. Checks
+     * written by hand are not found. Null when the schema builder writes no checks the database keeps through a change
+     * of the column
      */
     public function columnChecksSql(): ?string;
 

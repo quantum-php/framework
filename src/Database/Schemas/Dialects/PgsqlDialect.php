@@ -118,9 +118,10 @@ class PgsqlDialect extends SchemaDialect
      */
     public function columnChecksSql(): ?string
     {
-        // the checks over this column alone: a check over several columns stays
+        // the enum check on this column alone, by its enum_ name (see checkSql()): a check written by hand stays
         return 'SELECT c.conname AS name FROM pg_constraint c JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] '
-            . "WHERE c.conrelid = to_regclass(quote_ident(?)) AND c.contype = 'c' AND cardinality(c.conkey) = 1 AND a.attname = ?";
+            . "WHERE c.conrelid = to_regclass(quote_ident(?)) AND c.contype = 'c' AND cardinality(c.conkey) = 1 AND a.attname = ? "
+            . "AND c.conname LIKE 'enum\\_%'";
     }
 
     /**

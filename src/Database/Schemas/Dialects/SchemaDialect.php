@@ -141,7 +141,8 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
-     * Builds the CHECK that keeps an enum column to its values, for a database without an ENUM type
+     * Builds the CHECK that keeps an enum column to its values, for a database without an ENUM type.
+     * It is named enum_<column>, so a change of the column can tell it from a check written by hand
      * @throws DatabaseException
      */
     protected function checkSql(Column $column): ?string
@@ -155,7 +156,9 @@ abstract class SchemaDialect implements SchemaDialectInterface
             throw DatabaseException::methodNotSupported('enum without values', static::class);
         }
 
-        return 'CHECK (' . $this->quote((string) $column->get(Column::NAME)) . ' IN (' . $this->part($column->get(Column::CONSTRAINT)) . '))';
+        $name = (string) $column->get(Column::NAME);
+
+        return 'CONSTRAINT ' . $this->quote('enum_' . $name) . ' CHECK (' . $this->quote($name) . ' IN (' . $this->part($column->get(Column::CONSTRAINT)) . '))';
     }
 
     /**
