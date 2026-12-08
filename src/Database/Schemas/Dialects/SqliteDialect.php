@@ -35,7 +35,9 @@ class SqliteDialect extends SchemaDialect
      */
     public function tableExistsSql(): string
     {
-        return "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE";
+        // temporary tables are listed apart from the others
+        return 'SELECT 1 FROM (SELECT type, name FROM sqlite_master UNION ALL SELECT type, name FROM sqlite_temp_master) '
+            . "WHERE type = 'table' AND name = ? COLLATE NOCASE";
     }
 
     /**
