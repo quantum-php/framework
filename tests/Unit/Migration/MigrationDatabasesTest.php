@@ -11,6 +11,7 @@ use Quantum\Migration\MigrationManager;
 use Quantum\Migration\MigrationTable;
 use Quantum\Database\Schemas\Table;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Database\Enums\Type;
 use Quantum\Database\Enums\Key;
 use Quantum\Database\Database;
 use Quantum\Config\Setup;
@@ -604,6 +605,40 @@ class MigrationDatabasesTest extends AppTestCase
             Database::execute('INSERT INTO items (id) VALUES (1)');
 
             $this->assertSame([['name' => "O'Brien", 'folder' => 'C:\\temp\\']], Database::query('SELECT name, folder FROM items'));
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    #[DataProvider('databases')]
+    public function testEnumTakesOnlyItsValues(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('id', 'integer');
+            $table->addColumn('status', Type::ENUM, ['draft', 'live'])->default('draft');
+            unset($table);
+
+            $table = (new TableFactory())->get('items');
+            $table->addColumn('kind', 'enum', ['post', 'page'])->default('post');
+            unset($table);
+
+            Database::execute("INSERT INTO items (id, status, kind) VALUES (1, 'live', 'page')");
+            Database::execute('INSERT INTO items (id) VALUES (2)');
+
+            foreach (["INSERT INTO items (id, status) VALUES (3, 'gone')", "INSERT INTO items (id, kind) VALUES (3, 'gone')"] as $sql) {
+                try {
+                    Database::execute($sql);
+                    $this->fail('A value outside the enum is stored: ' . $sql);
+                } catch (DatabaseException) {
+                    // rejected, as it should be
+                }
+            }
+
+            $this->assertSame([['status' => 'live', 'kind' => 'page'], ['status' => 'draft', 'kind' => 'post']], Database::query('SELECT status, kind FROM items ORDER BY id'));
         } finally {
             $this->dropQuotedTables($driver, ['items']);
         }

@@ -79,6 +79,14 @@ class MysqlDialect extends SchemaDialect
     }
 
     /**
+     * MySQL has an ENUM type, which keeps the column to its values itself
+     */
+    protected function checkSql(Column $column): ?string
+    {
+        return null;
+    }
+
+    /**
      * MySQL writes a type with its attribute, such as UNSIGNED
      */
     protected function nativeType(Column $column): string

@@ -77,9 +77,11 @@ class SqliteDialect extends SchemaDialect
         return match ($type) {
             Type::BINARY, Type::VARBINARY, Type::BLOB => 'BLOB',
             Type::JSON => 'TEXT',
+            // with a CHECK on its values, see checkSql()
+            Type::ENUM => 'VARCHAR(255)',
             Type::TINYINT, Type::SMALLINT, Type::MEDIUMINT, Type::INT, Type::BIGINT, Type::DECIMAL, Type::FLOAT, Type::DOUBLE,
-            Type::BOOL, Type::CHAR, Type::VARCHAR, Type::TINYTEXT, Type::TEXT, Type::MEDIUMTEXT, Type::LONGTEXT, Type::ENUM,
-            Type::DATE, Type::DATETIME, Type::TIME, Type::TIMESTAMP, Type::YEAR, Type::GEOMETRY => $this->nativeType($column),
+            Type::BOOL, Type::CHAR, Type::VARCHAR, Type::TINYTEXT, Type::TEXT, Type::MEDIUMTEXT, Type::LONGTEXT, Type::DATE,
+            Type::DATETIME, Type::TIME, Type::TIMESTAMP, Type::YEAR, Type::GEOMETRY => $this->nativeType($column),
         };
     }
 

@@ -282,7 +282,7 @@ class TableTest extends TestCase
                 . '`c_mediumtext` MEDIUMTEXT NOT NULL, `c_longtext` LONGTEXT NOT NULL, `c_binary` BLOB NOT NULL, '
                 . '`c_varbinary` BLOB NOT NULL, `c_blob` BLOB NOT NULL, `c_date` DATE NOT NULL, `c_time` TIME NOT NULL, '
                 . '`c_datetime` DATETIME NOT NULL, `c_timestamp` TIMESTAMP NOT NULL, `c_year` YEAR NOT NULL, `c_json` TEXT NOT NULL, '
-                . "`c_enum` ENUM('a', 'b') NOT NULL, `c_geometry` GEOMETRY NOT NULL, `c_integer` INTEGER(11) NOT NULL, `c_jsonb` JSONB NOT NULL);"],
+                . "`c_enum` VARCHAR(255) NOT NULL CHECK (`c_enum` IN ('a', 'b')), `c_geometry` GEOMETRY NOT NULL, `c_integer` INTEGER(11) NOT NULL, `c_jsonb` JSONB NOT NULL);"],
             'pgsql' => [PgsqlDialect::class, 'CREATE TABLE "types" ("c_tinyint" SMALLINT NOT NULL, "c_smallint" SMALLINT NOT NULL, '
                 . '"c_mediumint" INTEGER NOT NULL, "c_int" INT NOT NULL, "c_bigint" BIGINT NOT NULL, '
                 . '"c_decimal" DECIMAL(10,2) NOT NULL, "c_float" FLOAT NOT NULL, "c_double" DOUBLE PRECISION NOT NULL, "c_bool" BOOLEAN NOT NULL, '
@@ -290,7 +290,7 @@ class TableTest extends TestCase
                 . '"c_mediumtext" TEXT NOT NULL, "c_longtext" TEXT NOT NULL, "c_binary" BYTEA NOT NULL, '
                 . '"c_varbinary" BYTEA NOT NULL, "c_blob" BYTEA NOT NULL, "c_date" DATE NOT NULL, "c_time" TIME NOT NULL, '
                 . '"c_datetime" TIMESTAMP NOT NULL, "c_timestamp" TIMESTAMP NOT NULL, "c_year" SMALLINT NOT NULL, "c_json" JSON NOT NULL, '
-                . "\"c_enum\" ENUM('a', 'b') NOT NULL, \"c_geometry\" GEOMETRY NOT NULL, \"c_integer\" INTEGER NOT NULL, \"c_jsonb\" JSONB NOT NULL);"],
+                . "\"c_enum\" VARCHAR(255) NOT NULL CHECK (\"c_enum\" IN ('a', 'b')), \"c_geometry\" GEOMETRY NOT NULL, \"c_integer\" INTEGER NOT NULL, \"c_jsonb\" JSONB NOT NULL);"],
         ];
     }
 
@@ -314,6 +314,36 @@ class TableTest extends TestCase
         $table->addColumn('active', Type::BOOL, 1);
 
         $this->assertEquals('CREATE TABLE "test" ("active" BOOLEAN NOT NULL);', $table->getSql());
+    }
+
+    #[DataProvider('enumColumnProvider')]
+    public function testEnumIsAVarcharWithACheck(string $dialect, string $expectedSql): void
+    {
+        $table = new Table('posts', new $dialect());
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('status', Type::ENUM, ['draft', "it's"])->default('draft');
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function enumColumnProvider(): array
+    {
+        return [
+            'sqlite' => [SqliteDialect::class, "ALTER TABLE `posts` ADD COLUMN `status` VARCHAR(255) NOT NULL DEFAULT 'draft' CHECK (`status` IN ('draft', 'it''s'));"],
+            'pgsql' => [PgsqlDialect::class, "ALTER TABLE \"posts\" ADD COLUMN \"status\" VARCHAR(255) NOT NULL DEFAULT 'draft' CHECK (\"status\" IN ('draft', 'it''s'));"],
+        ];
+    }
+
+    public function testModifyColumnToEnumThrowsOnPgsql(): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('modifyColumn() with enum');
+
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->modifyColumn('status', Type::ENUM, ['draft', 'live']);
+
+        unset($table);
     }
 
     public function testRenameTableOnPgsql(): void

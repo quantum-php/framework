@@ -136,7 +136,28 @@ abstract class SchemaDialect implements SchemaDialectInterface
             $this->part($this->quoteIfSet($column->get(Column::NEW_NAME)), ' TO ') .
             $this->typeSql($column) .
             $this->part($column->get(Column::NULLABLE, $action), ' ') .
-            $this->part($this->defaultSql($column), ' DEFAULT ');
+            $this->part($this->defaultSql($column), ' DEFAULT ') .
+            $this->part($this->checkSql($column), ' ');
+    }
+
+    /**
+     * Builds the CHECK that keeps an enum column to its values, for a database without an ENUM type
+     */
+    protected function checkSql(Column $column): ?string
+    {
+        if (!$this->isEnum($column)) {
+            return null;
+        }
+
+        return 'CHECK (' . $this->quote((string) $column->get(Column::NAME)) . ' IN (' . $this->part($column->get(Column::CONSTRAINT)) . '))';
+    }
+
+    /**
+     * Tells whether the column is an enum
+     */
+    protected function isEnum(Column $column): bool
+    {
+        return Type::tryFrom(strtolower((string) $column->get(Column::TYPE))) === Type::ENUM;
     }
 
     /**

@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace Quantum\Database\Schemas\Dialects;
 
+use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Schemas\Table;
 use Quantum\Database\Enums\Type;
@@ -119,6 +120,11 @@ class PgsqlDialect extends SchemaDialect
             return parent::changedColumnSql($column, $action);
         }
 
+        // ALTER COLUMN takes no CHECK, and the column's current one would stay
+        if ($this->isEnum($column)) {
+            throw DatabaseException::methodNotSupported('modifyColumn() with enum', static::class);
+        }
+
         $alter = 'ALTER COLUMN ' . $this->quote((string) $column->get(Column::NAME));
         $changes = [
             $alter . ' TYPE' . $this->typeSql($column),
@@ -158,7 +164,9 @@ class PgsqlDialect extends SchemaDialect
             Type::TINYTEXT, Type::TEXT, Type::MEDIUMTEXT, Type::LONGTEXT => 'TEXT',
             Type::BINARY, Type::VARBINARY, Type::BLOB => 'BYTEA',
             Type::DATETIME => 'TIMESTAMP',
-            Type::DECIMAL, Type::CHAR, Type::VARCHAR, Type::ENUM, Type::DATE, Type::TIME, Type::TIMESTAMP, Type::JSON,
+            // with a CHECK on its values, see checkSql()
+            Type::ENUM => 'VARCHAR(255)',
+            Type::DECIMAL, Type::CHAR, Type::VARCHAR, Type::DATE, Type::TIME, Type::TIMESTAMP, Type::JSON,
             Type::GEOMETRY => $this->nativeType($column),
         };
     }
