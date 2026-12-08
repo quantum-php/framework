@@ -187,7 +187,10 @@ class PgsqlDialect extends SchemaDialect
             $comment = $entry['column']->get(Column::COMMENT);
 
             if ($comment !== null) {
-                $statements[] = 'COMMENT ON COLUMN ' . $this->quote($table->getName()) . '.' . $this->quote($entry['column']->get(Column::NAME))
+                // the comments run after the changes, so a renamed column has its new name by then
+                $name = $entry['column']->get($entry['action'] === Column::RENAME ? Column::NEW_NAME : Column::NAME);
+
+                $statements[] = 'COMMENT ON COLUMN ' . $this->quote($table->getName()) . '.' . $this->quote($name)
                     . ' IS ' . $this->quoteValue($comment) . ';';
             }
         }

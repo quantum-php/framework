@@ -676,6 +676,19 @@ class TableTest extends TestCase
         ], $table->getStatements());
     }
 
+    public function testCommentOnARenamedColumnOnPgsql(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->renameColumn('body', 'content');
+        $table->comment('The text');
+
+        $this->assertSame([
+            'ALTER TABLE "posts" RENAME COLUMN "body" TO "content";',
+            'COMMENT ON COLUMN "posts"."content" IS \'The text\';',
+        ], $table->getStatements());
+    }
+
     public function testAddRenameAndDropColumnOnPgsql(): void
     {
         $table = new Table('posts', new PgsqlDialect());

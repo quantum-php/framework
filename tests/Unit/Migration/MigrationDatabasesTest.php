@@ -485,6 +485,25 @@ class MigrationDatabasesTest extends AppTestCase
         return $cases;
     }
 
+    public function testPgsqlCommentsARenamedColumn(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (body TEXT)');
+
+            $table = (new TableFactory())->get('items');
+            $table->renameColumn('body', 'content');
+            $table->comment('The text');
+            unset($table);
+
+            $this->assertSame([['comment' => 'The text']], Database::query("SELECT col_description('items'::regclass, 1) AS comment"));
+        } finally {
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
     public function testPgsqlModifyKeepsTheDefault(): void
     {
         $this->useDatabase('pgsql');
