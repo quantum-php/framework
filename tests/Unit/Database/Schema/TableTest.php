@@ -5,6 +5,7 @@ namespace Quantum\Tests\Unit\Database\Schema;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use Quantum\Database\Schemas\Dialects\SqliteDialect;
+use Quantum\Database\Schemas\Dialects\MysqlDialect;
 use Quantum\Database\Schemas\Dialects\PgsqlDialect;
 use Quantum\Database\Exceptions\DatabaseException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -26,6 +27,13 @@ class TableTest extends TestCase
         $db = Mockery::mock('overload:Quantum\Database\Database');
 
         $db->shouldReceive('execute')->andReturn(true);
+
+        $db->shouldReceive('inTransaction')->andReturn(false);
+
+        $db->shouldReceive('transaction')->andReturnUsing(fn (callable $callback) => $callback());
+
+        // an index to drop is found on its table
+        $db->shouldReceive('query')->andReturn([['found' => 1]]);
     }
 
     public function testSetActionAndGetQuery(): void
@@ -306,7 +314,7 @@ class TableTest extends TestCase
         $table->addColumn('username', Type::INT, 11)->unique();
         $table->addColumn('email', Type::INT, 11)->unique();
 
-        $expectedSql = 'CREATE TABLE `test` (`profile_id` INT(11) NOT NULL, `username` INT(11) NOT NULL, `email` INT(11) NOT NULL, INDEX (`profile_id`), UNIQUE (`username`), UNIQUE (`email`));';
+        $expectedSql = 'CREATE TABLE `test` (`profile_id` INT(11) NOT NULL, `username` INT(11) NOT NULL, `email` INT(11) NOT NULL, INDEX `test_profile_id_index` (`profile_id`), UNIQUE `test_username_unique` (`username`), UNIQUE `test_email_unique` (`email`));';
 
         $this->assertEquals($expectedSql, $table->getSql());
     }
@@ -373,7 +381,7 @@ class TableTest extends TestCase
         $table->setAction(TableAction::ALTER);
         $table->addIndex('name', Key::INDEX);
 
-        $expectedSql = 'ALTER TABLE `test` ADD INDEX (`name`);';
+        $expectedSql = 'ALTER TABLE `test` ADD INDEX `test_name_index` (`name`);';
 
         $this->assertEquals($expectedSql, $table->getSql());
     }
@@ -444,6 +452,463 @@ class TableTest extends TestCase
         $expectedSql = 'ALTER TABLE `test` DROP INDEX `idx_name`;';
 
         $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    #[DataProvider('keyMethodProvider')]
+    public function testKeyMethodsAddAKeyOfTheirType(string $method, Key $key, ?string $name): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('title', Type::VARCHAR, 255)->{$method}(...($name === null ? [] : [$name]));
+
+        $index = $table->getIndexes()[0];
+
+        $this->assertSame([$key, ['title'], $name], [$index->getType(), $index->getColumns(), $index->getName()]);
+    }
+
+    public static function keyMethodProvider(): array
+    {
+        return [
+            'primary' => ['primary', Key::PRIMARY, null],
+            'index' => ['index', Key::INDEX, 'idx_title'],
+            'unique' => ['unique', Key::UNIQUE, 'idx_unique_title'],
+            'fulltext' => ['fulltext', Key::FULLTEXT, 'idx_fulltext_title'],
+            'spatial' => ['spatial', Key::SPATIAL, 'idx_spatial_title'],
+        ];
+    }
+
+    public function testAutoIncrementMakesThePrimaryKeyOnce(): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT, 11)->primary()->autoIncrement();
+
+        $this->assertCount(1, $table->getIndexes());
+        $this->assertSame(['id'], $table->getIndexes()[0]->getColumns());
+    }
+
+    public function testColumnKeepsSeveralKeys(): void
+    {
+        $table = new Table('users');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('email', Type::VARCHAR, 255)->unique('idx_email_unique')->index('idx_email');
+
+        $expectedSql = 'CREATE TABLE `users` (`email` VARCHAR(255) NOT NULL, '
+            . 'INDEX `idx_email` (`email`), UNIQUE `idx_email_unique` (`email`));';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testGetIndexesGivesTheKeysOfTheColumns(): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('post_id', Type::INT, 11)->primary();
+        $table->addColumn('tag_id', Type::INT, 11)->primary();
+        $table->addColumn('slug', Type::VARCHAR, 255)->unique('idx_slug');
+        $table->addColumn('title', Type::VARCHAR, 255)->index();
+
+        $indexes = $table->getIndexes();
+
+        $this->assertCount(3, $indexes);
+        $this->assertSame([Key::PRIMARY, ['post_id', 'tag_id'], null], [$indexes[0]->getType(), $indexes[0]->getColumns(), $indexes[0]->getName()]);
+        $this->assertSame([Key::UNIQUE, ['slug'], 'idx_slug'], [$indexes[1]->getType(), $indexes[1]->getColumns(), $indexes[1]->getName()]);
+        $this->assertSame([Key::INDEX, ['title'], 'test_title_index'], [$indexes[2]->getType(), $indexes[2]->getColumns(), $indexes[2]->getName()]);
+    }
+
+    public function testGetIndexesIsEmptyWithoutKeys(): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('title', Type::VARCHAR, 255);
+
+        $this->assertSame([], $table->getIndexes());
+    }
+
+    #[DataProvider('dialectProvider')]
+    public function testDefaultIndexNameIsTheSameOnEveryDatabase(string $dialectClass): void
+    {
+        $table = new Table('posts', new $dialectClass());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('user_uuid', Type::CHAR, 36)->index();
+
+        $this->assertStringContainsString('posts_user_uuid_index', $table->getSql());
+    }
+
+    public static function dialectProvider(): array
+    {
+        return [
+            'mysql' => [MysqlDialect::class],
+            'sqlite' => [SqliteDialect::class],
+            'pgsql' => [PgsqlDialect::class],
+        ];
+    }
+
+    public function testLongDefaultIndexNameIsShortenedTo63Bytes(): void
+    {
+        $table = new Table('customer_subscription_billing_events');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('external_reference_id', Type::VARCHAR, 64)->unique();
+
+        $fullName = 'customer_subscription_billing_events_external_reference_id_unique';
+        $name = (string) $table->getIndexes()[0]->getName();
+
+        $this->assertSame(63, strlen($name));
+        $this->assertSame(substr($fullName, 0, 54) . '_' . substr(sha1($fullName), 0, 8), $name);
+    }
+
+    public function testGivenIndexNameIsKeptAsItIs(): void
+    {
+        $name = 'a_given_index_name_that_is_longer_than_sixty_three_bytes_on_purpose';
+
+        $table = new Table('test');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('title', Type::VARCHAR, 255)->index($name);
+
+        $this->assertSame($name, $table->getIndexes()[0]->getName());
+    }
+
+    #[DataProvider('addIndexInAChangedTableProvider')]
+    public function testAddIndexInAChangedTableIsAStatementOfItsOwn(string $dialectClass, string $expectedSql): void
+    {
+        $table = new Table('posts', new $dialectClass());
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex('title', Key::UNIQUE);
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function addIndexInAChangedTableProvider(): array
+    {
+        return [
+            'sqlite' => [SqliteDialect::class, 'CREATE UNIQUE INDEX `posts_title_unique` ON `posts` (`title`);'],
+            'pgsql' => [PgsqlDialect::class, 'CREATE UNIQUE INDEX "posts_title_unique" ON "posts" ("title");'],
+        ];
+    }
+
+    public function testNewColumnWithAnIndexOnPgsql(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('slug', Type::VARCHAR, 255)->index();
+
+        $this->assertSame([
+            'ALTER TABLE "posts" ADD COLUMN "slug" VARCHAR(255) NOT NULL;',
+            'CREATE INDEX "posts_slug_index" ON "posts" ("slug");',
+        ], $table->getStatements());
+    }
+
+    #[DataProvider('dropIndexProvider')]
+    public function testDropIndexOnEveryDatabase(string $dialectClass, string $expectedSql): void
+    {
+        $table = new Table('posts', new $dialectClass());
+        $table->setAction(TableAction::ALTER);
+        $table->dropIndex('posts_title_unique');
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function dropIndexProvider(): array
+    {
+        return [
+            'mysql' => [MysqlDialect::class, 'ALTER TABLE `posts` DROP INDEX `posts_title_unique`;'],
+            'sqlite' => [SqliteDialect::class, 'DROP INDEX `posts_title_unique`;'],
+            'pgsql' => [PgsqlDialect::class, 'DROP INDEX "posts_title_unique";'],
+        ];
+    }
+
+    public function testIndexesAreDroppedBeforeTheTableChanges(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('slug', Type::VARCHAR, 255)->unique();
+        $table->dropIndex('posts_title_index');
+
+        $this->assertSame([
+            'DROP INDEX "posts_title_index";',
+            'ALTER TABLE "posts" ADD COLUMN "slug" VARCHAR(255) NOT NULL;',
+            'CREATE UNIQUE INDEX "posts_slug_unique" ON "posts" ("slug");',
+        ], $table->getStatements());
+    }
+
+    public function testMysqlDropsIndexesInTheSameStatement(): void
+    {
+        $table = new Table('posts');
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('slug', Type::VARCHAR, 255)->unique();
+        $table->dropIndex('posts_title_index');
+
+        $this->assertSame([
+            'ALTER TABLE `posts` DROP INDEX `posts_title_index`, ADD COLUMN `slug` VARCHAR(255) NOT NULL, ADD UNIQUE `posts_slug_unique` (`slug`);',
+        ], $table->getStatements());
+    }
+
+    public function testModifyColumnOnPgsql(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->modifyColumn('title', Type::VARCHAR, 500)->default('none');
+
+        $expectedSql = 'ALTER TABLE "posts" ALTER COLUMN "title" TYPE VARCHAR(500), '
+            . 'ALTER COLUMN "title" SET NOT NULL, ALTER COLUMN "title" SET DEFAULT \'none\';';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testModifyColumnOnPgsqlDropsOnlyNotNull(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->modifyColumn('views', 'bigint')->nullable();
+
+        $expectedSql = 'ALTER TABLE "posts" ALTER COLUMN "views" TYPE BIGINT, '
+            . 'ALTER COLUMN "views" DROP NOT NULL;';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testModifyColumnOnPgsqlKeepsTheIdentityWithAutoIncrement(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->modifyColumn('id', 'bigint');
+        $table->autoIncrement();
+
+        $expectedSql = 'ALTER TABLE "posts" ALTER COLUMN "id" TYPE BIGINT, ALTER COLUMN "id" SET NOT NULL;';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public function testModifyColumnOnPgsqlWithAnUnquotedDefaultAndAComment(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->modifyColumn('created_at', Type::TIMESTAMP)->default('CURRENT_TIMESTAMP', false)->comment('Set on insert');
+
+        $this->assertSame([
+            'ALTER TABLE "posts" ALTER COLUMN "created_at" TYPE TIMESTAMP, '
+                . 'ALTER COLUMN "created_at" SET NOT NULL, ALTER COLUMN "created_at" SET DEFAULT CURRENT_TIMESTAMP;',
+            'COMMENT ON COLUMN "posts"."created_at" IS \'Set on insert\';',
+        ], $table->getStatements());
+    }
+
+    public function testCommentOnARenamedColumnOnPgsql(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->renameColumn('body', 'content');
+        $table->comment('The text');
+
+        $this->assertSame([
+            'ALTER TABLE "posts" RENAME COLUMN "body" TO "content";',
+            'COMMENT ON COLUMN "posts"."content" IS \'The text\';',
+        ], $table->getStatements());
+    }
+
+    public function testAddRenameAndDropColumnOnPgsql(): void
+    {
+        $table = new Table('posts', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('slug', Type::VARCHAR, 255);
+        $table->addColumn('summary', Type::TEXT)->nullable();
+        $table->renameColumn('body', 'content');
+        $table->dropColumn('image');
+
+        // PostgreSQL takes RENAME COLUMN only in a statement of its own
+        $this->assertSame([
+            'ALTER TABLE "posts" ADD COLUMN "slug" VARCHAR(255) NOT NULL, ADD COLUMN "summary" TEXT NULL;',
+            'ALTER TABLE "posts" RENAME COLUMN "body" TO "content";',
+            'ALTER TABLE "posts" DROP COLUMN "image";',
+        ], $table->getStatements());
+    }
+
+    #[DataProvider('primaryKeyOnAnExistingTableProvider')]
+    public function testPrimaryKeyOnAnExistingTableThrowsOnSqlite(string $way): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('a primary key on an existing table');
+
+        $table = new Table('items', new SqliteDialect());
+        $table->setAction(TableAction::ALTER);
+
+        match ($way) {
+            'addIndex' => $table->addIndex('id', Key::PRIMARY),
+            'primary' => $table->addColumn('id', Type::INT)->primary(),
+            'autoIncrement' => $table->addColumn('id', Type::INT)->autoIncrement(),
+        };
+
+        unset($table);
+    }
+
+    public static function primaryKeyOnAnExistingTableProvider(): array
+    {
+        return [
+            'addIndex' => ['addIndex'],
+            'primary' => ['primary'],
+            'autoIncrement' => ['autoIncrement'],
+        ];
+    }
+
+    public function testEveryColumnChangeIsAStatementOfItsOwnOnSqlite(): void
+    {
+        $table = new Table('posts', new SqliteDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->addColumn('slug', Type::VARCHAR, 255)->index();
+        $table->addColumn('summary', Type::TEXT)->nullable();
+        $table->renameColumn('body', 'content');
+        $table->dropColumn('image');
+
+        $this->assertSame([
+            'ALTER TABLE `posts` ADD COLUMN `slug` VARCHAR(255) NOT NULL;',
+            'ALTER TABLE `posts` ADD COLUMN `summary` TEXT NULL;',
+            'ALTER TABLE `posts` RENAME COLUMN `body` TO `content`;',
+            'ALTER TABLE `posts` DROP COLUMN `image`;',
+            'CREATE INDEX `posts_slug_index` ON `posts` (`slug`);',
+        ], $table->getStatements());
+    }
+
+    #[DataProvider('compositePrimaryKeyProvider')]
+    public function testCompositePrimaryKeyWithAutoIncrementIsOneKey(string $dialectClass, string $expectedSql): void
+    {
+        $table = new Table('items', new $dialectClass());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT)->autoIncrement();
+        $table->addColumn('tenant_id', Type::INT)->primary();
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function compositePrimaryKeyProvider(): array
+    {
+        return [
+            'mysql' => [MysqlDialect::class, 'CREATE TABLE `items` (`id` INT NOT NULL AUTO_INCREMENT, `tenant_id` INT NOT NULL, PRIMARY KEY (`id`, `tenant_id`));'],
+            'pgsql' => [PgsqlDialect::class, 'CREATE TABLE "items" ("id" INT NOT NULL GENERATED BY DEFAULT AS IDENTITY, "tenant_id" INT NOT NULL, PRIMARY KEY ("id", "tenant_id"));'],
+        ];
+    }
+
+    public function testCompositePrimaryKeyWithAutoIncrementThrowsOnSqlite(): void
+    {
+        $table = new Table('items', new SqliteDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT)->autoIncrement();
+        $table->addColumn('tenant_id', Type::INT)->primary();
+
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('autoIncrement() in a primary key over several columns');
+
+        unset($table);
+    }
+
+    public function testCompositePrimaryKeyWithoutAutoIncrementOnSqlite(): void
+    {
+        $table = new Table('items', new SqliteDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('id', Type::INT)->primary();
+        $table->addColumn('tenant_id', Type::INT)->primary();
+
+        $this->assertEquals('CREATE TABLE `items` (`id` INT NOT NULL, `tenant_id` INT NOT NULL, PRIMARY KEY (`id`, `tenant_id`));', $table->getSql());
+    }
+
+    public function testEmptyIndexNameGetsTheDefaultName(): void
+    {
+        $table = new Table('users');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex('email', Key::UNIQUE, '');
+
+        $this->assertSame('users_email_unique', $table->getIndexes()[0]->getName());
+    }
+
+    public function testSameKeyTwiceIsOneIndex(): void
+    {
+        $table = new Table('users');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('email', Type::VARCHAR, 255)->index()->index()->unique()->unique();
+        $table->addColumn('name', Type::VARCHAR, 255)->index('idx_name')->index('idx_name');
+
+        $this->assertSame(
+            [['users_email_index', Key::INDEX], ['users_email_unique', Key::UNIQUE], ['idx_name', Key::INDEX]],
+            array_map(fn ($index) => [$index->getName(), $index->getType()], $table->getIndexes())
+        );
+    }
+
+    public function testIndexNamesAreComparedStrictly(): void
+    {
+        $table = new Table('users');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex('email', Key::INDEX, '1');
+        $table->addIndex('email', Key::INDEX, '01');
+
+        $this->assertSame(['1', '01'], array_map(fn ($index) => $index->getName(), $table->getIndexes()));
+    }
+
+    public function testSameColumnWithTwoGivenNamesIsTwoIndexes(): void
+    {
+        $table = new Table('users');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('email', Type::VARCHAR, 255)->index('idx_a')->index('idx_b');
+
+        $this->assertSame(['idx_a', 'idx_b'], array_map(fn ($index) => $index->getName(), $table->getIndexes()));
+    }
+
+    #[DataProvider('quotedValueProvider')]
+    public function testTextValuesAreEscaped(string $dialectClass, string $expectedSql): void
+    {
+        $table = new Table('people', new $dialectClass());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('name', Type::VARCHAR, 255)->default("O'Brien");
+        $table->addColumn('folder', Type::VARCHAR, 255)->default('C:\\temp\\');
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function quotedValueProvider(): array
+    {
+        return [
+            'mysql' => [MysqlDialect::class, "CREATE TABLE `people` (`name` VARCHAR(255) NOT NULL DEFAULT 'O''Brien', `folder` VARCHAR(255) NOT NULL DEFAULT 'C:\\\\temp\\\\');"],
+            'sqlite' => [SqliteDialect::class, "CREATE TABLE `people` (`name` VARCHAR(255) NOT NULL DEFAULT 'O''Brien', `folder` VARCHAR(255) NOT NULL DEFAULT 'C:\\temp\\');"],
+            'pgsql' => [PgsqlDialect::class, "CREATE TABLE \"people\" (\"name\" VARCHAR(255) NOT NULL DEFAULT 'O''Brien', \"folder\" VARCHAR(255) NOT NULL DEFAULT 'C:\\temp\\');"],
+        ];
+    }
+
+    public function testCommentAndEnumValuesAreEscapedOnMysql(): void
+    {
+        $table = new Table('people');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('kind', Type::ENUM, ["it's", 'b'])->comment("Bob's kind");
+
+        $this->assertEquals("CREATE TABLE `people` (`kind` ENUM('it''s', 'b') NOT NULL COMMENT 'Bob''s kind');", $table->getSql());
+    }
+
+    public function testModifiedDefaultIsEscapedOnPgsql(): void
+    {
+        $table = new Table('people', new PgsqlDialect());
+        $table->setAction(TableAction::ALTER);
+        $table->modifyColumn('name', Type::VARCHAR, 255)->default("O'Brien");
+
+        $this->assertStringContainsString("SET DEFAULT 'O''Brien'", $table->getSql());
+    }
+
+    public function testLongIndexNameIsNotCutInsideACharacter(): void
+    {
+        $table = new Table('a' . str_repeat('ü', 40));
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('title', Type::VARCHAR, 255)->index();
+
+        $name = $table->getIndexes()[0]->getName();
+
+        $this->assertTrue(mb_check_encoding($name, 'UTF-8'));
+        $this->assertLessThanOrEqual(63, strlen($name));
+    }
+
+    public function testDropIndexAddsNoColumn(): void
+    {
+        $table = new Table('test');
+        $table->setAction(TableAction::ALTER);
+        $table->dropIndex('idx_name');
+        $table->dropIndex('idx_title');
+
+        $this->assertSame([], $table->getColumns());
+        $this->assertSame(['idx_name', 'idx_title'], $table->getDroppedIndexes());
     }
 
     public function testAfterColumn(): void

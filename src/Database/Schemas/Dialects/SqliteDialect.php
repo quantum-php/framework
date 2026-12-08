@@ -10,7 +10,9 @@ declare(strict_types=1);
 
 namespace Quantum\Database\Schemas\Dialects;
 
+use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Schemas\Column;
+use Quantum\Database\Schemas\Table;
 use Quantum\Database\Enums\Key;
 
 /**
@@ -27,6 +29,22 @@ class SqliteDialect extends SchemaDialect
     protected function quote(string $name): string
     {
         return '`' . $name . '`';
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function tableExistsSql(): string
+    {
+        return "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? COLLATE NOCASE";
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function indexExistsSql(): ?string
+    {
+        return "SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = ? COLLATE NOCASE AND name = ? COLLATE NOCASE";
     }
 
     /**
@@ -69,5 +87,29 @@ class SqliteDialect extends SchemaDialect
     protected function tableKeyTypes(): array
     {
         return [Key::PRIMARY];
+    }
+
+    /**
+     * SQLite cannot add a primary key to an existing table without rebuilding it
+     * @inheritDoc
+     */
+    public function alterTable(Table $table): array
+    {
+        foreach ($table->getIndexes() as $index) {
+            if ($index->getType() === Key::PRIMARY) {
+                throw DatabaseException::methodNotSupported('a primary key on an existing table', static::class);
+            }
+        }
+
+        return parent::alterTable($table);
+    }
+
+    /**
+     * SQLite takes one change per ALTER TABLE, so every change is a statement of its own
+     * @inheritDoc
+     */
+    protected function alterTableStatements(Table $table, array $changes): array
+    {
+        return array_map(fn (string $change): string => 'ALTER TABLE ' . $this->quote($table->getName()) . ' ' . $change . ';', $changes);
     }
 }

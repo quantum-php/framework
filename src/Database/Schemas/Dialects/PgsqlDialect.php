@@ -56,9 +56,88 @@ class PgsqlDialect extends SchemaDialect
     /**
      * @inheritDoc
      */
+    public function alterTable(Table $table): array
+    {
+        return [
+            ...parent::alterTable($table),
+            ...$this->commentStatements($table),
+        ];
+    }
+
+    /**
+     * PostgreSQL takes RENAME COLUMN only in a statement of its own; the other changes keep their order around it
+     */
+    protected function alterTableStatements(Table $table, array $changes): array
+    {
+        $statements = [];
+        $together = [];
+
+        foreach ($changes as $change) {
+            if (!str_starts_with($change, Column::RENAME . ' COLUMN ')) {
+                $together[] = $change;
+                continue;
+            }
+
+            $statements = [
+                ...$statements,
+                ...parent::alterTableStatements($table, $together),
+                ...parent::alterTableStatements($table, [$change]),
+            ];
+            $together = [];
+        }
+
+        return [...$statements, ...parent::alterTableStatements($table, $together)];
+    }
+
+    /**
+     * @inheritDoc
+     */
     protected function quote(string $name): string
     {
         return '"' . $name . '"';
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function tableExistsSql(): string
+    {
+        // every schema of the search_path, as for a name written without a schema
+        return "SELECT 1 FROM information_schema.tables WHERE table_schema = ANY (current_schemas(false)) AND table_name = ? AND table_type = 'BASE TABLE'";
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function indexExistsSql(): ?string
+    {
+        // to_regclass() reads each name as the DROP INDEX statement will: quoted, through the search_path
+        return 'SELECT 1 FROM pg_index WHERE indrelid = to_regclass(quote_ident(?)) AND indexrelid = to_regclass(quote_ident(?))';
+    }
+
+    /**
+     * PostgreSQL has no MODIFY: a changed column gets its type, NOT NULL and default each in an ALTER COLUMN of its own.
+     * Unlike MySQL's MODIFY, it removes neither the default nor the identity of the column.
+     */
+    protected function changedColumnSql(Column $column, string $action): string
+    {
+        if ($action !== Column::MODIFY) {
+            return parent::changedColumnSql($column, $action);
+        }
+
+        $alter = 'ALTER COLUMN ' . $this->quote((string) $column->get(Column::NAME));
+        $changes = [
+            $alter . ' TYPE' . $this->typeSql($column),
+            $alter . ($column->get(Column::NULLABLE) === 'NOT NULL' ? ' SET NOT NULL' : ' DROP NOT NULL'),
+        ];
+
+        $default = $this->defaultSql($column);
+
+        if ($default !== null) {
+            $changes[] = $alter . ' SET DEFAULT ' . $default;
+        }
+
+        return implode(', ', $changes);
     }
 
     /**
@@ -117,8 +196,11 @@ class PgsqlDialect extends SchemaDialect
             $comment = $entry['column']->get(Column::COMMENT);
 
             if ($comment !== null) {
-                $statements[] = 'COMMENT ON COLUMN ' . $this->quote($table->getName()) . '.' . $this->quote($entry['column']->get(Column::NAME))
-                    . ' IS \'' . str_replace('\'', '\'\'', $comment) . '\';';
+                // the comments run after the changes, so a renamed column has its new name by then
+                $name = $entry['column']->get($entry['action'] === Column::RENAME ? Column::NEW_NAME : Column::NAME);
+
+                $statements[] = 'COMMENT ON COLUMN ' . $this->quote($table->getName()) . '.' . $this->quote($name)
+                    . ' IS ' . $this->quoteValue($comment) . ';';
             }
         }
 

@@ -4,11 +4,14 @@ namespace Quantum\Tests\Unit\Migration;
 
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use Quantum\Database\Exceptions\DatabaseException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Database\Factories\TableFactory;
 use Quantum\Migration\MigrationManager;
 use Quantum\Migration\MigrationTable;
+use Quantum\Database\Schemas\Table;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Database\Enums\Key;
 use Quantum\Database\Database;
 use Quantum\Config\Setup;
 use PDOException;
@@ -16,8 +19,10 @@ use PDO;
 
 /**
  * Runs migrations shaped like the starter project's on each database the schema builder supports.
- * MySQL and PostgreSQL need a local server (127.0.0.1, database, user and password `quantum`);
- * without one their cases are skipped.
+ * The SQLite cases use an in-memory database and always run.
+ * The MySQL and PostgreSQL cases run only with the environment variable QUANTUM_TEST_DATABASES=1
+ * and a local server (127.0.0.1, database, user and password `quantum`).
+ * They drop the tables users, posts, comments, migrations, AuditLog, AuditTrail, drafts and items, and the view items_view, of that database.
  */
 // the database connection is static, so each database gets its own process
 #[RunTestsInSeparateProcesses]
@@ -173,6 +178,591 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    #[DataProvider('databases')]
+    public function testTableIsFoundWhateverTheCaseOfItsName(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['AuditLog', 'AuditTrail']);
+
+        try {
+            $tableFactory = new TableFactory();
+
+            $table = $tableFactory->create('AuditLog');
+            $table->addColumn('id', 'integer')->primary()->autoIncrement();
+            $table->addColumn('action', 'varchar', 255);
+            // a Table runs its statements when it is destroyed, as at the end of a migration
+            unset($table);
+
+            $this->assertTrue($tableFactory->checkTableExists('AuditLog'));
+            $this->assertInstanceOf(Table::class, $tableFactory->get('AuditLog'));
+
+            $this->assertTrue($tableFactory->rename('AuditLog', 'AuditTrail'));
+            $this->assertFalse($tableFactory->checkTableExists('AuditLog'));
+            $this->assertTrue($tableFactory->checkTableExists('AuditTrail'));
+
+            $this->assertTrue($tableFactory->drop('AuditTrail'));
+            $this->assertFalse($tableFactory->checkTableExists('AuditTrail'));
+        } finally {
+            $this->dropQuotedTables($driver, ['AuditLog', 'AuditTrail']);
+        }
+    }
+
+    public function testSqliteRefusesAPrimaryKeyOnAnExistingTable(): void
+    {
+        $this->useDatabase('sqlite');
+        $this->dropQuotedTables('sqlite', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (id INTEGER)');
+
+            try {
+                $table = (new TableFactory())->get('items');
+                $table->addColumn('slug', 'varchar', 255)->nullable();
+                $table->addIndex('id', Key::PRIMARY);
+                unset($table);
+                $this->fail('SQLite cannot add a primary key to an existing table');
+            } catch (DatabaseException $e) {
+                $this->assertStringContainsString('a primary key on an existing table', $e->getMessage());
+            }
+
+            // refused before any statement ran
+            $this->assertSame(['id'], Database::fetchColumns('items'));
+        } finally {
+            $this->dropQuotedTables('sqlite', ['items']);
+        }
+    }
+
+    public function testSqliteFindsATableInAnyCase(): void
+    {
+        $this->useDatabase('sqlite');
+        $this->dropQuotedTables('sqlite', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (id INTEGER)');
+
+            // SQLite table names do not depend on case
+            $this->assertTrue((new TableFactory())->checkTableExists('Items'));
+        } finally {
+            $this->dropQuotedTables('sqlite', ['items']);
+        }
+    }
+
+    public function testPgsqlFindsATableInALaterSchemaOfTheSearchPath(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        // a new name without IF NOT EXISTS, so only a schema this test created is dropped
+        $schema = 'quantum_test_' . uniqid();
+        Database::execute('CREATE SCHEMA ' . $schema);
+
+        try {
+            Database::execute('CREATE TABLE public.items (id INTEGER)');
+            Database::execute('SET search_path TO ' . $schema . ', public');
+
+            $this->assertTrue((new TableFactory())->checkTableExists('items'));
+        } finally {
+            Database::execute('SET search_path TO public');
+            Database::execute('DROP SCHEMA ' . $schema);
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
+    #[DataProvider('databases')]
+    public function testLookupFindsOnlyTables(string $driver): void
+    {
+        $this->useDatabase($driver);
+        Database::execute('DROP VIEW IF EXISTS items_view');
+
+        try {
+            $tableFactory = new TableFactory();
+
+            // PostgreSQL reads an unquoted user as CURRENT_USER
+            $this->assertFalse($tableFactory->checkTableExists('user'));
+
+            Database::beginTransaction();
+
+            try {
+                $this->assertFalse($tableFactory->checkTableExists('missing'));
+
+                // the lookup did not break the open transaction
+                $this->assertSame([['one' => 1]], array_map(fn (array $row): array => ['one' => (int) $row['one']], Database::query('SELECT 1 AS one')));
+            } finally {
+                Database::rollback();
+            }
+
+            Database::execute('CREATE VIEW items_view AS SELECT 1 AS one');
+            $this->assertFalse($tableFactory->checkTableExists('items_view'), 'a view is not a table');
+        } finally {
+            Database::execute('DROP VIEW IF EXISTS items_view');
+        }
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function databasesWithSchemaTransactions(): array
+    {
+        return ['pgsql' => ['pgsql'], 'sqlite' => ['sqlite']];
+    }
+
+    #[DataProvider('databasesWithSchemaTransactions')]
+    public function testFailedIndexLeavesNoTable(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['drafts']);
+
+        try {
+            $tableFactory = new TableFactory();
+
+            // index names are shared by the whole database here, so this name is taken for posts.title
+            Database::execute('CREATE TABLE drafts (title VARCHAR(255))');
+            Database::execute('CREATE INDEX posts_title_index ON drafts (title)');
+
+            $table = $tableFactory->create('posts');
+            $table->addColumn('id', 'integer')->primary()->autoIncrement();
+            $table->addColumn('title', 'varchar', 255)->index();
+
+            try {
+                // a Table runs its statements when it is destroyed, as at the end of a migration
+                unset($table);
+                $this->fail('The CREATE INDEX of posts should fail');
+            } catch (DatabaseException) {
+            }
+
+            $this->assertFalse($tableFactory->checkTableExists('posts'));
+        } finally {
+            $this->dropTables();
+            $this->dropQuotedTables($driver, ['drafts']);
+        }
+    }
+
+    #[DataProvider('databasesWithSchemaTransactions')]
+    public function testTableIsSavedInATransactionTheCallerOpened(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            Database::beginTransaction();
+
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('id', 'integer')->primary()->autoIncrement();
+            $table->addColumn('name', 'varchar', 100)->index();
+            // a Table runs its statements when it is destroyed, as at the end of a migration
+            unset($table);
+
+            $this->assertTrue(Database::inTransaction(), 'the caller\'s transaction is still open');
+
+            Database::rollback();
+
+            // the table was part of the caller's transaction, so its rollback removed it
+            $this->assertFalse((new TableFactory())->checkTableExists('items'));
+        } finally {
+            if (Database::inTransaction()) {
+                Database::rollback();
+            }
+
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    /**
+     * A primary key over two columns; SQLite cannot auto-increment a column of such a key
+     * @return array<string, array{string, bool}>
+     */
+    public static function compositePrimaryKeys(): array
+    {
+        return [
+            'mysql' => ['mysql', false],
+            'pgsql' => ['pgsql', false],
+            'sqlite' => ['sqlite', false],
+            'mysql with auto-increment' => ['mysql', true],
+            'pgsql with auto-increment' => ['pgsql', true],
+        ];
+    }
+
+    #[DataProvider('compositePrimaryKeys')]
+    public function testCompositePrimaryKeyIsOneKey(string $driver, bool $autoIncrement): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('id', 'integer');
+
+            if ($autoIncrement) {
+                $table->autoIncrement();
+            } else {
+                $table->primary();
+            }
+
+            $table->addColumn('tenant_id', 'integer')->primary();
+            // a Table runs its statements when it is destroyed, as at the end of a migration
+            unset($table);
+
+            $this->assertTrue(Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 1)'));
+            $this->assertTrue(Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 2)'), 'the same id with another tenant');
+
+            $this->expectException(DatabaseException::class);
+            Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 1)');
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    #[DataProvider('databasesWithoutSqlite')]
+    public function testAddCompositePrimaryKeyToAnExistingTable(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $tableFactory = new TableFactory();
+
+            $table = $tableFactory->create('items');
+            $table->addColumn('id', 'integer');
+            $table->addColumn('tenant_id', 'integer');
+            unset($table);
+
+            $table = $tableFactory->get('items');
+            $table->addIndex('id', Key::PRIMARY);
+            $table->addIndex('tenant_id', Key::PRIMARY);
+            unset($table);
+
+            $this->assertTrue(Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 1)'));
+            $this->assertTrue(Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 2)'), 'the same id with another tenant');
+
+            $this->expectException(DatabaseException::class);
+            Database::execute('INSERT INTO items (id, tenant_id) VALUES (1, 1)');
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    /**
+     * SQLite cannot add a primary key to an existing table without rebuilding it
+     * @return array<string, array{string}>
+     */
+    public static function databasesWithoutSqlite(): array
+    {
+        return ['mysql' => ['mysql'], 'pgsql' => ['pgsql']];
+    }
+
+    #[DataProvider('databases')]
+    public function testDefaultIsStoredAsWritten(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('id', 'integer')->autoIncrement();
+            $table->addColumn('name', 'varchar', 255)->default("O'Brien");
+            $table->addColumn('folder', 'varchar', 255)->default('C:\\temp\\');
+            // a Table runs its statements when it is destroyed, as at the end of a migration
+            unset($table);
+
+            Database::execute('INSERT INTO items (id) VALUES (1)');
+
+            $this->assertSame([['name' => "O'Brien", 'folder' => 'C:\\temp\\']], Database::query('SELECT name, folder FROM items'));
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    /**
+     * Each change of an existing table, on each database; on SQLite, changing a column and dropping
+     * an indexed column need the table rebuilt, which is not supported yet
+     * @return array<string, array{string, string}>
+     */
+    public static function tableChanges(): array
+    {
+        $changes = [
+            'add one column', 'add two columns', 'add a column with an index', 'modify a column',
+            'rename a column', 'drop a column', 'drop an indexed column', 'add an index', 'drop an index',
+            'rename and drop columns',
+        ];
+
+        $cases = [];
+
+        foreach (array_keys(self::databases()) as $driver) {
+            foreach ($changes as $change) {
+                if ($driver === 'sqlite' && in_array($change, ['modify a column', 'drop an indexed column'], true)) {
+                    continue;
+                }
+
+                $cases[$driver . ': ' . $change] = [$driver, $change];
+            }
+        }
+
+        return $cases;
+    }
+
+    public function testPgsqlCommentsARenamedColumn(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (body TEXT)');
+
+            $table = (new TableFactory())->get('items');
+            $table->renameColumn('body', 'content');
+            $table->comment('The text');
+            unset($table);
+
+            $this->assertSame([['comment' => 'The text']], Database::query("SELECT col_description('items'::regclass, 1) AS comment"));
+        } finally {
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
+    public function testPgsqlModifyKeepsTheDefault(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (id INTEGER, views INTEGER NOT NULL DEFAULT 7)');
+
+            $table = (new TableFactory())->get('items');
+            $table->modifyColumn('views', 'bigint');
+            unset($table);
+
+            Database::execute('INSERT INTO items (id) VALUES (1)');
+
+            $this->assertSame([['views' => 7]], array_map(fn (array $row): array => ['views' => (int) $row['views']], Database::query('SELECT views FROM items')));
+        } finally {
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
+    public function testPgsqlRefusesToMakeAnIdentityColumnNullable(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (id INTEGER GENERATED BY DEFAULT AS IDENTITY, name VARCHAR(50))');
+
+            try {
+                $table = (new TableFactory())->get('items');
+                $table->modifyColumn('id', 'integer')->nullable();
+                unset($table);
+                $this->fail('PostgreSQL should refuse a nullable identity column');
+            } catch (DatabaseException) {
+            }
+
+            // nothing changed: the id is still generated
+            $this->assertTrue(Database::execute("INSERT INTO items (name) VALUES ('a')"));
+        } finally {
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
+    /**
+     * MySQL's MODIFY keeps an auto-increment column only with autoIncrement(); PostgreSQL never drops it
+     * @return array<string, array{string, bool, bool}>
+     */
+    public static function autoIncrementModifications(): array
+    {
+        return [
+            'mysql with autoIncrement' => ['mysql', true, true],
+            'mysql without it' => ['mysql', false, false],
+            'pgsql with autoIncrement' => ['pgsql', true, true],
+            'pgsql without it' => ['pgsql', false, true],
+        ];
+    }
+
+    #[DataProvider('autoIncrementModifications')]
+    public function testModifyAnAutoIncrementColumn(string $driver, bool $autoIncrement, bool $stillGenerated): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $tableFactory = new TableFactory();
+
+            $table = $tableFactory->create('items');
+            $table->addColumn('id', 'integer')->autoIncrement();
+            $table->addColumn('name', 'varchar', 50);
+            unset($table);
+
+            $table = $tableFactory->get('items');
+            $table->modifyColumn('id', 'bigint');
+
+            if ($autoIncrement) {
+                $table->autoIncrement();
+            }
+
+            unset($table);
+
+            if ($stillGenerated) {
+                $this->assertTrue(Database::execute("INSERT INTO items (name) VALUES ('a')"), 'the id is still generated');
+            } else {
+                $this->expectException(DatabaseException::class);
+                Database::execute("INSERT INTO items (name) VALUES ('a')");
+            }
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    public function testMysqlKeepsAnIndexWhenItsReplacementFails(): void
+    {
+        $this->useDatabase('mysql');
+        $this->dropQuotedTables('mysql', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (name VARCHAR(20), KEY items_name_index (name))');
+            Database::execute("INSERT INTO items (name) VALUES ('a'), ('a')");
+
+            try {
+                $table = (new TableFactory())->get('items');
+                $table->dropIndex('items_name_index');
+                $table->addIndex('name', Key::UNIQUE);
+                unset($table);
+                $this->fail('A unique index over duplicates cannot be built');
+            } catch (DatabaseException $e) {
+                $this->assertStringContainsString('Duplicate entry', $e->getMessage());
+            }
+
+            $this->assertTrue($this->indexNameIsTaken('items_name_index', 'name'));
+        } finally {
+            $this->dropQuotedTables('mysql', ['items']);
+        }
+    }
+
+    public function testMysqlReplacesTheIndexOfAForeignKeyColumn(): void
+    {
+        $this->useDatabase('mysql');
+        $this->dropQuotedTables('mysql', ['items', 'parents']);
+
+        try {
+            Database::execute('CREATE TABLE parents (id INTEGER PRIMARY KEY)');
+            Database::execute('CREATE TABLE items (parent_id INTEGER, KEY old_index (parent_id), FOREIGN KEY (parent_id) REFERENCES parents (id))');
+
+            $table = (new TableFactory())->get('items');
+            $table->dropIndex('old_index');
+            $table->addIndex('parent_id', Key::INDEX, 'new_index');
+            unset($table);
+
+            $this->assertTrue($this->indexNameIsTaken('new_index', 'parent_id'));
+            $this->assertFalse($this->indexNameIsTaken('old_index', 'parent_id'));
+        } finally {
+            $this->dropQuotedTables('mysql', ['items', 'parents']);
+        }
+    }
+
+    #[DataProvider('databasesWithSchemaTransactions')]
+    public function testDropIndexRefusesAnIndexOfAnotherTable(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items', 'others']);
+
+        try {
+            Database::execute('CREATE TABLE items (slug VARCHAR(20))');
+            Database::execute('CREATE TABLE others (slug VARCHAR(20))');
+            Database::execute('CREATE UNIQUE INDEX items_slug ON items (slug)');
+
+            try {
+                $table = (new TableFactory())->get('others');
+                $table->addColumn('title', 'varchar', 255)->nullable();
+                $table->dropIndex('items_slug');
+                unset($table);
+                $this->fail('The index belongs to another table');
+            } catch (DatabaseException $e) {
+                $this->assertStringContainsString('`items_slug` not found', $e->getMessage());
+            }
+
+            $this->assertTrue($this->indexNameIsTaken('items_slug', 'slug'), 'the index is kept');
+            $this->assertSame(['slug'], Database::fetchColumns('others'), 'nothing ran');
+        } finally {
+            $this->dropQuotedTables($driver, ['items', 'others']);
+        }
+    }
+
+    public function testSqliteDropsAnIndexNamedInAnyCase(): void
+    {
+        $this->useDatabase('sqlite');
+        $this->dropQuotedTables('sqlite', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (slug VARCHAR(20))');
+            Database::execute('CREATE INDEX items_slug ON items (slug)');
+
+            $table = (new TableFactory())->get('ITEMS');
+            $table->dropIndex('Items_Slug');
+            unset($table);
+
+            $this->assertFalse($this->indexNameIsTaken('items_slug', 'slug'));
+        } finally {
+            $this->dropQuotedTables('sqlite', ['items']);
+        }
+    }
+
+    #[DataProvider('tableChanges')]
+    public function testChangeAnExistingTable(string $driver, string $change): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $tableFactory = new TableFactory();
+
+            $table = $tableFactory->create('items');
+            $table->addColumn('id', 'integer')->primary()->autoIncrement();
+            $table->addColumn('name', 'varchar', 100)->index();
+            $table->addColumn('views', 'integer')->default(0);
+            // a Table runs its statements when it is destroyed, as at the end of a migration
+            unset($table);
+
+            Database::execute("INSERT INTO items (name, views) VALUES ('first', 5)");
+
+            $table = $tableFactory->get('items');
+
+            match ($change) {
+                'add one column' => $table->addColumn('slug', 'varchar', 255)->nullable(),
+                'add two columns' => [$table->addColumn('slug', 'varchar', 255)->nullable(), $table->addColumn('summary', 'text')->nullable()],
+                'add a column with an index' => $table->addColumn('slug', 'varchar', 255)->nullable()->index(),
+                'modify a column' => $table->modifyColumn('name', 'varchar', 500),
+                'rename a column' => $table->renameColumn('name', 'title'),
+                'drop a column' => $table->dropColumn('views'),
+                'drop an indexed column' => $table->dropColumn('name'),
+                'add an index' => $table->addIndex('views', Key::INDEX),
+                'drop an index' => $table->dropIndex('items_name_index'),
+                'rename and drop columns' => [$table->renameColumn('name', 'title'), $table->dropColumn('views')],
+            };
+
+            unset($table);
+
+            $this->assertCount(1, Database::query('SELECT * FROM items'), 'the row is kept');
+
+            $columns = Database::fetchColumns('items');
+
+            match ($change) {
+                'add one column', 'add a column with an index' => $this->assertSame(['id', 'name', 'views', 'slug'], $columns),
+                'add two columns' => $this->assertSame(['id', 'name', 'views', 'slug', 'summary'], $columns),
+                // a name longer than the old 100 characters fits now
+                'modify a column' => $this->assertTrue(Database::execute("INSERT INTO items (name, views) VALUES ('" . str_repeat('x', 300) . "', 0)")),
+                'rename a column' => $this->assertSame([['title' => 'first']], Database::query('SELECT title FROM items')),
+                'drop a column' => $this->assertSame(['id', 'name'], $columns),
+                'drop an indexed column' => $this->assertSame(['id', 'views'], $columns),
+                'add an index' => $this->assertTrue($this->indexNameIsTaken('items_views_index', 'views')),
+                'drop an index' => $this->assertFalse($this->indexNameIsTaken('items_name_index', 'name')),
+                'rename and drop columns' => $this->assertSame(['id', 'title'], $columns),
+            };
+
+            if ($change === 'add a column with an index') {
+                $this->assertTrue($this->indexNameIsTaken('items_slug_index', 'slug'));
+            }
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
     /**
      * Points the application at the database, or skips the test when its server cannot be reached
      */
@@ -185,6 +775,10 @@ class MigrationDatabasesTest extends AppTestCase
         }
 
         if ($driver !== 'sqlite') {
+            if (getenv('QUANTUM_TEST_DATABASES') !== '1') {
+                $this->markTestSkipped('Set QUANTUM_TEST_DATABASES=1 to run the ' . $driver . ' case: it drops tables of the local `quantum` database');
+            }
+
             try {
                 new PDO($driver . ':host=' . $connection['host'] . ';dbname=' . $connection['dbname'], $connection['username'], $connection['password']);
             } catch (PDOException $e) {
@@ -202,6 +796,33 @@ class MigrationDatabasesTest extends AppTestCase
     {
         foreach (self::TABLES as $table) {
             Database::execute('DROP TABLE IF EXISTS ' . $table);
+        }
+    }
+
+    /**
+     * Tells whether an index of the items table has the name: creating another one with it fails
+     */
+    private function indexNameIsTaken(string $index, string $column): bool
+    {
+        try {
+            Database::execute('CREATE INDEX ' . $index . ' ON items (' . $column . ')');
+        } catch (DatabaseException) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Drops tables by their exact names, quoted the way the driver quotes names
+     * @param array<int, string> $tables
+     */
+    private function dropQuotedTables(string $driver, array $tables): void
+    {
+        $quote = $driver === 'pgsql' ? '"' : '`';
+
+        foreach ($tables as $table) {
+            Database::execute('DROP TABLE IF EXISTS ' . $quote . $table . $quote);
         }
     }
 

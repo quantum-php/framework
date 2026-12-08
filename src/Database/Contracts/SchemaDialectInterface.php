@@ -41,4 +41,20 @@ interface SchemaDialectInterface
      * Builds the statement that drops the table
      */
     public function dropTable(Table $table): string;
+
+    /**
+     * Builds the query that finds a table, not a view, by its exact name, given as the only parameter
+     */
+    public function tableExistsSql(): string;
+
+    /**
+     * Builds the query that finds an index of a table, given the table and the index name as parameters.
+     * Null when the statement that drops an index names its table, so the database checks it itself
+     */
+    public function indexExistsSql(): ?string;
+
+    /**
+     * Tells whether the database can run schema changes in a transaction, so they are rolled back when one fails
+     */
+    public function supportsSchemaTransactions(): bool;
 }
