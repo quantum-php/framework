@@ -436,7 +436,16 @@ class Table
 
         $hash = substr(sha1($name), 0, 8);
 
-        return mb_strcut($name, 0, self::MAX_INDEX_NAME_LENGTH - strlen($hash) - 1) . '_' . $hash;
+        $length = self::MAX_INDEX_NAME_LENGTH - strlen($hash) - 1;
+
+        // whole characters only, up to that many bytes; the mbstring polyfill has no mb_strcut()
+        $start = mb_substr($name, 0, $length);
+
+        while (strlen($start) > $length) {
+            $start = mb_substr($start, 0, -1);
+        }
+
+        return $start . '_' . $hash;
     }
 
     /**
