@@ -467,6 +467,7 @@ class MigrationDatabasesTest extends AppTestCase
         $changes = [
             'add one column', 'add two columns', 'add a column with an index', 'modify a column',
             'rename a column', 'drop a column', 'drop an indexed column', 'add an index', 'drop an index',
+            'rename and drop columns',
         ];
 
         $cases = [];
@@ -605,6 +606,7 @@ class MigrationDatabasesTest extends AppTestCase
                 'drop an indexed column' => $table->dropColumn('name'),
                 'add an index' => $table->addIndex('views', Key::INDEX),
                 'drop an index' => $table->dropIndex('items_name_index'),
+                'rename and drop columns' => [$table->renameColumn('name', 'title'), $table->dropColumn('views')],
             };
 
             unset($table);
@@ -623,6 +625,7 @@ class MigrationDatabasesTest extends AppTestCase
                 'drop an indexed column' => $this->assertSame(['id', 'views'], $columns),
                 'add an index' => $this->assertTrue($this->indexNameIsTaken('items_views_index', 'views')),
                 'drop an index' => $this->assertFalse($this->indexNameIsTaken('items_name_index', 'name')),
+                'rename and drop columns' => $this->assertSame(['id', 'title'], $columns),
             };
 
             if ($change === 'add a column with an index') {

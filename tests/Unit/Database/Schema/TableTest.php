@@ -685,10 +685,12 @@ class TableTest extends TestCase
         $table->renameColumn('body', 'content');
         $table->dropColumn('image');
 
-        $expectedSql = 'ALTER TABLE "posts" ADD COLUMN "slug" VARCHAR(255) NOT NULL, ADD COLUMN "summary" TEXT NULL, '
-            . 'RENAME COLUMN "body" TO "content", DROP COLUMN "image";';
-
-        $this->assertEquals($expectedSql, $table->getSql());
+        // PostgreSQL takes RENAME COLUMN only in a statement of its own
+        $this->assertSame([
+            'ALTER TABLE "posts" ADD COLUMN "slug" VARCHAR(255) NOT NULL, ADD COLUMN "summary" TEXT NULL;',
+            'ALTER TABLE "posts" RENAME COLUMN "body" TO "content";',
+            'ALTER TABLE "posts" DROP COLUMN "image";',
+        ], $table->getStatements());
     }
 
     public function testEveryColumnChangeIsAStatementOfItsOwnOnSqlite(): void

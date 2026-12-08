@@ -65,6 +65,31 @@ class PgsqlDialect extends SchemaDialect
     }
 
     /**
+     * PostgreSQL takes RENAME COLUMN only in a statement of its own; the other changes keep their order around it
+     */
+    protected function alterTableStatements(Table $table, array $changes): array
+    {
+        $statements = [];
+        $together = [];
+
+        foreach ($changes as $change) {
+            if (!str_starts_with($change, Column::RENAME . ' COLUMN ')) {
+                $together[] = $change;
+                continue;
+            }
+
+            $statements = [
+                ...$statements,
+                ...parent::alterTableStatements($table, $together),
+                ...parent::alterTableStatements($table, [$change]),
+            ];
+            $together = [];
+        }
+
+        return [...$statements, ...parent::alterTableStatements($table, $together)];
+    }
+
+    /**
      * @inheritDoc
      */
     protected function quote(string $name): string
