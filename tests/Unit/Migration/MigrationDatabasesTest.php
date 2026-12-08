@@ -11,6 +11,7 @@ use Quantum\Migration\MigrationManager;
 use Quantum\Migration\MigrationTable;
 use Quantum\Database\Schemas\Table;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Database\Enums\Type;
 use Quantum\Database\Enums\Key;
 use Quantum\Database\Database;
 use Quantum\Config\Setup;
@@ -604,6 +605,152 @@ class MigrationDatabasesTest extends AppTestCase
             Database::execute('INSERT INTO items (id) VALUES (1)');
 
             $this->assertSame([['name' => "O'Brien", 'folder' => 'C:\\temp\\']], Database::query('SELECT name, folder FROM items'));
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    #[DataProvider('databases')]
+    public function testEveryTypeCanBeCreated(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['types']);
+
+        // the types that need a size or values
+        $sizes = ['char' => 36, 'varchar' => 255, 'binary' => 16, 'varbinary' => 255, 'decimal' => '10,2', 'enum' => ['a', 'b']];
+        // PostgreSQL has a geometry type only with the PostGIS extension
+        $types = array_filter(Type::cases(), fn (Type $type): bool => !($driver === 'pgsql' && $type === Type::GEOMETRY));
+
+        try {
+            $table = (new TableFactory())->create('types');
+
+            foreach ($types as $type) {
+                $table->addColumn('c_' . $type->value, $type, $sizes[$type->value] ?? null)->nullable();
+            }
+
+            unset($table);
+
+            $this->assertCount(count($types), Database::fetchColumns('types'));
+        } finally {
+            $this->dropQuotedTables($driver, ['types']);
+        }
+    }
+
+    public function testPgsqlModifiedEnumLosesItsCheckButKeepsOthers(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (status VARCHAR(255) NOT NULL, title VARCHAR(20) NOT NULL, CHECK (status <> title))');
+
+            $table = (new TableFactory())->get('items');
+            $table->modifyColumn('status', Type::ENUM, ['draft', 'live']);
+            unset($table);
+
+            $table = (new TableFactory())->get('items');
+            $table->modifyColumn('status', 'varchar', 100);
+            unset($table);
+
+            // the enum's check is gone, the one over two columns stays
+            Database::execute("INSERT INTO items (status, title) VALUES ('archived', 'a')");
+
+            try {
+                Database::execute("INSERT INTO items (status, title) VALUES ('same', 'same')");
+                $this->fail('The check over two columns is dropped');
+            } catch (DatabaseException) {
+                // kept, as it should be
+            }
+
+            $this->assertSame([['status' => 'archived']], Database::query('SELECT status FROM items'));
+        } finally {
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
+    public function testPgsqlModifyKeepsAHandWrittenCheck(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (views INT NOT NULL CHECK (views >= 0))');
+
+            $table = (new TableFactory())->get('items');
+            $table->modifyColumn('views', 'bigint');
+            unset($table);
+
+            try {
+                Database::execute('INSERT INTO items (views) VALUES (-1)');
+                $this->fail('The hand-written check is dropped');
+            } catch (DatabaseException) {
+                // kept, as it should be
+            }
+
+            $this->assertSame([], Database::query('SELECT views FROM items'));
+        } finally {
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
+    public function testPgsqlEnumGetsANewValue(): void
+    {
+        $this->useDatabase('pgsql');
+        $this->dropQuotedTables('pgsql', ['items']);
+
+        try {
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('status', Type::ENUM, ['draft', 'live']);
+            unset($table);
+
+            $table = (new TableFactory())->get('items');
+            $table->modifyColumn('status', Type::ENUM, ['draft', 'live', 'archived']);
+            unset($table);
+
+            Database::execute("INSERT INTO items (status) VALUES ('archived')");
+
+            try {
+                Database::execute("INSERT INTO items (status) VALUES ('gone')");
+                $this->fail('A value outside the enum is stored');
+            } catch (DatabaseException) {
+                // rejected, as it should be
+            }
+
+            $this->assertSame([['status' => 'archived']], Database::query('SELECT status FROM items'));
+        } finally {
+            $this->dropQuotedTables('pgsql', ['items']);
+        }
+    }
+
+    #[DataProvider('databases')]
+    public function testEnumTakesOnlyItsValues(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('id', 'integer');
+            $table->addColumn('status', Type::ENUM, ['draft', 'live'])->default('draft');
+            unset($table);
+
+            $table = (new TableFactory())->get('items');
+            $table->addColumn('kind', 'enum', ['post', 'page'])->default('post');
+            unset($table);
+
+            Database::execute("INSERT INTO items (id, status, kind) VALUES (1, 'live', 'page')");
+            Database::execute('INSERT INTO items (id) VALUES (2)');
+
+            foreach (["INSERT INTO items (id, status) VALUES (3, 'gone')", "INSERT INTO items (id, kind) VALUES (3, 'gone')"] as $sql) {
+                try {
+                    Database::execute($sql);
+                    $this->fail('A value outside the enum is stored: ' . $sql);
+                } catch (DatabaseException) {
+                    // rejected, as it should be
+                }
+            }
+
+            $this->assertSame([['status' => 'live', 'kind' => 'page'], ['status' => 'draft', 'kind' => 'post']], Database::query('SELECT status, kind FROM items ORDER BY id'));
         } finally {
             $this->dropQuotedTables($driver, ['items']);
         }

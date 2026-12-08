@@ -12,6 +12,7 @@ namespace Quantum\Database\Schemas\Dialects;
 
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Schemas\Table;
+use Quantum\Database\Enums\Type;
 
 /**
  * Class MysqlDialect
@@ -54,6 +55,14 @@ class MysqlDialect extends SchemaDialect
     }
 
     /**
+     * MySQL has an ENUM type, so the schema builder writes no checks
+     */
+    public function columnChecksSql(): ?string
+    {
+        return null;
+    }
+
+    /**
      * MySQL commits every schema change on its own, so a transaction around them cannot be committed or rolled back
      */
     public function supportsSchemaTransactions(): bool
@@ -67,6 +76,30 @@ class MysqlDialect extends SchemaDialect
     protected function autoIncrementColumn(Column $column, ?string $action): string
     {
         return $this->plainColumnSql($column, $action) . ' AUTO_INCREMENT';
+    }
+
+    /**
+     * The supported types are MySQL's own
+     */
+    protected function portableType(Type $type, Column $column): string
+    {
+        return $this->nativeType($column);
+    }
+
+    /**
+     * MySQL has an ENUM type, which keeps the column to its values itself
+     */
+    protected function checkSql(Column $column): ?string
+    {
+        return null;
+    }
+
+    /**
+     * MySQL writes a type with its attribute, such as UNSIGNED
+     */
+    protected function nativeType(Column $column): string
+    {
+        return parent::nativeType($column) . $this->part($column->get(Column::ATTRIBUTE), ' ');
     }
 
     /**
