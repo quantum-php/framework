@@ -307,6 +307,20 @@ class TableTest extends TestCase
         ['integer', 11], ['jsonb', null],
     ];
 
+    public function testDatetimeKeepsItsPrecisionOnPgsql(): void
+    {
+        $table = new Table('test', new PgsqlDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('seconds', Type::DATETIME, 0);
+        $table->addColumn('milliseconds', Type::DATETIME, 3);
+        $table->addColumn('default', Type::DATETIME);
+
+        $expectedSql = 'CREATE TABLE "test" ("seconds" TIMESTAMP(0) NOT NULL, "milliseconds" TIMESTAMP(3) NOT NULL, '
+            . '"default" TIMESTAMP NOT NULL);';
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
     public function testBooleanTakesNoSizeOnPgsql(): void
     {
         $table = new Table('test', new PgsqlDialect());

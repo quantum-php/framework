@@ -163,7 +163,8 @@ class PgsqlDialect extends SchemaDialect
             Type::BOOL => 'BOOLEAN',
             Type::TINYTEXT, Type::TEXT, Type::MEDIUMTEXT, Type::LONGTEXT => 'TEXT',
             Type::BINARY, Type::VARBINARY, Type::BLOB => 'BYTEA',
-            Type::DATETIME => 'TIMESTAMP',
+            // with its precision of fractional seconds, such as TIMESTAMP(3)
+            Type::DATETIME => 'TIMESTAMP' . $this->size($column),
             // with a CHECK on its values, see checkSql()
             Type::ENUM => 'VARCHAR(255)',
             Type::DECIMAL, Type::CHAR, Type::VARCHAR, Type::DATE, Type::TIME, Type::TIMESTAMP, Type::JSON,
