@@ -19,7 +19,6 @@ use Quantum\Database\Enums\DatabaseType;
 use Quantum\Database\Enums\TableAction;
 use Quantum\Database\Schemas\Table;
 use Quantum\Database\Database;
-use Exception;
 
 /**
  * Class TableFactory
@@ -92,16 +91,12 @@ class TableFactory
 
     /**
      * Checks if the DB table exists
+     * @throws DatabaseException
      */
     public function checkTableExists(string $name): bool
     {
-        try {
-            Database::query('SELECT 1 FROM ' . $name);
-        } catch (Exception) {
-            return false;
-        }
-
-        return true;
+        // the database's list of tables answers without an error, which would break an open transaction on PostgreSQL
+        return Database::query($this->createDialect()->tableExistsSql(), [$name]) !== [];
     }
 
     /**
@@ -109,15 +104,17 @@ class TableFactory
      */
     private function createInstance(string $name): Table
     {
-        return new Table($name, $this->createDialect(db()->getConfigs()['driver'] ?? DatabaseType::MYSQL));
+        return new Table($name, $this->createDialect());
     }
 
     /**
      * Creates the dialect of the database driver
      * @throws DatabaseException
      */
-    private function createDialect(string $driver): SchemaDialectInterface
+    private function createDialect(): SchemaDialectInterface
     {
+        $driver = db()->getConfigs()['driver'] ?? DatabaseType::MYSQL;
+
         if (!isset(self::DIALECTS[$driver])) {
             throw DatabaseException::driverNotSupported($driver);
         }

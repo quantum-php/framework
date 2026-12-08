@@ -32,9 +32,41 @@ class MysqlDialect extends SchemaDialect
     /**
      * @inheritDoc
      */
+    public function tableExistsSql(): string
+    {
+        return "SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ? AND table_type = 'BASE TABLE'";
+    }
+
+    /**
+     * MySQL drops an index through its table
+     */
+    public function indexExistsSql(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * MySQL commits every schema change on its own, so a transaction around them cannot be committed or rolled back
+     */
+    public function supportsSchemaTransactions(): bool
+    {
+        return false;
+    }
+
+    /**
+     * @inheritDoc
+     */
     protected function autoIncrementColumn(Column $column, ?string $action): string
     {
         return $this->plainColumnSql($column, $action) . ' AUTO_INCREMENT';
+    }
+
+    /**
+     * MySQL also reads a backslash in a text value as an escape character
+     */
+    protected function quoteValue(string $value): string
+    {
+        return '\'' . str_replace(['\\', '\''], ['\\\\', '\'\''], $value) . '\'';
     }
 
     /**
@@ -44,7 +76,7 @@ class MysqlDialect extends SchemaDialect
     {
         return
             parent::plainColumnSql($column, $action) .
-            $this->part($column->get(Column::COMMENT), ' COMMENT \'', '\'') .
+            $this->part($column->get(Column::COMMENT) === null ? null : $this->quoteValue($column->get(Column::COMMENT)), ' COMMENT ') .
             $this->part($this->quoteIfSet($column->get(Column::AFTER)), ' AFTER ');
     }
 
@@ -54,5 +86,25 @@ class MysqlDialect extends SchemaDialect
     public function renameTable(Table $table): string
     {
         return 'RENAME TABLE ' . $this->quote($table->getName()) . ' TO ' . $this->quote($table->getNewName()) . ';';
+    }
+
+    /**
+     * MySQL drops an index in the ALTER TABLE of the other changes, see alterTableStatements()
+     */
+    protected function dropIndexStatements(Table $table): array
+    {
+        return [];
+    }
+
+    /**
+     * MySQL commits every statement on its own, so the drops go into one with the other changes:
+     * when a change fails, the indexes are still there
+     * @inheritDoc
+     */
+    protected function alterTableStatements(Table $table, array $changes): array
+    {
+        $drops = array_map(fn (string $name): string => 'DROP INDEX ' . $this->quote($name), $table->getDroppedIndexes());
+
+        return parent::alterTableStatements($table, [...$drops, ...$changes]);
     }
 }

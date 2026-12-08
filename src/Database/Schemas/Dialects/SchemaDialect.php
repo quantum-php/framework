@@ -31,6 +31,14 @@ abstract class SchemaDialect implements SchemaDialectInterface
     abstract protected function quote(string $name): string;
 
     /**
+     * @inheritDoc
+     */
+    public function supportsSchemaTransactions(): bool
+    {
+        return true;
+    }
+
+    /**
      * Builds the definition of an auto-increment column
      */
     abstract protected function autoIncrementColumn(Column $column, ?string $action): string;
@@ -40,7 +48,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
      */
     public function createTable(Table $table): array
     {
-        $definitions = array_filter([$this->columnsSql($table), $this->keysSql($table, '', $this->tableKeyTypes())]);
+        $definitions = [...$this->columnDefinitions($table), ...$this->keyDefinitions($table, '', $this->tableKeyTypes())];
 
         if ($definitions === []) {
             return [];
@@ -57,8 +65,23 @@ abstract class SchemaDialect implements SchemaDialectInterface
      */
     public function alterTable(Table $table): array
     {
-        $changes = array_filter([$this->columnsSql($table), $this->keysSql($table, 'ADD ', Key::cases()), $this->dropIndexesSql($table)]);
+        $changes = [...$this->columnDefinitions($table), ...$this->keyDefinitions($table, 'ADD ', $this->tableKeyTypes())];
 
+        // indexes are dropped first, so a column they use can be changed and a dropped name used again
+        return [
+            ...$this->dropIndexStatements($table),
+            ...$this->alterTableStatements($table, $changes),
+            ...$this->indexStatements($table),
+        ];
+    }
+
+    /**
+     * Builds the ALTER TABLE statements of the changes: one statement with all of them
+     * @param array<int, string> $changes
+     * @return array<int, string>
+     */
+    protected function alterTableStatements(Table $table, array $changes): array
+    {
         if ($changes === []) {
             return [];
         }
@@ -95,18 +118,46 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
+     * Builds the change of a column in ALTER TABLE: ADD, MODIFY, RENAME or DROP
+     */
+    protected function changedColumnSql(Column $column, string $action): string
+    {
+        return $action . ' COLUMN ' . $this->columnSql($column, $action);
+    }
+
+    /**
      * Builds the definition of a column without auto-increment
      */
     protected function plainColumnSql(Column $column, ?string $action): string
     {
-        $default = $column->defaultQuoted() ? '\'' : '';
-
         return
             $this->part($this->quoteIfSet($column->get(Column::NAME))) .
             $this->part($this->quoteIfSet($column->get(Column::NEW_NAME)), ' TO ') .
             $this->typeSql($column) .
             $this->part($column->get(Column::NULLABLE, $action), ' ') .
-            $this->part($column->get(Column::DEFAULT), ' DEFAULT ' . $default, $default);
+            $this->part($this->defaultSql($column), ' DEFAULT ');
+    }
+
+    /**
+     * Gets the default of a column as SQL: a text value quoted, an expression such as CURRENT_TIMESTAMP as it is
+     */
+    protected function defaultSql(Column $column): ?string
+    {
+        $default = $column->get(Column::DEFAULT);
+
+        if ($default === null) {
+            return null;
+        }
+
+        return $column->defaultQuoted() ? $this->quoteValue((string) $default) : (string) $default;
+    }
+
+    /**
+     * Quotes a text value, such as a default or a comment
+     */
+    protected function quoteValue(string $value): string
+    {
+        return '\'' . str_replace('\'', '\'\'', $value) . '\'';
     }
 
     /**
@@ -128,20 +179,26 @@ abstract class SchemaDialect implements SchemaDialectInterface
     protected function keys(Table $table): array
     {
         $keys = [];
+        $inlinePrimaryKeyColumns = $this->inlinePrimaryKeyColumns($table);
 
-        foreach ($table->getColumns() as $entry) {
-            $type = $entry['column']->get('indexKey');
+        foreach ($table->getIndexes() as $index) {
+            $type = $index->getType();
 
-            if ($type && !in_array(Key::from($type), $this->supportedKeyTypes(), true)) {
-                throw DatabaseException::methodNotSupported($type, static::class);
+            if (!in_array($type, $this->supportedKeyTypes(), true)) {
+                throw DatabaseException::methodNotSupported($type->value, static::class);
             }
 
-            // a column that declares its primary key itself needs no separate one, but keeps any other key
-            if ($type && !($type === Key::PRIMARY->value && $this->hasInlinePrimaryKey($entry['column']))) {
-                $keys[$type][] = [
-                    'column' => $entry['column']->get(Column::NAME),
-                    'name' => $entry['column']->get('indexName'),
-                ];
+            if ($type === Key::PRIMARY && array_intersect($index->getColumns(), $inlinePrimaryKeyColumns) !== []) {
+                // a column can declare the primary key itself only when it is the whole key
+                if (count($index->getColumns()) > 1) {
+                    throw DatabaseException::methodNotSupported('autoIncrement() in a primary key over several columns', static::class);
+                }
+
+                continue;
+            }
+
+            foreach ($index->getColumns() as $column) {
+                $keys[$type->value][] = ['column' => $column, 'name' => $index->getName()];
             }
         }
 
@@ -166,6 +223,15 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
+     * Builds the statements that drop indexes
+     * @return array<int, string>
+     */
+    protected function dropIndexStatements(Table $table): array
+    {
+        return array_map(fn (string $name): string => 'DROP INDEX ' . $this->quote($name) . ';', $table->getDroppedIndexes());
+    }
+
+    /**
      * Gets the key types that CREATE TABLE writes inside the table definition
      * @return array<int, Key>
      */
@@ -175,28 +241,43 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
-     * Builds the column definitions of the table
+     * Gets the names of the columns that declare their primary key themselves
+     * @return array<int, string>
      */
-    private function columnsSql(Table $table): string
+    private function inlinePrimaryKeyColumns(Table $table): array
+    {
+        $names = [];
+
+        foreach ($table->getColumns() as $entry) {
+            if ($this->hasInlinePrimaryKey($entry['column'])) {
+                $names[] = (string) $entry['column']->get(Column::NAME);
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Builds the column definitions of the table
+     * @return array<int, string>
+     */
+    private function columnDefinitions(Table $table): array
     {
         $columns = [];
 
         foreach ($table->getColumns() as $entry) {
-            if ($entry['action'] === Column::ADD_INDEX || $entry['action'] === Column::DROP_INDEX) {
-                continue;
-            }
-
-            $columns[] = ($entry['action'] ? $entry['action'] . ' COLUMN ' : '') . $this->columnSql($entry['column'], $entry['action']);
+            $columns[] = $entry['action'] ? $this->changedColumnSql($entry['column'], $entry['action']) : $this->columnSql($entry['column'], null);
         }
 
-        return implode(', ', $columns);
+        return $columns;
     }
 
     /**
      * Builds the primary key and the index keys of the given types
      * @param array<int, Key> $types
+     * @return array<int, string>
      */
-    private function keysSql(Table $table, string $prefix, array $types): string
+    private function keyDefinitions(Table $table, string $prefix, array $types): array
     {
         $keys = $this->keys($table);
         $sql = [];
@@ -214,12 +295,11 @@ abstract class SchemaDialect implements SchemaDialectInterface
             }
 
             foreach ($keys[$type->value] as $key) {
-                $name = $key['name'] ? ' ' . $this->quote($key['name']) : '';
-                $sql[] = $prefix . strtoupper($type->value) . $name . ' (' . $this->quote($key['column']) . ')';
+                $sql[] = $prefix . strtoupper($type->value) . ' ' . $this->quote((string) $key['name']) . ' (' . $this->quote($key['column']) . ')';
             }
         }
 
-        return implode(', ', $sql);
+        return $sql;
     }
 
     /**
@@ -237,33 +317,12 @@ abstract class SchemaDialect implements SchemaDialectInterface
             }
 
             foreach ($keys[$type->value] ?? [] as $key) {
-                // index names are shared by the whole database, so a default name includes the table
-                $name = $key['name'] ?? $table->getName() . '_' . $key['column'] . '_' . $type->value;
-
-                $statements[] = 'CREATE ' . ($type === Key::UNIQUE ? 'UNIQUE ' : '') . 'INDEX ' . $this->quote($name)
+                $statements[] = 'CREATE ' . ($type === Key::UNIQUE ? 'UNIQUE ' : '') . 'INDEX ' . $this->quote((string) $key['name'])
                     . ' ON ' . $this->quote($table->getName()) . ' (' . $this->quote($key['column']) . ');';
             }
         }
 
         return $statements;
-    }
-
-    /**
-     * Builds the statements that drop indexes
-     */
-    private function dropIndexesSql(Table $table): string
-    {
-        $drops = [];
-
-        foreach ($table->getColumns() as $entry) {
-            $index = $entry['column']->get('indexDrop');
-
-            if ($index) {
-                $drops[] = 'DROP INDEX ' . $this->quote($index);
-            }
-        }
-
-        return implode(', ', $drops);
     }
 
     /**
@@ -284,6 +343,6 @@ abstract class SchemaDialect implements SchemaDialectInterface
             return '';
         }
 
-        return $before . (is_array($value) ? "'" . implode("', '", $value) . "'" : $value) . $after;
+        return $before . (is_array($value) ? implode(', ', array_map(fn ($item): string => $this->quoteValue((string) $item), $value)) : $value) . $after;
     }
 }

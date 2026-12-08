@@ -24,12 +24,6 @@ use Quantum\Database\Database;
  * Class Table
  * @package Quantum\Database
  *
- * @method self autoIncrement()
- * @method self primary()
- * @method self index(string $name = null)
- * @method self unique(string $name = null)
- * @method self fulltext(string $name = null)
- * @method self spatial(string $name = null)
  * @method self nullable(bool $indeed = true)
  * @method self default($value, bool $quoted = true)
  * @method self defaultQuoted()
@@ -38,6 +32,11 @@ use Quantum\Database\Database;
  */
 class Table
 {
+    /**
+     * The longest index name: PostgreSQL's limit, the lowest of the supported databases
+     */
+    private const MAX_INDEX_NAME_LENGTH = 63;
+
     private readonly string $name;
 
     /**
@@ -53,6 +52,23 @@ class Table
      * @var array<int, array{column: Column, action: string|null}>
      */
     private array $columns = [];
+
+    /**
+     * The primary key: one key over all its columns
+     */
+    private ?Index $primaryKey = null;
+
+    /**
+     * The keys other than the primary key, in the order they were added
+     * @var array<int, Index>
+     */
+    private array $indexes = [];
+
+    /**
+     * The names of the indexes to drop
+     * @var array<int, string>
+     */
+    private array $droppedIndexes = [];
 
     /**
      * Table constructor.
@@ -86,6 +102,24 @@ class Table
     public function getColumns(): array
     {
         return $this->columns;
+    }
+
+    /**
+     * Gets the keys of the table, the primary key first: one key over all its columns
+     * @return array<int, Index>
+     */
+    public function getIndexes(): array
+    {
+        return $this->primaryKey === null ? $this->indexes : [$this->primaryKey, ...$this->indexes];
+    }
+
+    /**
+     * Gets the names of the indexes to drop
+     * @return array<int, string>
+     */
+    public function getDroppedIndexes(): array
+    {
+        return $this->droppedIndexes;
     }
 
     /**
@@ -185,18 +219,7 @@ class Table
     public function addIndex(string $columnName, Key $indexType, ?string $indexName = null): void
     {
         if ($this->action === TableAction::ALTER) {
-            $this->columns[] = [
-                'column' => new Column($columnName),
-                'action' => Column::ADD_INDEX,
-            ];
-
-            match ($indexType) {
-                Key::PRIMARY => $this->primary(),
-                Key::INDEX => $this->index($indexName),
-                Key::UNIQUE => $this->unique($indexName),
-                Key::FULLTEXT => $this->fulltext($indexName),
-                Key::SPATIAL => $this->spatial($indexName),
-            };
+            $this->addKey($indexType, $columnName, $indexName);
         }
     }
 
@@ -206,11 +229,65 @@ class Table
     public function dropIndex(string $indexName): void
     {
         if ($this->action === TableAction::ALTER) {
-            $this->columns[] = [
-                'column' => (new Column('dummy'))->indexDrop($indexName),
-                'action' => Column::DROP_INDEX,
-            ];
+            $this->droppedIndexes[] = $indexName;
         }
+    }
+
+    /**
+     * Makes the last column auto incremental, and a new column its primary key;
+     * a modified column keeps the keys it has, as with MySQL's MODIFY
+     */
+    public function autoIncrement(): Table
+    {
+        $key = $this->columnKey();
+        $this->columns[$key]['column']->autoIncrement();
+
+        return $this->columns[$key]['action'] === Column::MODIFY ? $this : $this->primary();
+    }
+
+    /**
+     * Adds the last column to the primary key
+     */
+    public function primary(): Table
+    {
+        $this->addKey(Key::PRIMARY, $this->lastColumnName());
+        return $this;
+    }
+
+    /**
+     * Adds an index over the last column
+     */
+    public function index(?string $name = null): Table
+    {
+        $this->addKey(Key::INDEX, $this->lastColumnName(), $name);
+        return $this;
+    }
+
+    /**
+     * Adds a unique key over the last column
+     */
+    public function unique(?string $name = null): Table
+    {
+        $this->addKey(Key::UNIQUE, $this->lastColumnName(), $name);
+        return $this;
+    }
+
+    /**
+     * Adds a fulltext key over the last column
+     */
+    public function fulltext(?string $name = null): Table
+    {
+        $this->addKey(Key::FULLTEXT, $this->lastColumnName(), $name);
+        return $this;
+    }
+
+    /**
+     * Adds a spatial key over the last column
+     */
+    public function spatial(?string $name = null): Table
+    {
+        $this->addKey(Key::SPATIAL, $this->lastColumnName(), $name);
+        return $this;
     }
 
     /**
@@ -267,8 +344,51 @@ class Table
      */
     private function save(): void
     {
+        $statements = $this->getStatements();
+
+        if ($statements === []) {
+            return;
+        }
+
+        $this->validateDroppedIndexes();
+
+        // inside a transaction the caller opened, the statements are part of it
+        if ($this->dialect->supportsSchemaTransactions() && !Database::inTransaction()) {
+            // all statements or none: a failed CREATE INDEX does not leave the new table behind
+            Database::transaction(fn () => $this->execute($statements));
+            return;
+        }
+
+        $this->execute($statements);
+    }
+
+    /**
+     * Checks that the indexes to drop are this table's, where the database would drop them by name alone
+     * @throws DatabaseException
+     */
+    private function validateDroppedIndexes(): void
+    {
+        $sql = $this->dialect->indexExistsSql();
+
+        if ($sql === null) {
+            return;
+        }
+
+        foreach ($this->droppedIndexes as $index) {
+            if (Database::query($sql, [$this->name, $index]) === []) {
+                throw DatabaseException::notFound('Index on table ' . $this->name, $index);
+            }
+        }
+    }
+
+    /**
+     * Runs the statements one by one
+     * @param array<int, string> $statements
+     */
+    private function execute(array $statements): void
+    {
         // one statement per call: a prepared query runs only the first of several statements
-        foreach ($this->getStatements() as $statement) {
+        foreach ($statements as $statement) {
             Database::execute($statement);
         }
     }
@@ -291,6 +411,71 @@ class Table
         }
 
         return !is_null($columnIndex);
+    }
+
+    /**
+     * Adds a key over a column: the column joins the one primary key, any other key is an index of its own
+     */
+    private function addKey(Key $type, string $column, ?string $name = null): void
+    {
+        if ($type !== Key::PRIMARY) {
+            // an empty name counts as no name
+            $index = new Index($type, [$column], $name ?: $this->defaultIndexName($type, [$column]));
+
+            // the same key asked for twice is one index: a second one with the same name would fail
+            foreach ($this->indexes as $existing) {
+                // compared strictly, so the names '1' and '01' stay two
+                if ([$existing->getType(), $existing->getColumns(), $existing->getName()] === [$type, [$column], $index->getName()]) {
+                    return;
+                }
+            }
+
+            $this->indexes[] = $index;
+
+            return;
+        }
+
+        $columns = $this->primaryKey?->getColumns() ?? [];
+
+        if (!in_array($column, $columns, true)) {
+            $this->primaryKey = new Index(Key::PRIMARY, [...$columns, $column]);
+        }
+    }
+
+    /**
+     * Builds the default index name, <table>_<columns>_<type>, the same on every database.
+     * Index names are shared by the whole database on SQLite and PostgreSQL, so the name includes the table.
+     * A name over the limit keeps its start and ends with a short hash of the full name.
+     * @param array<int, string> $columns
+     */
+    private function defaultIndexName(Key $type, array $columns): string
+    {
+        $name = $this->name . '_' . implode('_', $columns) . '_' . $type->value;
+
+        if (strlen($name) <= self::MAX_INDEX_NAME_LENGTH) {
+            return $name;
+        }
+
+        $hash = substr(sha1($name), 0, 8);
+
+        $length = self::MAX_INDEX_NAME_LENGTH - strlen($hash) - 1;
+
+        // whole characters only, up to that many bytes; the mbstring polyfill has no mb_strcut()
+        $start = mb_substr($name, 0, $length);
+
+        while (strlen($start) > $length) {
+            $start = mb_substr($start, 0, -1);
+        }
+
+        return $start . '_' . $hash;
+    }
+
+    /**
+     * Gets the name of the last added column
+     */
+    private function lastColumnName(): string
+    {
+        return (string) $this->columns[$this->columnKey()]['column']->get(Column::NAME);
     }
 
     /**

@@ -11,7 +11,6 @@ declare(strict_types=1);
 namespace Quantum\Database\Schemas;
 
 use Quantum\Database\Enums\Type;
-use Quantum\Database\Enums\Key;
 
 /**
  * Class Column
@@ -38,16 +37,6 @@ class Column
      * Action drop
      */
     public const DROP = 'DROP';
-
-    /**
-     * Action add index
-     */
-    public const ADD_INDEX = 'ADD_INDEX';
-
-    /**
-     * Action drop index
-     */
-    public const DROP_INDEX = 'DROP_INDEX';
 
     /**
      * Name property
@@ -138,12 +127,6 @@ class Column
 
     private ?string $autoincrement = null;
 
-    private ?string $indexKey = null;
-
-    private ?string $indexName = null;
-
-    private ?string $indexDrop = null;
-
     private ?string $comment = null;
 
     private ?string $afterColumn = null;
@@ -171,12 +154,6 @@ class Column
         return $this;
     }
 
-    public function indexDrop(string $indexName): Column
-    {
-        $this->indexDrop = $indexName;
-        return $this;
-    }
-
     /**
      * Gets the column property
      * @return mixed
@@ -192,63 +169,6 @@ class Column
     public function autoIncrement(): void
     {
         $this->autoincrement = 'AUTO_INCREMENT';
-        $this->primary();
-    }
-
-    /**
-     * Adds a primary key the column
-     */
-    public function primary(): void
-    {
-        $this->indexKey = Key::PRIMARY->value;
-    }
-
-    /**
-     * Adds an index key to the column
-     */
-    public function index(?string $name = null): void
-    {
-        $this->indexKey = Key::INDEX->value;
-
-        if ($name) {
-            $this->indexName = $name;
-        }
-    }
-
-    /**
-     * Adds unique key to the column
-     */
-    public function unique(?string $name = null): void
-    {
-        $this->indexKey = Key::UNIQUE->value;
-
-        if ($name) {
-            $this->indexName = $name;
-        }
-    }
-
-    /**
-     * Adds a fulltext key the column
-     */
-    public function fulltext(?string $name = null): void
-    {
-        $this->indexKey = Key::FULLTEXT->value;
-
-        if ($name) {
-            $this->indexName = $name;
-        }
-    }
-
-    /**
-     * Adds a spatial key the column
-     */
-    public function spatial(?string $name = null): void
-    {
-        $this->indexKey = Key::SPATIAL->value;
-
-        if ($name) {
-            $this->indexName = $name;
-        }
     }
 
     /**
