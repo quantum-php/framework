@@ -419,7 +419,8 @@ class Table
     private function addKey(Key $type, string $column, ?string $name = null): void
     {
         if ($type !== Key::PRIMARY) {
-            $index = new Index($type, [$column], $name ?? $this->defaultIndexName($type, [$column]));
+            // an empty name counts as no name
+            $index = new Index($type, [$column], $name ?: $this->defaultIndexName($type, [$column]));
 
             // the same key asked for twice is one index: a second one with the same name would fail
             foreach ($this->indexes as $existing) {

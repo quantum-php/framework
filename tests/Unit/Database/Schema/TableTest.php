@@ -809,6 +809,15 @@ class TableTest extends TestCase
         $this->assertEquals('CREATE TABLE `items` (`id` INT NOT NULL, `tenant_id` INT NOT NULL, PRIMARY KEY (`id`, `tenant_id`));', $table->getSql());
     }
 
+    public function testEmptyIndexNameGetsTheDefaultName(): void
+    {
+        $table = new Table('users');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex('email', Key::UNIQUE, '');
+
+        $this->assertSame('users_email_unique', $table->getIndexes()[0]->getName());
+    }
+
     public function testSameKeyTwiceIsOneIndex(): void
     {
         $table = new Table('users');
