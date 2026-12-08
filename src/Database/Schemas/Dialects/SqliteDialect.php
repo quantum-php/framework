@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace Quantum\Database\Schemas\Dialects;
 
+use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Schemas\Column;
 use Quantum\Database\Schemas\Table;
 use Quantum\Database\Enums\Key;
@@ -78,6 +79,21 @@ class SqliteDialect extends SchemaDialect
     protected function tableKeyTypes(): array
     {
         return [Key::PRIMARY];
+    }
+
+    /**
+     * SQLite cannot add a primary key to an existing table without rebuilding it
+     * @inheritDoc
+     */
+    public function alterTable(Table $table): array
+    {
+        foreach ($table->getIndexes() as $index) {
+            if ($index->getType() === Key::PRIMARY) {
+                throw DatabaseException::methodNotSupported('a primary key on an existing table', static::class);
+            }
+        }
+
+        return parent::alterTable($table);
     }
 
     /**

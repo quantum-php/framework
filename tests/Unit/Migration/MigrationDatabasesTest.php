@@ -207,6 +207,31 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    public function testSqliteRefusesAPrimaryKeyOnAnExistingTable(): void
+    {
+        $this->useDatabase('sqlite');
+        $this->dropQuotedTables('sqlite', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (id INTEGER)');
+
+            try {
+                $table = (new TableFactory())->get('items');
+                $table->addColumn('slug', 'varchar', 255)->nullable();
+                $table->addIndex('id', Key::PRIMARY);
+                unset($table);
+                $this->fail('SQLite cannot add a primary key to an existing table');
+            } catch (DatabaseException $e) {
+                $this->assertStringContainsString('a primary key on an existing table', $e->getMessage());
+            }
+
+            // refused before any statement ran
+            $this->assertSame(['id'], Database::fetchColumns('items'));
+        } finally {
+            $this->dropQuotedTables('sqlite', ['items']);
+        }
+    }
+
     public function testSqliteFindsATableInAnyCase(): void
     {
         $this->useDatabase('sqlite');

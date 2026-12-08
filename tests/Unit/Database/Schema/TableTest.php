@@ -706,6 +706,33 @@ class TableTest extends TestCase
         ], $table->getStatements());
     }
 
+    #[DataProvider('primaryKeyOnAnExistingTableProvider')]
+    public function testPrimaryKeyOnAnExistingTableThrowsOnSqlite(string $way): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('a primary key on an existing table');
+
+        $table = new Table('items', new SqliteDialect());
+        $table->setAction(TableAction::ALTER);
+
+        match ($way) {
+            'addIndex' => $table->addIndex('id', Key::PRIMARY),
+            'primary' => $table->addColumn('id', Type::INT)->primary(),
+            'autoIncrement' => $table->addColumn('id', Type::INT)->autoIncrement(),
+        };
+
+        unset($table);
+    }
+
+    public static function primaryKeyOnAnExistingTableProvider(): array
+    {
+        return [
+            'addIndex' => ['addIndex'],
+            'primary' => ['primary'],
+            'autoIncrement' => ['autoIncrement'],
+        ];
+    }
+
     public function testEveryColumnChangeIsAStatementOfItsOwnOnSqlite(): void
     {
         $table = new Table('posts', new SqliteDialect());
