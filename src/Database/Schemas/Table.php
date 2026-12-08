@@ -308,7 +308,8 @@ class Table
     }
 
     /**
-     * Gets the statements of the action, in the order they run
+     * Gets the statements of the action, in the order they run. Saving may add some that need the database to be
+     * known: on SQLite, the drops of the indexes that use a dropped column
      * @return array<int, string>
      */
     public function getStatements(): array
@@ -344,6 +345,8 @@ class Table
      */
     private function save(): void
     {
+        $this->dropIndexesOfDroppedColumns();
+
         $statements = $this->getStatements();
 
         if ($statements === []) {
@@ -360,6 +363,45 @@ class Table
         }
 
         $this->execute($statements);
+    }
+
+    /**
+     * Drops the indexes that use a dropped column, where the database does not do it itself
+     */
+    private function dropIndexesOfDroppedColumns(): void
+    {
+        $sql = $this->dialect->columnIndexesSql();
+
+        if ($sql === null) {
+            return;
+        }
+
+        // names the migration has given to columns so far: their indexes are looked up before it runs,
+        // so such a name would find the indexes of the column that had it before
+        $givenNames = [];
+
+        foreach ($this->columns as $entry) {
+            $name = strtolower((string) $entry['column']->get(Column::NAME));
+
+            if ($entry['action'] === Column::ADD) {
+                $givenNames[] = $name;
+            } elseif ($entry['action'] === Column::RENAME) {
+                $givenNames[] = strtolower((string) $entry['column']->get(Column::NEW_NAME));
+            }
+
+            if ($entry['action'] !== Column::DROP || in_array($name, $givenNames, true)) {
+                continue;
+            }
+
+            $indexes = array_column(Database::query($sql, [$this->name, $name]), 'name');
+
+            foreach ($indexes as $index) {
+                // the migration may drop it already; the database reads names in any case
+                if (!in_array(strtolower($index), array_map(strtolower(...), $this->droppedIndexes), true)) {
+                    $this->droppedIndexes[] = $index;
+                }
+            }
+        }
     }
 
     /**

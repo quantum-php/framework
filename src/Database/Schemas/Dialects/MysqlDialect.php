@@ -46,6 +46,14 @@ class MysqlDialect extends SchemaDialect
     }
 
     /**
+     * MySQL takes a dropped column out of its indexes itself
+     */
+    public function columnIndexesSql(): ?string
+    {
+        return null;
+    }
+
+    /**
      * MySQL commits every schema change on its own, so a transaction around them cannot be committed or rolled back
      */
     public function supportsSchemaTransactions(): bool

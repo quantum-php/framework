@@ -54,6 +54,12 @@ interface SchemaDialectInterface
     public function indexExistsSql(): ?string;
 
     /**
+     * Builds the query that finds the names (`name`) of the indexes that use a column, given the table and the column
+     * as parameters. Null when the database handles them itself when the column is dropped
+     */
+    public function columnIndexesSql(): ?string;
+
+    /**
      * Tells whether the database can run schema changes in a transaction, so they are rolled back when one fails
      */
     public function supportsSchemaTransactions(): bool;

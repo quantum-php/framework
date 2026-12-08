@@ -48,6 +48,16 @@ class SqliteDialect extends SchemaDialect
     }
 
     /**
+     * SQLite refuses to drop a column that an index uses
+     * @inheritDoc
+     */
+    public function columnIndexesSql(): ?string
+    {
+        // an index without SQL belongs to a constraint of the table, and cannot be dropped
+        return "SELECT m.name AS name FROM sqlite_master m, pragma_index_info(m.name) i WHERE m.type = 'index' AND m.sql IS NOT NULL AND m.tbl_name = ? COLLATE NOCASE AND i.name = ? COLLATE NOCASE";
+    }
+
+    /**
      * SQLite increments only an INTEGER PRIMARY KEY column, declared in the column itself
      */
     protected function autoIncrementColumn(Column $column, ?string $action): string
