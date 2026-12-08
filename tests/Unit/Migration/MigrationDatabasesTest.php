@@ -611,6 +611,32 @@ class MigrationDatabasesTest extends AppTestCase
     }
 
     #[DataProvider('databases')]
+    public function testEveryTypeCanBeCreated(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['types']);
+
+        // the types that need a size or values
+        $sizes = ['char' => 36, 'varchar' => 255, 'binary' => 16, 'varbinary' => 255, 'decimal' => '10,2', 'enum' => ['a', 'b']];
+        // PostgreSQL has a geometry type only with the PostGIS extension
+        $types = array_filter(Type::cases(), fn (Type $type): bool => !($driver === 'pgsql' && $type === Type::GEOMETRY));
+
+        try {
+            $table = (new TableFactory())->create('types');
+
+            foreach ($types as $type) {
+                $table->addColumn('c_' . $type->value, $type, $sizes[$type->value] ?? null)->nullable();
+            }
+
+            unset($table);
+
+            $this->assertCount(count($types), Database::fetchColumns('types'));
+        } finally {
+            $this->dropQuotedTables($driver, ['types']);
+        }
+    }
+
+    #[DataProvider('databases')]
     public function testEnumTakesOnlyItsValues(string $driver): void
     {
         $this->useDatabase($driver);
