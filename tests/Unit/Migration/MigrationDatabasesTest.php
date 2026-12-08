@@ -227,15 +227,18 @@ class MigrationDatabasesTest extends AppTestCase
         $this->useDatabase('pgsql');
         $this->dropQuotedTables('pgsql', ['items']);
 
+        // a new name without IF NOT EXISTS, so only a schema this test created is dropped
+        $schema = 'quantum_test_' . uniqid();
+        Database::execute('CREATE SCHEMA ' . $schema);
+
         try {
-            Database::execute('CREATE SCHEMA IF NOT EXISTS ahead');
             Database::execute('CREATE TABLE public.items (id INTEGER)');
-            Database::execute('SET search_path TO ahead, public');
+            Database::execute('SET search_path TO ' . $schema . ', public');
 
             $this->assertTrue((new TableFactory())->checkTableExists('items'));
         } finally {
             Database::execute('SET search_path TO public');
-            Database::execute('DROP SCHEMA IF EXISTS ahead');
+            Database::execute('DROP SCHEMA ' . $schema);
             $this->dropQuotedTables('pgsql', ['items']);
         }
     }
