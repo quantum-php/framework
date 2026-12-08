@@ -69,11 +69,18 @@ class SqliteDialect extends SchemaDialect
     }
 
     /**
-     * SQLite takes any type name, and has no column attributes such as UNSIGNED
+     * SQLite takes any type name, but stores a value that looks like a number as a number under a name it does not know,
+     * which would change JSON and binary values. It has no column attributes such as UNSIGNED
      */
     protected function portableType(Type $type, Column $column): string
     {
-        return $this->nativeType($column);
+        return match ($type) {
+            Type::BINARY, Type::VARBINARY, Type::BLOB => 'BLOB',
+            Type::JSON => 'TEXT',
+            Type::TINYINT, Type::SMALLINT, Type::MEDIUMINT, Type::INT, Type::BIGINT, Type::DECIMAL, Type::FLOAT, Type::DOUBLE,
+            Type::BOOL, Type::CHAR, Type::VARCHAR, Type::TINYTEXT, Type::TEXT, Type::MEDIUMTEXT, Type::LONGTEXT, Type::ENUM,
+            Type::DATE, Type::DATETIME, Type::TIME, Type::TIMESTAMP, Type::YEAR, Type::GEOMETRY => $this->nativeType($column),
+        };
     }
 
     /**

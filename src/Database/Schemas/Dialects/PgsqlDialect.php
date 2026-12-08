@@ -148,17 +148,18 @@ class PgsqlDialect extends SchemaDialect
     protected function portableType(Type $type, Column $column): string
     {
         return match ($type) {
-            Type::TINYINT, Type::SMALLINT => 'SMALLINT',
+            Type::TINYINT, Type::SMALLINT, Type::YEAR => 'SMALLINT',
             Type::MEDIUMINT => 'INTEGER',
             Type::INT => 'INT',
             Type::BIGINT => 'BIGINT',
             Type::FLOAT => 'FLOAT',
             Type::DOUBLE => 'DOUBLE PRECISION',
+            Type::BOOL => 'BOOLEAN',
             Type::TINYTEXT, Type::TEXT, Type::MEDIUMTEXT, Type::LONGTEXT => 'TEXT',
-            Type::BINARY, Type::BLOB => 'BYTEA',
+            Type::BINARY, Type::VARBINARY, Type::BLOB => 'BYTEA',
             Type::DATETIME => 'TIMESTAMP',
-            Type::DECIMAL, Type::BOOL, Type::CHAR, Type::VARCHAR, Type::VARBINARY, Type::ENUM, Type::DATE, Type::TIME,
-            Type::TIMESTAMP, Type::YEAR, Type::JSON, Type::GEOMETRY => $this->nativeType($column),
+            Type::DECIMAL, Type::CHAR, Type::VARCHAR, Type::ENUM, Type::DATE, Type::TIME, Type::TIMESTAMP, Type::JSON,
+            Type::GEOMETRY => $this->nativeType($column),
         };
     }
 

@@ -279,17 +279,17 @@ class TableTest extends TestCase
                 . '`c_mediumint` MEDIUMINT(8) NOT NULL, `c_int` INT(11) NOT NULL, `c_bigint` BIGINT(20) NOT NULL, '
                 . '`c_decimal` DECIMAL(10,2) NOT NULL, `c_float` FLOAT NOT NULL, `c_double` DOUBLE NOT NULL, `c_bool` BOOL NOT NULL, '
                 . '`c_char` CHAR(36) NOT NULL, `c_varchar` VARCHAR(255) NOT NULL, `c_tinytext` TINYTEXT NOT NULL, `c_text` TEXT NOT NULL, '
-                . '`c_mediumtext` MEDIUMTEXT NOT NULL, `c_longtext` LONGTEXT NOT NULL, `c_binary` BINARY(16) NOT NULL, '
-                . '`c_varbinary` VARBINARY(255) NOT NULL, `c_blob` BLOB NOT NULL, `c_date` DATE NOT NULL, `c_time` TIME NOT NULL, '
-                . '`c_datetime` DATETIME NOT NULL, `c_timestamp` TIMESTAMP NOT NULL, `c_year` YEAR NOT NULL, `c_json` JSON NOT NULL, '
+                . '`c_mediumtext` MEDIUMTEXT NOT NULL, `c_longtext` LONGTEXT NOT NULL, `c_binary` BLOB NOT NULL, '
+                . '`c_varbinary` BLOB NOT NULL, `c_blob` BLOB NOT NULL, `c_date` DATE NOT NULL, `c_time` TIME NOT NULL, '
+                . '`c_datetime` DATETIME NOT NULL, `c_timestamp` TIMESTAMP NOT NULL, `c_year` YEAR NOT NULL, `c_json` TEXT NOT NULL, '
                 . "`c_enum` ENUM('a', 'b') NOT NULL, `c_geometry` GEOMETRY NOT NULL, `c_integer` INTEGER(11) NOT NULL, `c_jsonb` JSONB NOT NULL);"],
             'pgsql' => [PgsqlDialect::class, 'CREATE TABLE "types" ("c_tinyint" SMALLINT NOT NULL, "c_smallint" SMALLINT NOT NULL, '
                 . '"c_mediumint" INTEGER NOT NULL, "c_int" INT NOT NULL, "c_bigint" BIGINT NOT NULL, '
-                . '"c_decimal" DECIMAL(10,2) NOT NULL, "c_float" FLOAT NOT NULL, "c_double" DOUBLE PRECISION NOT NULL, "c_bool" BOOL NOT NULL, '
+                . '"c_decimal" DECIMAL(10,2) NOT NULL, "c_float" FLOAT NOT NULL, "c_double" DOUBLE PRECISION NOT NULL, "c_bool" BOOLEAN NOT NULL, '
                 . '"c_char" CHAR(36) NOT NULL, "c_varchar" VARCHAR(255) NOT NULL, "c_tinytext" TEXT NOT NULL, "c_text" TEXT NOT NULL, '
                 . '"c_mediumtext" TEXT NOT NULL, "c_longtext" TEXT NOT NULL, "c_binary" BYTEA NOT NULL, '
-                . '"c_varbinary" VARBINARY(255) NOT NULL, "c_blob" BYTEA NOT NULL, "c_date" DATE NOT NULL, "c_time" TIME NOT NULL, '
-                . '"c_datetime" TIMESTAMP NOT NULL, "c_timestamp" TIMESTAMP NOT NULL, "c_year" YEAR NOT NULL, "c_json" JSON NOT NULL, '
+                . '"c_varbinary" BYTEA NOT NULL, "c_blob" BYTEA NOT NULL, "c_date" DATE NOT NULL, "c_time" TIME NOT NULL, '
+                . '"c_datetime" TIMESTAMP NOT NULL, "c_timestamp" TIMESTAMP NOT NULL, "c_year" SMALLINT NOT NULL, "c_json" JSON NOT NULL, '
                 . "\"c_enum\" ENUM('a', 'b') NOT NULL, \"c_geometry\" GEOMETRY NOT NULL, \"c_integer\" INTEGER NOT NULL, \"c_jsonb\" JSONB NOT NULL);"],
         ];
     }
@@ -306,6 +306,15 @@ class TableTest extends TestCase
         ['json', null], ['enum', ['a', 'b']], ['geometry', null],
         ['integer', 11], ['jsonb', null],
     ];
+
+    public function testBooleanTakesNoSizeOnPgsql(): void
+    {
+        $table = new Table('test', new PgsqlDialect());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('active', Type::BOOL, 1);
+
+        $this->assertEquals('CREATE TABLE "test" ("active" BOOLEAN NOT NULL);', $table->getSql());
+    }
 
     public function testRenameTableOnPgsql(): void
     {
