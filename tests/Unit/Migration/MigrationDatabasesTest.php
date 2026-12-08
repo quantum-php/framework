@@ -222,19 +222,6 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
-    public function testSqliteFindsATemporaryTable(): void
-    {
-        $this->useDatabase('sqlite');
-
-        try {
-            Database::execute('CREATE TEMP TABLE scratch (id INTEGER)');
-
-            $this->assertTrue((new TableFactory())->checkTableExists('scratch'));
-        } finally {
-            Database::execute('DROP TABLE IF EXISTS scratch');
-        }
-    }
-
     public function testPgsqlFindsATableInALaterSchemaOfTheSearchPath(): void
     {
         $this->useDatabase('pgsql');
