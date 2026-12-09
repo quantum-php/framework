@@ -59,4 +59,15 @@ class DiExceptionTest extends AppTestCase
         );
         $this->assertSame(E_ERROR, $exception->getCode());
     }
+
+    public function testAmbiguousParameterFactory(): void
+    {
+        $exception = DiException::ambiguousParameter('mailer', 'App\Service::__construct', 'App\Smtp|App\Sendmail', ['App\Smtp', 'App\Sendmail']);
+
+        $this->assertSame(
+            'The parameter `$mailer` of `App\Service::__construct` with the type `App\Smtp|App\Sendmail` matches more than one dependency: `App\Smtp, App\Sendmail`.',
+            $exception->getMessage()
+        );
+        $this->assertSame(E_ERROR, $exception->getCode());
+    }
 }

@@ -13,6 +13,8 @@ namespace Quantum\Di;
 use Quantum\Di\Exceptions\DiException;
 use ReflectionException;
 use ReflectionParameter;
+use ReflectionUnionType;
+use ReflectionNamedType;
 use ReflectionFunction;
 use ReflectionMethod;
 use ReflectionClass;
@@ -249,20 +251,20 @@ class DiContainer
      */
     private function resolveParameter(ReflectionParameter $param, array &$args = [])
     {
+        $paramType = $param->getType();
+
+        if ($paramType instanceof ReflectionUnionType && !$param->isVariadic() && $this->isClassUnion($paramType)) {
+            return $this->resolveUnionParameter($param, $paramType, $args);
+        }
+
         $type = null;
 
-        if ($param->getType() instanceof \ReflectionNamedType) {
-            $type = $param->getType()->getName();
+        if ($paramType instanceof ReflectionNamedType) {
+            $type = $paramType->getName();
         }
 
-        if ($type !== null && $this->registry->isRegistered($type)) {
-            /** @var class-string $type */
-            return $this->get($type);
-        }
-
-        if ($type !== null && $this->instantiable($type)) {
-            /** @var class-string $type */
-            return $this->create($type);
+        if ($type !== null && $this->resolvable($type)) {
+            return $this->resolveClass($type);
         }
 
         if ($type === 'array') {
@@ -277,13 +279,123 @@ class DiContainer
             return $param->getDefaultValue();
         }
 
-        $paramType = $param->getType();
-
         if ($paramType === null || $paramType->allowsNull() || $param->isVariadic()) {
             return null;
         }
 
         throw DiException::parameterNotResolvable($param->getName(), $this->location($param), (string) $paramType);
+    }
+
+    /**
+     * Resolves a parameter whose union type has only classes, interfaces and null.
+     * A passed argument is taken only when it fits the type, so it is never given to the wrong parameter.
+     * @param array<mixed> $args
+     * @return mixed
+     * @throws DiException|ReflectionException
+     */
+    private function resolveUnionParameter(ReflectionParameter $param, ReflectionUnionType $type, array &$args)
+    {
+        if ($args !== [] && $this->fits($args[array_key_first($args)], $type)) {
+            return array_shift($args);
+        }
+
+        if ($param->isDefaultValueAvailable()) {
+            return $param->getDefaultValue();
+        }
+
+        $candidates = $this->unionCandidates($type);
+
+        if (count($candidates) === 1) {
+            return $this->resolveClass($candidates[0]);
+        }
+
+        if ($type->allowsNull()) {
+            return null;
+        }
+
+        if ($candidates !== []) {
+            throw DiException::ambiguousParameter($param->getName(), $this->location($param), (string) $type, $candidates);
+        }
+
+        throw DiException::parameterNotResolvable($param->getName(), $this->location($param), (string) $type);
+    }
+
+    /**
+     * Checks that every member of the union is a class, an interface or null
+     */
+    private function isClassUnion(ReflectionUnionType $type): bool
+    {
+        foreach ($type->getTypes() as $member) {
+            if (!$member instanceof ReflectionNamedType) {
+                return false;
+            }
+
+            if ($member->isBuiltin() && $member->getName() !== 'null') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Checks if a passed argument fits the union type
+     */
+    private function fits(mixed $value, ReflectionUnionType $type): bool
+    {
+        if ($value === null) {
+            return $type->allowsNull();
+        }
+
+        if (!is_object($value)) {
+            return false;
+        }
+
+        foreach ($type->getTypes() as $member) {
+            if ($member instanceof ReflectionNamedType && !$member->isBuiltin() && is_a($value, $member->getName())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Lists the members of the union the container can resolve, in declaration order
+     * @return array<string>
+     */
+    private function unionCandidates(ReflectionUnionType $type): array
+    {
+        $candidates = [];
+
+        foreach ($type->getTypes() as $member) {
+            if ($member instanceof ReflectionNamedType && !$member->isBuiltin() && $this->resolvable($member->getName())) {
+                $candidates[] = $member->getName();
+            }
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * Checks if the container can resolve the class: it is registered or instantiable
+     */
+    private function resolvable(string $class): bool
+    {
+        return $this->registry->isRegistered($class) || $this->instantiable($class);
+    }
+
+    /**
+     * Resolves a class: the shared instance when registered, otherwise a new one
+     * @return mixed
+     * @throws DiException|ReflectionException
+     */
+    private function resolveClass(string $class)
+    {
+        /** @var class-string $class */
+        return $this->registry->isRegistered($class)
+            ? $this->get($class)
+            : $this->create($class);
     }
 
     /**

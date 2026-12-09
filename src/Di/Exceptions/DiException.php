@@ -74,4 +74,15 @@ class DiException extends BaseException
             E_ERROR
         );
     }
+
+    /**
+     * @param array<string> $candidates
+     */
+    public static function ambiguousParameter(string $parameter, string $location, string $type, array $candidates): DiException
+    {
+        return new self(
+            _message(ExceptionMessages::AMBIGUOUS_PARAMETER, [$parameter, $location, $type, implode(', ', $candidates)]),
+            E_ERROR
+        );
+    }
 }

@@ -48,6 +48,13 @@ namespace Quantum\Tests\Unit\Di\Fixtures {
         {
         }
     }
+
+    class UnionConsumer
+    {
+        public function __construct(public ReaderInterface|UnboundInterface $reader)
+        {
+        }
+    }
 }
 
 namespace Quantum\Tests\Unit\Di {
@@ -58,6 +65,7 @@ namespace Quantum\Tests\Unit\Di {
     use Quantum\Tests\Unit\Di\Fixtures\WriterInterface;
     use Quantum\Tests\Unit\Di\Fixtures\UnboundConsumer;
     use Quantum\Tests\Unit\Di\Fixtures\LoggerConsumer;
+    use Quantum\Tests\Unit\Di\Fixtures\UnionConsumer;
     use Quantum\Tests\Unit\Di\Fixtures\FileStream;
     use Quantum\Tests\Unit\Di\Fixtures\Status;
     use Quantum\Tests\Unit\Di\Fixtures\Mailer;
@@ -278,6 +286,101 @@ namespace Quantum\Tests\Unit\Di {
 
         public function actionWithUnbound(UnboundInterface $unbound): void
         {
+        }
+
+        public function testUnionWithOneRegisteredMemberGetsIt(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+
+            [$reader] = $this->container->autowire(fn (UnboundInterface|ReaderInterface $reader) => null);
+
+            $this->assertInstanceOf(FileStream::class, $reader);
+            $this->assertSame($reader, $this->container->get(ReaderInterface::class));
+        }
+
+        public function testUnionWithOneInstantiableMemberIsResolvedLikeANamedType(): void
+        {
+            [$logger] = $this->container->autowire(fn (Logger|UnboundInterface $logger) => null);
+
+            $this->assertInstanceOf(Logger::class, $logger);
+            $this->assertTrue($this->container->isRegistered(Logger::class));
+            $this->assertFalse($this->container->has(Logger::class));
+        }
+
+        public function testNullableUnionWithOneResolvableMemberGetsIt(): void
+        {
+            [$logger] = $this->container->autowire(fn (Logger|UnboundInterface|null $logger) => null);
+
+            $this->assertInstanceOf(Logger::class, $logger);
+        }
+
+        public function testConstructorUnionParameterIsResolved(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+
+            $consumer = $this->container->create(UnionConsumer::class);
+
+            $this->assertInstanceOf(FileStream::class, $consumer->reader);
+        }
+
+        public function testUnionLeavesRouteParametersInLine(): void
+        {
+            $params = $this->container->autowire(
+                fn (Logger|UnboundInterface $logger, string $id) => null,
+                ['id' => '5']
+            );
+
+            $this->assertInstanceOf(Logger::class, $params[0]);
+            $this->assertSame('5', $params[1]);
+        }
+
+        public function testUnionTakesAPassedNullWhenNullable(): void
+        {
+            $this->container->register(Logger::class);
+
+            $params = $this->container->autowire(fn (Logger|Mailer|null $service) => null, [null]);
+
+            $this->assertSame([null], $params);
+        }
+
+        public function testUnionWithSeveralResolvableMembersThrows(): void
+        {
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'The parameter `$service` of `' . self::class . '::{closure}` with the type `'
+                . Logger::class . '|' . Mailer::class . '` matches more than one dependency: `'
+                . Logger::class . ', ' . Mailer::class . '`.'
+            );
+
+            $this->container->autowire(fn (Logger|Mailer $service) => null);
+        }
+
+        public function testNullableUnionWithSeveralResolvableMembersGetsNullAndLeavesRouteParametersInLine(): void
+        {
+            $params = $this->container->autowire(
+                fn (Logger|Mailer|null $service, string $id) => null,
+                ['id' => '5']
+            );
+
+            $this->assertSame([null, '5'], $params);
+        }
+
+        public function testUnionWithoutResolvableMemberThrows(): void
+        {
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'The parameter `$reader` of `' . self::class . '::{closure}` with the type `'
+                . UnboundInterface::class . '|' . ReaderInterface::class . '` cannot be resolved.'
+            );
+
+            $this->container->autowire(fn (UnboundInterface|ReaderInterface $reader) => null, ['id' => '5']);
+        }
+
+        public function testUnionDoesNotResolveAMemberThatOnlyFitsByName(): void
+        {
+            $this->expectException(DiException::class);
+
+            $this->container->autowire(fn (UnboundInterface|AbstractHandler $handler) => null);
         }
     }
 }

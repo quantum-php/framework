@@ -31,4 +31,6 @@ final class ExceptionMessages extends BaseExceptionMessages
     public const INVALID_CALLABLE = 'Invalid callable provided: expected Closure or array-style callable `{%1}`';
 
     public const PARAMETER_NOT_RESOLVABLE = 'The parameter `${%1}` of `{%2}` with the type `{%3}` cannot be resolved.';
+
+    public const AMBIGUOUS_PARAMETER = 'The parameter `${%1}` of `{%2}` with the type `{%3}` matches more than one dependency: `{%4}`.';
 }
