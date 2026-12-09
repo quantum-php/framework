@@ -795,6 +795,28 @@ class TableTest extends TestCase
         $this->assertSame(['post_uuid', 'user_uuid'], $table->getIndexes()[0]->getColumns());
     }
 
+    #[DataProvider('invalidColumnListProvider')]
+    public function testAddIndexRefusesAnInvalidColumnList(array $columns, Key $key, string $what): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('The method `' . $what . '` is not supported for `' . Table::class . '`.');
+
+        $table->addIndex($columns, $key);
+    }
+
+    public static function invalidColumnListProvider(): array
+    {
+        return [
+            'no columns for an index' => [[], Key::INDEX, 'addIndex() without columns'],
+            'no columns for the primary key' => [[], Key::PRIMARY, 'addIndex() without columns'],
+            'a column twice in an index' => [['post_uuid', 'post_uuid'], Key::UNIQUE, 'addIndex() with a column listed twice'],
+            'a column twice in the primary key' => [['post_id', 'tag_id', 'post_id'], Key::PRIMARY, 'addIndex() with a column listed twice'],
+        ];
+    }
+
     public function testAddIndexWithAListOfOneColumnIsTheSameAsTheColumnName(): void
     {
         $table = new Table('comments');

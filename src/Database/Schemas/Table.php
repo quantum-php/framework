@@ -231,12 +231,23 @@ class Table
     /**
      * Adds an index over one column or over several, in the given order, to a new or a changed table
      * @param string|array<int, string> $columns
+     * @throws DatabaseException
      */
     public function addIndex(string|array $columns, Key $indexType, ?string $indexName = null): void
     {
+        // only the order of the columns counts, not the keys of the list
+        $columns = array_values((array) $columns);
+
+        if ($columns === []) {
+            throw DatabaseException::methodNotSupported('addIndex() without columns', static::class);
+        }
+
+        if (count(array_unique($columns)) !== count($columns)) {
+            throw DatabaseException::methodNotSupported('addIndex() with a column listed twice', static::class);
+        }
+
         if (in_array($this->action, [TableAction::CREATE, TableAction::ALTER], true)) {
-            // only the order of the columns counts, not the keys of the list
-            $this->addKey($indexType, array_values((array) $columns), $indexName);
+            $this->addKey($indexType, $columns, $indexName);
         }
     }
 
