@@ -30,6 +30,10 @@ namespace Quantum\Tests\Unit\Di\Fixtures {
     {
     }
 
+    class ReadOnlyStream implements ReaderInterface
+    {
+    }
+
     enum Status: string
     {
         case Active = 'active';
@@ -65,6 +69,7 @@ namespace Quantum\Tests\Unit\Di {
     use Quantum\Tests\Unit\Di\Fixtures\WriterInterface;
     use Quantum\Tests\Unit\Di\Fixtures\UnboundConsumer;
     use Quantum\Tests\Unit\Di\Fixtures\LoggerConsumer;
+    use Quantum\Tests\Unit\Di\Fixtures\ReadOnlyStream;
     use Quantum\Tests\Unit\Di\Fixtures\UnionConsumer;
     use Quantum\Tests\Unit\Di\Fixtures\FileStream;
     use Quantum\Tests\Unit\Di\Fixtures\Status;
@@ -381,6 +386,127 @@ namespace Quantum\Tests\Unit\Di {
             $this->expectException(DiException::class);
 
             $this->container->autowire(fn (UnboundInterface|AbstractHandler $handler) => null);
+        }
+
+        public function testIntersectionGetsARegisteredClassThatSatisfiesEveryPart(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+
+            [$stream] = $this->container->autowire(fn (ReaderInterface&WriterInterface $stream) => null);
+
+            $this->assertInstanceOf(FileStream::class, $stream);
+            $this->assertSame($stream, $this->container->get(ReaderInterface::class));
+        }
+
+        public function testIntersectionGetsAnInstantiableClassPart(): void
+        {
+            [$stream] = $this->container->autowire(fn (FileStream&WriterInterface $stream) => null);
+
+            $this->assertInstanceOf(FileStream::class, $stream);
+        }
+
+        public function testIntersectionDoesNotUseAClassThatSatisfiesOnlyOnePart(): void
+        {
+            $this->container->register(ReadOnlyStream::class, ReaderInterface::class);
+
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'The parameter `$stream` of `' . self::class . '::{closure}` with the type `'
+                . ReaderInterface::class . '&' . WriterInterface::class . '` cannot be resolved.'
+            );
+
+            $this->container->autowire(fn (ReaderInterface&WriterInterface $stream) => null);
+        }
+
+        public function testRejectedIntersectionCandidateIsNotRegistered(): void
+        {
+            try {
+                $this->container->autowire(fn (Logger&WriterInterface $stream) => null);
+                $this->fail('A DiException was expected.');
+            } catch (DiException) {
+                $this->assertFalse($this->container->isRegistered(Logger::class));
+                $this->assertFalse($this->container->has(Logger::class));
+            }
+        }
+
+        public function testIntersectionWithEveryPartRegisteredThrows(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+            $this->container->register(FileStream::class, WriterInterface::class);
+
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'matches more than one dependency: `' . ReaderInterface::class . ', ' . WriterInterface::class . '`.'
+            );
+
+            $this->container->autowire(fn (ReaderInterface&WriterInterface $stream) => null);
+        }
+
+        public function testIntersectionDoesNotTakeAnArgumentThatSatisfiesOnlyOnePart(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+
+            $params = $this->container->autowire(
+                fn (ReaderInterface&WriterInterface $stream, $next) => null,
+                [new ReadOnlyStream()]
+            );
+
+            $this->assertInstanceOf(FileStream::class, $params[0]);
+            $this->assertInstanceOf(ReadOnlyStream::class, $params[1]);
+        }
+
+        public function testIntersectionLeavesRouteParametersInLine(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+
+            $params = $this->container->autowire(
+                fn (ReaderInterface&WriterInterface $stream, string $id) => null,
+                ['id' => '5']
+            );
+
+            $this->assertInstanceOf(FileStream::class, $params[0]);
+            $this->assertSame('5', $params[1]);
+        }
+
+        public function testNullableIntersectionGetsTheResolvedClass(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+
+            [$stream] = $this->container->autowire(fn ((ReaderInterface&WriterInterface)|null $stream) => null);
+
+            $this->assertInstanceOf(FileStream::class, $stream);
+        }
+
+        public function testNullableIntersectionWithoutCandidateGetsNull(): void
+        {
+            $this->container->register(ReadOnlyStream::class, ReaderInterface::class);
+
+            $params = $this->container->autowire(fn ((ReaderInterface&WriterInterface)|null $stream) => null);
+
+            $this->assertSame([null], $params);
+        }
+
+        public function testDnfTypeGetsItsOnlyResolvableBranch(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+
+            [$stream] = $this->container->autowire(
+                fn ((ReaderInterface&WriterInterface)|UnboundInterface $stream) => null
+            );
+
+            $this->assertInstanceOf(FileStream::class, $stream);
+        }
+
+        public function testDnfTypeWithSeveralResolvableBranchesThrows(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'matches more than one dependency: `' . ReaderInterface::class . ', ' . Logger::class . '`.'
+            );
+
+            $this->container->autowire(fn ((ReaderInterface&WriterInterface)|Logger $service) => null);
         }
     }
 }

@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Quantum\Di;
 
 use Quantum\Di\Exceptions\DiException;
+use ReflectionIntersectionType;
 use ReflectionException;
 use ReflectionParameter;
 use ReflectionUnionType;
@@ -18,6 +19,7 @@ use ReflectionNamedType;
 use ReflectionFunction;
 use ReflectionMethod;
 use ReflectionClass;
+use ReflectionType;
 use Closure;
 
 /**
@@ -253,8 +255,10 @@ class DiContainer
     {
         $paramType = $param->getType();
 
-        if ($paramType instanceof ReflectionUnionType && !$param->isVariadic() && $this->isClassUnion($paramType)) {
-            return $this->resolveUnionParameter($param, $paramType, $args);
+        $branches = $param->isVariadic() ? null : $this->classBranches($paramType);
+
+        if ($paramType !== null && $branches !== null) {
+            return $this->resolveCompositeParameter($param, $paramType, $branches, $args);
         }
 
         $type = null;
@@ -287,15 +291,16 @@ class DiContainer
     }
 
     /**
-     * Resolves a parameter whose union type has only classes, interfaces and null.
+     * Resolves a parameter whose union, intersection or DNF type has only classes, interfaces and null.
      * A passed argument is taken only when it fits the type, so it is never given to the wrong parameter.
+     * @param array<array<string>> $branches
      * @param array<mixed> $args
      * @return mixed
      * @throws DiException|ReflectionException
      */
-    private function resolveUnionParameter(ReflectionParameter $param, ReflectionUnionType $type, array &$args)
+    private function resolveCompositeParameter(ReflectionParameter $param, ReflectionType $type, array $branches, array &$args)
     {
-        if ($args !== [] && $this->fits($args[array_key_first($args)], $type)) {
+        if ($args !== [] && $this->fits($args[array_key_first($args)], $branches, $type->allowsNull())) {
             return array_shift($args);
         }
 
@@ -303,7 +308,7 @@ class DiContainer
             return $param->getDefaultValue();
         }
 
-        $candidates = $this->unionCandidates($type);
+        $candidates = $this->candidates($branches);
 
         if (count($candidates) === 1) {
             return $this->resolveClass($candidates[0]);
@@ -321,38 +326,72 @@ class DiContainer
     }
 
     /**
-     * Checks that every member of the union is a class, an interface or null
+     * Splits a union, intersection or DNF type into branches, each one the classes a value must all be.
+     * Returns null for any other type, and for a type with a builtin member other than null.
+     * @return array<array<string>>|null
      */
-    private function isClassUnion(ReflectionUnionType $type): bool
+    private function classBranches(?ReflectionType $type): ?array
     {
+        if ($type instanceof ReflectionIntersectionType) {
+            return [$this->intersectionParts($type)];
+        }
+
+        if (!$type instanceof ReflectionUnionType) {
+            return null;
+        }
+
+        $branches = [];
+
         foreach ($type->getTypes() as $member) {
-            if (!$member instanceof ReflectionNamedType) {
-                return false;
+            if ($member instanceof ReflectionIntersectionType) {
+                $branches[] = $this->intersectionParts($member);
+                continue;
             }
 
-            if ($member->isBuiltin() && $member->getName() !== 'null') {
-                return false;
+            if (!$member instanceof ReflectionNamedType || ($member->isBuiltin() && $member->getName() !== 'null')) {
+                return null;
+            }
+
+            if (!$member->isBuiltin()) {
+                $branches[] = [$member->getName()];
             }
         }
 
-        return true;
+        return $branches;
     }
 
     /**
-     * Checks if a passed argument fits the union type
+     * @return array<string>
      */
-    private function fits(mixed $value, ReflectionUnionType $type): bool
+    private function intersectionParts(ReflectionIntersectionType $type): array
+    {
+        $parts = [];
+
+        foreach ($type->getTypes() as $part) {
+            if ($part instanceof ReflectionNamedType) {
+                $parts[] = $part->getName();
+            }
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Checks if a passed argument fits the type: null when allowed, or an object of every class of a branch
+     * @param array<array<string>> $branches
+     */
+    private function fits(mixed $value, array $branches, bool $allowsNull): bool
     {
         if ($value === null) {
-            return $type->allowsNull();
+            return $allowsNull;
         }
 
         if (!is_object($value)) {
             return false;
         }
 
-        foreach ($type->getTypes() as $member) {
-            if ($member instanceof ReflectionNamedType && !$member->isBuiltin() && is_a($value, $member->getName())) {
+        foreach ($branches as $branch) {
+            if ($this->satisfies($value::class, $branch)) {
                 return true;
             }
         }
@@ -361,20 +400,49 @@ class DiContainer
     }
 
     /**
-     * Lists the members of the union the container can resolve, in declaration order
+     * Lists the classes the container can resolve to a value of a whole branch, in declaration order.
+     * Nothing is built or registered: a registered class is checked through its concrete class.
+     * @param array<array<string>> $branches
      * @return array<string>
      */
-    private function unionCandidates(ReflectionUnionType $type): array
+    private function candidates(array $branches): array
     {
         $candidates = [];
 
-        foreach ($type->getTypes() as $member) {
-            if ($member instanceof ReflectionNamedType && !$member->isBuiltin() && $this->resolvable($member->getName())) {
-                $candidates[] = $member->getName();
+        foreach ($branches as $branch) {
+            foreach ($branch as $class) {
+                if ($this->resolvable($class) && $this->satisfies($this->concreteOf($class), $branch)) {
+                    $candidates[] = $class;
+                }
             }
         }
 
-        return $candidates;
+        return array_values(array_unique($candidates));
+    }
+
+    /**
+     * Checks that the class is every class of the branch
+     * @param array<string> $branch
+     */
+    private function satisfies(string $class, array $branch): bool
+    {
+        foreach ($branch as $part) {
+            if (!is_a($class, $part, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The class the container builds for the given class
+     */
+    private function concreteOf(string $class): string
+    {
+        return $this->registry->isRegistered($class)
+            ? $this->registry->getConcrete($class)
+            : $class;
     }
 
     /**
