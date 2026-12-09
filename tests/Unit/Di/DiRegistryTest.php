@@ -70,6 +70,41 @@ class DiRegistryTest extends AppTestCase
         $this->registry->register(Request::class, 'NonExistentInterface');
     }
 
+    public function testRegisterAcceptsConcreteOfItsInterfaceOrParentClass(): void
+    {
+        $this->registry->register(\ArrayIterator::class, \Countable::class);
+        $this->registry->register(\RuntimeException::class, \Exception::class);
+
+        $this->assertSame(\ArrayIterator::class, $this->registry->getConcrete(\Countable::class));
+        $this->assertSame(\RuntimeException::class, $this->registry->getConcrete(\Exception::class));
+    }
+
+    public function testAttemptingToRegisterConcreteThatDoesNotImplementTheAbstract(): void
+    {
+        $this->expectException(DiException::class);
+        $this->expectExceptionMessage('The dependency `Countable` is not valid abstract class.');
+
+        $this->registry->register(Setup::class, \Countable::class);
+    }
+
+    public function testAttemptingToRegisterConcreteThatDoesNotExtendTheAbstract(): void
+    {
+        $this->expectException(DiException::class);
+        $this->expectExceptionMessage('The dependency `Exception` is not valid abstract class.');
+
+        $this->registry->register(Setup::class, \Exception::class);
+    }
+
+    public function testAttemptingToRegisterDependenciesWithWrongPair(): void
+    {
+        $this->expectException(DiException::class);
+        $this->expectExceptionMessage('The dependency `ArrayAccess` is not valid abstract class.');
+
+        $this->registry->registerDependencies([
+            \ArrayAccess::class => Setup::class,
+        ]);
+    }
+
     public function testGetConcreteThrowsForUnregisteredDependency(): void
     {
         $this->expectException(DiException::class);
