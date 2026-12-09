@@ -733,6 +733,164 @@ class TableTest extends TestCase
         ];
     }
 
+    #[DataProvider('compositeIndexInAChangedTableProvider')]
+    public function testAddIndexOverSeveralColumnsInAChangedTable(string $dialectClass, Key $key, string $expectedSql): void
+    {
+        $table = new Table('comments', new $dialectClass());
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['post_uuid', 'user_uuid'], $key);
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function compositeIndexInAChangedTableProvider(): array
+    {
+        return [
+            'mysql index' => [MysqlDialect::class, Key::INDEX, 'ALTER TABLE `comments` ADD INDEX `comments_post_uuid_user_uuid_index` (`post_uuid`, `user_uuid`);'],
+            'mysql unique' => [MysqlDialect::class, Key::UNIQUE, 'ALTER TABLE `comments` ADD UNIQUE `comments_post_uuid_user_uuid_unique` (`post_uuid`, `user_uuid`);'],
+            'sqlite index' => [SqliteDialect::class, Key::INDEX, 'CREATE INDEX `comments_post_uuid_user_uuid_index` ON `comments` (`post_uuid`, `user_uuid`);'],
+            'sqlite unique' => [SqliteDialect::class, Key::UNIQUE, 'CREATE UNIQUE INDEX `comments_post_uuid_user_uuid_unique` ON `comments` (`post_uuid`, `user_uuid`);'],
+            'pgsql index' => [PgsqlDialect::class, Key::INDEX, 'CREATE INDEX "comments_post_uuid_user_uuid_index" ON "comments" ("post_uuid", "user_uuid");'],
+            'pgsql unique' => [PgsqlDialect::class, Key::UNIQUE, 'CREATE UNIQUE INDEX "comments_post_uuid_user_uuid_unique" ON "comments" ("post_uuid", "user_uuid");'],
+        ];
+    }
+
+    public function testAddIndexOverSeveralColumnsWithName(): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE, 'one_comment_per_user');
+
+        $this->assertEquals('ALTER TABLE `comments` ADD UNIQUE `one_comment_per_user` (`post_uuid`, `user_uuid`);', $table->getSql());
+    }
+
+    public function testAddIndexKeepsTheOrderOfTheColumns(): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['user_uuid', 'post_uuid'], Key::INDEX);
+
+        $this->assertEquals('ALTER TABLE `comments` ADD INDEX `comments_user_uuid_post_uuid_index` (`user_uuid`, `post_uuid`);', $table->getSql());
+    }
+
+    public function testAddIndexOverSeveralColumnsTwiceBuildsOneIndex(): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE);
+
+        $this->assertCount(1, $table->getIndexes());
+    }
+
+    public function testAddIndexReadsOnlyTheOrderOfTheColumns(): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+        // array_filter() keeps the keys 1 and 2
+        $table->addIndex(array_filter(['', 'post_uuid', 'user_uuid']), Key::UNIQUE);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE);
+
+        $this->assertCount(1, $table->getIndexes());
+        $this->assertSame(['post_uuid', 'user_uuid'], $table->getIndexes()[0]->getColumns());
+    }
+
+    #[DataProvider('invalidColumnListProvider')]
+    public function testAddIndexRefusesAnInvalidColumnList(array $columns, Key $key, string $what): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('The method `' . $what . '` is not supported for `' . Table::class . '`.');
+
+        $table->addIndex($columns, $key);
+    }
+
+    public static function invalidColumnListProvider(): array
+    {
+        return [
+            'no columns for an index' => [[], Key::INDEX, 'addIndex() without columns'],
+            'no columns for the primary key' => [[], Key::PRIMARY, 'addIndex() without columns'],
+            'a column twice in an index' => [['post_uuid', 'post_uuid'], Key::UNIQUE, 'addIndex() with a column listed twice'],
+            'a column twice in the primary key' => [['post_id', 'tag_id', 'post_id'], Key::PRIMARY, 'addIndex() with a column listed twice'],
+        ];
+    }
+
+    public function testAddIndexWithAListOfOneColumnIsTheSameAsTheColumnName(): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['post_uuid'], Key::INDEX);
+
+        $this->assertEquals('ALTER TABLE `comments` ADD INDEX `comments_post_uuid_index` (`post_uuid`);', $table->getSql());
+    }
+
+    #[DataProvider('addIndexInANewTableProvider')]
+    public function testAddIndexInANewTable(string $dialectClass, string $expectedSql): void
+    {
+        $table = new Table('comments', new $dialectClass());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('post_uuid', Type::CHAR, 36);
+        $table->addColumn('user_uuid', Type::CHAR, 36);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE);
+        $table->addIndex('user_uuid', Key::INDEX);
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function addIndexInANewTableProvider(): array
+    {
+        return [
+            'mysql' => [MysqlDialect::class, 'CREATE TABLE `comments` (`post_uuid` CHAR(36) NOT NULL, `user_uuid` CHAR(36) NOT NULL, '
+                . 'INDEX `comments_user_uuid_index` (`user_uuid`), UNIQUE `comments_post_uuid_user_uuid_unique` (`post_uuid`, `user_uuid`));'],
+            'sqlite' => [SqliteDialect::class, 'CREATE TABLE `comments` (`post_uuid` CHAR(36) NOT NULL, `user_uuid` CHAR(36) NOT NULL); '
+                . 'CREATE INDEX `comments_user_uuid_index` ON `comments` (`user_uuid`); '
+                . 'CREATE UNIQUE INDEX `comments_post_uuid_user_uuid_unique` ON `comments` (`post_uuid`, `user_uuid`);'],
+            'pgsql' => [PgsqlDialect::class, 'CREATE TABLE "comments" ("post_uuid" CHAR(36) NOT NULL, "user_uuid" CHAR(36) NOT NULL); '
+                . 'CREATE INDEX "comments_user_uuid_index" ON "comments" ("user_uuid"); '
+                . 'CREATE UNIQUE INDEX "comments_post_uuid_user_uuid_unique" ON "comments" ("post_uuid", "user_uuid");'],
+        ];
+    }
+
+    public function testAddIndexBuildsAPrimaryKeyOverSeveralColumnsInANewTable(): void
+    {
+        $table = new Table('post_tags');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('post_id', Type::INT, 11);
+        $table->addColumn('tag_id', Type::INT, 11);
+        $table->addIndex(['post_id', 'tag_id'], Key::PRIMARY);
+
+        $this->assertEquals('CREATE TABLE `post_tags` (`post_id` INT(11) NOT NULL, `tag_id` INT(11) NOT NULL, PRIMARY KEY (`post_id`, `tag_id`));', $table->getSql());
+    }
+
+    #[DataProvider('actionWithoutIndexesProvider')]
+    public function testAddIndexIsIgnoredWhenTheTableIsRenamedOrDropped(TableAction $action): void
+    {
+        $table = new Table('comments');
+        $table->setAction($action, ['newName' => 'notes']);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE);
+
+        $this->assertSame([], $table->getIndexes());
+    }
+
+    public static function actionWithoutIndexesProvider(): array
+    {
+        return [
+            'rename' => [TableAction::RENAME],
+            'drop' => [TableAction::DROP],
+        ];
+    }
+
+    public function testAddIndexBuildsAPrimaryKeyOverSeveralColumns(): void
+    {
+        $table = new Table('post_tags');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['post_id', 'tag_id'], Key::PRIMARY);
+
+        $this->assertEquals('ALTER TABLE `post_tags` ADD PRIMARY KEY (`post_id`, `tag_id`);', $table->getSql());
+    }
+
     public function testNewColumnWithAnIndexOnPgsql(): void
     {
         $table = new Table('posts', new PgsqlDialect());

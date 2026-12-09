@@ -47,11 +47,13 @@ class MysqlDialect extends SchemaDialect
     }
 
     /**
-     * MySQL takes a dropped column out of its indexes itself
+     * MySQL would keep an index over the other columns, so it is dropped as a whole, as on SQLite and PostgreSQL.
+     * The primary key stays
+     * @inheritDoc
      */
     public function columnIndexesSql(): ?string
     {
-        return null;
+        return "SELECT index_name AS name FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ? AND index_name <> 'PRIMARY'";
     }
 
     /**
