@@ -67,6 +67,11 @@ class AuthFactoryTest extends AppTestCase
         $this->assertSame($auth1, $auth2);
     }
 
+    public function testAuthFactoryTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(AuthFactory::get(AuthType::SESSION), AuthFactory::get('session'));
+    }
+
     private function resetAuthFactory(): void
     {
         if (!Di::isRegistered(AuthFactory::class)) {

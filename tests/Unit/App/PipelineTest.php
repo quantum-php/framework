@@ -334,14 +334,14 @@ class PipelineTest extends AppTestCase
 
         (new Pipeline([
             $this->createStage(function (ConsoleContext $context): void {
-                $context->setExitCode(ExitCode::INVALID);
+                $context->setExitCode(ExitCode::INVALID->value);
             }),
             $this->createStage(function (ConsoleContext $context) use (&$exitCodeSeenBySecondStage): void {
                 $exitCodeSeenBySecondStage = $context->getExitCode();
             }),
         ]))->run(new ConsoleContext($this->context));
 
-        $this->assertSame(ExitCode::INVALID, $exitCodeSeenBySecondStage);
+        $this->assertSame(ExitCode::INVALID->value, $exitCodeSeenBySecondStage);
     }
 
     public function testPipelineRuntimeStagesDeclareTheirEventNames(): void

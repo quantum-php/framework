@@ -11,17 +11,12 @@ declare(strict_types=1);
 namespace Quantum\Captcha\Enums;
 
 /**
- * Class CaptchaType
+ * Enum CaptchaType
  * @package Quantum\Captcha
- * @codeCoverageIgnore
  */
-final class CaptchaType
+enum CaptchaType: string
 {
-    public const HCAPTCHA = 'hcaptcha';
+    case HCAPTCHA = 'hcaptcha';
 
-    public const RECAPTCHA = 'recaptcha';
-
-    private function __construct()
-    {
-    }
+    case RECAPTCHA = 'recaptcha';
 }

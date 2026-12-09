@@ -30,8 +30,8 @@ use Quantum\Di\Di;
 class SessionFactory
 {
     public const ADAPTERS = [
-        SessionType::NATIVE => NativeSessionAdapter::class,
-        SessionType::DATABASE => DatabaseSessionAdapter::class,
+        SessionType::NATIVE->value => NativeSessionAdapter::class,
+        SessionType::DATABASE->value => DatabaseSessionAdapter::class,
     ];
 
     /**
@@ -42,7 +42,7 @@ class SessionFactory
     /**
      * @throws ConfigException|DiException|BaseException|ReflectionException
      */
-    public static function get(?string $adapter = null): Session
+    public static function get(SessionType|string|null $adapter = null): Session
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -54,8 +54,10 @@ class SessionFactory
     /**
      * @throws ConfigException|DiException|BaseException|ReflectionException
      */
-    public function resolve(?string $adapter = null): Session
+    public function resolve(SessionType|string|null $adapter = null): Session
     {
+        $adapter = $adapter instanceof SessionType ? $adapter->value : $adapter;
+
         if (!config()->has('session')) {
             config()->import(new Setup('config', 'session', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'session.php'));
         }

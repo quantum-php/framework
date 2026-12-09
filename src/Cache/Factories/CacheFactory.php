@@ -32,10 +32,10 @@ use Quantum\Di\Di;
 class CacheFactory
 {
     public const ADAPTERS = [
-        CacheType::FILE => FileAdapter::class,
-        CacheType::DATABASE => DatabaseAdapter::class,
-        CacheType::MEMCACHED => MemcachedAdapter::class,
-        CacheType::REDIS => RedisAdapter::class,
+        CacheType::FILE->value => FileAdapter::class,
+        CacheType::DATABASE->value => DatabaseAdapter::class,
+        CacheType::MEMCACHED->value => MemcachedAdapter::class,
+        CacheType::REDIS->value => RedisAdapter::class,
     ];
 
     /**
@@ -46,7 +46,7 @@ class CacheFactory
     /**
      * @throws ConfigException|BaseException|DiException|ReflectionException
      */
-    public static function get(?string $adapter = null): Cache
+    public static function get(CacheType|string|null $adapter = null): Cache
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -58,8 +58,10 @@ class CacheFactory
     /**
      * @throws ConfigException|BaseException|DiException|ReflectionException
      */
-    public function resolve(?string $adapter = null): Cache
+    public function resolve(CacheType|string|null $adapter = null): Cache
     {
+        $adapter = $adapter instanceof CacheType ? $adapter->value : $adapter;
+
         if (!config()->has('cache')) {
             config()->import(new Setup('config', 'cache', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'cache.php'));
         }

@@ -14,13 +14,14 @@ use Quantum\Auth\Exceptions\AuthException;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Auth\Factories\AuthFactory;
 use Quantum\Di\Exceptions\DiException;
+use Quantum\Auth\Enums\AuthType;
 use Quantum\Auth\Auth;
 
 /**
  * Gets the Auth handler
  * @throws AuthException|ConfigException|ServiceException|BaseException|DiException|ReflectionException
  */
-function auth(?string $adapter = null): Auth
+function auth(AuthType|string|null $adapter = null): Auth
 {
     return AuthFactory::get($adapter);
 }

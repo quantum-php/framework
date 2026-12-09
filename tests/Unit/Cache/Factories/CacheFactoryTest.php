@@ -125,6 +125,11 @@ class CacheFactoryTest extends AppTestCase
         $this->assertSame($cache1, $cache2);
     }
 
+    public function testCacheFactoryTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(CacheFactory::get(CacheType::FILE), CacheFactory::get('file'));
+    }
+
     private function resetCacheFactory(): void
     {
         if (!Di::isRegistered(CacheFactory::class)) {

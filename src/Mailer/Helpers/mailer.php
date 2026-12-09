@@ -12,6 +12,7 @@ use Quantum\Config\Exceptions\ConfigException;
 use Quantum\Mailer\Factories\MailerFactory;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
+use Quantum\Mailer\Enums\MailerType;
 use Quantum\Mailer\Mailer;
 
 /**
@@ -20,7 +21,7 @@ use Quantum\Mailer\Mailer;
  * @throws DiException
  * @throws ReflectionException
  */
-function mailer(?string $adapter = null): Mailer
+function mailer(MailerType|string|null $adapter = null): Mailer
 {
     return MailerFactory::get($adapter);
 }

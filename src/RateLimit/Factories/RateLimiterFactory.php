@@ -30,8 +30,8 @@ use Quantum\Di\Di;
 class RateLimiterFactory
 {
     public const ADAPTERS = [
-        RateLimitType::FILE => FileRateLimitAdapter::class,
-        RateLimitType::REDIS => RedisRateLimitAdapter::class,
+        RateLimitType::FILE->value => FileRateLimitAdapter::class,
+        RateLimitType::REDIS->value => RedisRateLimitAdapter::class,
     ];
 
     /**
@@ -42,7 +42,7 @@ class RateLimiterFactory
     /**
      * @throws ConfigException|BaseException|DiException|ReflectionException
      */
-    public static function get(?string $adapter = null): RateLimiter
+    public static function get(RateLimitType|string|null $adapter = null): RateLimiter
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -54,13 +54,15 @@ class RateLimiterFactory
     /**
      * @throws ConfigException|BaseException|DiException|ReflectionException
      */
-    public function resolve(?string $adapter = null): RateLimiter
+    public function resolve(RateLimitType|string|null $adapter = null): RateLimiter
     {
+        $adapter = $adapter instanceof RateLimitType ? $adapter->value : $adapter;
+
         if (!config()->has('rate_limit')) {
             config()->import(new Setup('config', 'rate_limit', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'rate_limit.php'));
         }
 
-        $adapter ??= (string) config()->get('rate_limit.default', RateLimitType::FILE);
+        $adapter ??= (string) config()->get('rate_limit.default', RateLimitType::FILE->value);
         $adapterClass = $this->getAdapterClass($adapter);
 
         return $this->instances[$adapter] ??= $this->createInstance($adapterClass, $adapter);

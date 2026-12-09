@@ -97,7 +97,7 @@ abstract class AppTestCase extends TestCase
         return PROJECT_ROOT;
     }
 
-    protected function createContext(string $type = AppType::WEB): AppContext
+    protected function createContext(AppType $type = AppType::WEB): AppContext
     {
         $context = new AppContext($this->appBaseDir(), new DiContainer(), $type);
         App::setContext($context);
@@ -108,7 +108,7 @@ abstract class AppTestCase extends TestCase
     /**
      * Replaces the app context with one of the given type that keeps the current container
      */
-    protected function useAppType(string $type): void
+    protected function useAppType(AppType $type): void
     {
         App::setContext(new AppContext(PROJECT_ROOT, App::getContext()->getContainer(), $type));
     }

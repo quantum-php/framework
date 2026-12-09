@@ -36,8 +36,8 @@ use Quantum\Di\Di;
 class AuthFactory
 {
     public const ADAPTERS = [
-        AuthType::SESSION => SessionAuthAdapter::class,
-        AuthType::JWT => JwtAuthAdapter::class,
+        AuthType::SESSION->value => SessionAuthAdapter::class,
+        AuthType::JWT->value => JwtAuthAdapter::class,
     ];
 
     /**
@@ -53,7 +53,7 @@ class AuthFactory
      * @throws ReflectionException
      * @throws ServiceException
      */
-    public static function get(?string $adapter = null): Auth
+    public static function get(AuthType|string|null $adapter = null): Auth
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -65,8 +65,10 @@ class AuthFactory
     /**
      * @throws AuthException|ConfigException|ServiceException|BaseException|DiException|ReflectionException
      */
-    public function resolve(?string $adapter = null): Auth
+    public function resolve(AuthType|string|null $adapter = null): Auth
     {
+        $adapter = $adapter instanceof AuthType ? $adapter->value : $adapter;
+
         if (!config()->has('auth')) {
             config()->import(new Setup('config', 'auth'));
         }
@@ -86,7 +88,7 @@ class AuthFactory
         $authService = $this->createAuthService($adapter);
         $authConfig = config()->section('auth');
 
-        $adapterInstance = $adapter === AuthType::JWT
+        $adapterInstance = $adapter === AuthType::JWT->value
             ? new $adapterClass($authService, mailer(), new Hasher(), $this->createJwtInstance(), $authConfig)
             : new $adapterClass($authService, mailer(), new Hasher(), $authConfig);
 
@@ -130,6 +132,6 @@ class AuthFactory
     {
         return (new JwtToken())
             ->setLeeway(1)
-            ->setClaims((array) config()->get('auth.' . AuthType::JWT . '.claims'));
+            ->setClaims((array) config()->get('auth.' . AuthType::JWT->value . '.claims'));
     }
 }

@@ -10,6 +10,11 @@ use Quantum\Auth\Auth;
 
 class AuthHelperFunctionsTest extends AppTestCase
 {
+    public function testAuthHelperTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(auth(AuthType::SESSION), auth('session'));
+    }
+
     public function testAuthHelperGetDefaultAuth(): void
     {
         $this->assertInstanceOf(Auth::class, auth());
