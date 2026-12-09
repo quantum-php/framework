@@ -792,6 +792,62 @@ class TableTest extends TestCase
         $this->assertEquals('ALTER TABLE `comments` ADD INDEX `comments_post_uuid_index` (`post_uuid`);', $table->getSql());
     }
 
+    #[DataProvider('addIndexInANewTableProvider')]
+    public function testAddIndexInANewTable(string $dialectClass, string $expectedSql): void
+    {
+        $table = new Table('comments', new $dialectClass());
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('post_uuid', Type::CHAR, 36);
+        $table->addColumn('user_uuid', Type::CHAR, 36);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE);
+        $table->addIndex('user_uuid', Key::INDEX);
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function addIndexInANewTableProvider(): array
+    {
+        return [
+            'mysql' => [MysqlDialect::class, 'CREATE TABLE `comments` (`post_uuid` CHAR(36) NOT NULL, `user_uuid` CHAR(36) NOT NULL, '
+                . 'INDEX `comments_user_uuid_index` (`user_uuid`), UNIQUE `comments_post_uuid_user_uuid_unique` (`post_uuid`, `user_uuid`));'],
+            'sqlite' => [SqliteDialect::class, 'CREATE TABLE `comments` (`post_uuid` CHAR(36) NOT NULL, `user_uuid` CHAR(36) NOT NULL); '
+                . 'CREATE INDEX `comments_user_uuid_index` ON `comments` (`user_uuid`); '
+                . 'CREATE UNIQUE INDEX `comments_post_uuid_user_uuid_unique` ON `comments` (`post_uuid`, `user_uuid`);'],
+            'pgsql' => [PgsqlDialect::class, 'CREATE TABLE "comments" ("post_uuid" CHAR(36) NOT NULL, "user_uuid" CHAR(36) NOT NULL); '
+                . 'CREATE INDEX "comments_user_uuid_index" ON "comments" ("user_uuid"); '
+                . 'CREATE UNIQUE INDEX "comments_post_uuid_user_uuid_unique" ON "comments" ("post_uuid", "user_uuid");'],
+        ];
+    }
+
+    public function testAddIndexBuildsAPrimaryKeyOverSeveralColumnsInANewTable(): void
+    {
+        $table = new Table('post_tags');
+        $table->setAction(TableAction::CREATE);
+        $table->addColumn('post_id', Type::INT, 11);
+        $table->addColumn('tag_id', Type::INT, 11);
+        $table->addIndex(['post_id', 'tag_id'], Key::PRIMARY);
+
+        $this->assertEquals('CREATE TABLE `post_tags` (`post_id` INT(11) NOT NULL, `tag_id` INT(11) NOT NULL, PRIMARY KEY (`post_id`, `tag_id`));', $table->getSql());
+    }
+
+    #[DataProvider('actionWithoutIndexesProvider')]
+    public function testAddIndexIsIgnoredWhenTheTableIsRenamedOrDropped(TableAction $action): void
+    {
+        $table = new Table('comments');
+        $table->setAction($action, ['newName' => 'notes']);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE);
+
+        $this->assertSame([], $table->getIndexes());
+    }
+
+    public static function actionWithoutIndexesProvider(): array
+    {
+        return [
+            'rename' => [TableAction::RENAME],
+            'drop' => [TableAction::DROP],
+        ];
+    }
+
     public function testAddIndexBuildsAPrimaryKeyOverSeveralColumns(): void
     {
         $table = new Table('post_tags');

@@ -229,12 +229,12 @@ class Table
     }
 
     /**
-     * Adds an index over one column or over several, in the given order
+     * Adds an index over one column or over several, in the given order, to a new or a changed table
      * @param string|array<int, string> $columns
      */
     public function addIndex(string|array $columns, Key $indexType, ?string $indexName = null): void
     {
-        if ($this->action === TableAction::ALTER) {
+        if (in_array($this->action, [TableAction::CREATE, TableAction::ALTER], true)) {
             $this->addKey($indexType, (array) $columns, $indexName);
         }
     }
