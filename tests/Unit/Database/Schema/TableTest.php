@@ -733,6 +733,74 @@ class TableTest extends TestCase
         ];
     }
 
+    #[DataProvider('compositeIndexInAChangedTableProvider')]
+    public function testAddIndexOverSeveralColumnsInAChangedTable(string $dialectClass, Key $key, string $expectedSql): void
+    {
+        $table = new Table('comments', new $dialectClass());
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['post_uuid', 'user_uuid'], $key);
+
+        $this->assertEquals($expectedSql, $table->getSql());
+    }
+
+    public static function compositeIndexInAChangedTableProvider(): array
+    {
+        return [
+            'mysql index' => [MysqlDialect::class, Key::INDEX, 'ALTER TABLE `comments` ADD INDEX `comments_post_uuid_user_uuid_index` (`post_uuid`, `user_uuid`);'],
+            'mysql unique' => [MysqlDialect::class, Key::UNIQUE, 'ALTER TABLE `comments` ADD UNIQUE `comments_post_uuid_user_uuid_unique` (`post_uuid`, `user_uuid`);'],
+            'sqlite index' => [SqliteDialect::class, Key::INDEX, 'CREATE INDEX `comments_post_uuid_user_uuid_index` ON `comments` (`post_uuid`, `user_uuid`);'],
+            'sqlite unique' => [SqliteDialect::class, Key::UNIQUE, 'CREATE UNIQUE INDEX `comments_post_uuid_user_uuid_unique` ON `comments` (`post_uuid`, `user_uuid`);'],
+            'pgsql index' => [PgsqlDialect::class, Key::INDEX, 'CREATE INDEX "comments_post_uuid_user_uuid_index" ON "comments" ("post_uuid", "user_uuid");'],
+            'pgsql unique' => [PgsqlDialect::class, Key::UNIQUE, 'CREATE UNIQUE INDEX "comments_post_uuid_user_uuid_unique" ON "comments" ("post_uuid", "user_uuid");'],
+        ];
+    }
+
+    public function testAddIndexOverSeveralColumnsWithName(): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE, 'one_comment_per_user');
+
+        $this->assertEquals('ALTER TABLE `comments` ADD UNIQUE `one_comment_per_user` (`post_uuid`, `user_uuid`);', $table->getSql());
+    }
+
+    public function testAddIndexKeepsTheOrderOfTheColumns(): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['user_uuid', 'post_uuid'], Key::INDEX);
+
+        $this->assertEquals('ALTER TABLE `comments` ADD INDEX `comments_user_uuid_post_uuid_index` (`user_uuid`, `post_uuid`);', $table->getSql());
+    }
+
+    public function testAddIndexOverSeveralColumnsTwiceBuildsOneIndex(): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE);
+
+        $this->assertCount(1, $table->getIndexes());
+    }
+
+    public function testAddIndexWithAListOfOneColumnIsTheSameAsTheColumnName(): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['post_uuid'], Key::INDEX);
+
+        $this->assertEquals('ALTER TABLE `comments` ADD INDEX `comments_post_uuid_index` (`post_uuid`);', $table->getSql());
+    }
+
+    public function testAddIndexBuildsAPrimaryKeyOverSeveralColumns(): void
+    {
+        $table = new Table('post_tags');
+        $table->setAction(TableAction::ALTER);
+        $table->addIndex(['post_id', 'tag_id'], Key::PRIMARY);
+
+        $this->assertEquals('ALTER TABLE `post_tags` ADD PRIMARY KEY (`post_id`, `tag_id`);', $table->getSql());
+    }
+
     public function testNewColumnWithAnIndexOnPgsql(): void
     {
         $table = new Table('posts', new PgsqlDialect());

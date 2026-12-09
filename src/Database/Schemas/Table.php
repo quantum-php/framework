@@ -229,12 +229,13 @@ class Table
     }
 
     /**
-     * Adds new index to column
+     * Adds an index over one column or over several, in the given order
+     * @param string|array<int, string> $columns
      */
-    public function addIndex(string $columnName, Key $indexType, ?string $indexName = null): void
+    public function addIndex(string|array $columns, Key $indexType, ?string $indexName = null): void
     {
         if ($this->action === TableAction::ALTER) {
-            $this->addKey($indexType, $columnName, $indexName);
+            $this->addKey($indexType, (array) $columns, $indexName);
         }
     }
 
@@ -265,7 +266,7 @@ class Table
      */
     public function primary(): Table
     {
-        $this->addKey(Key::PRIMARY, $this->lastColumnName());
+        $this->addKey(Key::PRIMARY, [$this->lastColumnName()]);
         return $this;
     }
 
@@ -274,7 +275,7 @@ class Table
      */
     public function index(?string $name = null): Table
     {
-        $this->addKey(Key::INDEX, $this->lastColumnName(), $name);
+        $this->addKey(Key::INDEX, [$this->lastColumnName()], $name);
         return $this;
     }
 
@@ -283,7 +284,7 @@ class Table
      */
     public function unique(?string $name = null): Table
     {
-        $this->addKey(Key::UNIQUE, $this->lastColumnName(), $name);
+        $this->addKey(Key::UNIQUE, [$this->lastColumnName()], $name);
         return $this;
     }
 
@@ -292,7 +293,7 @@ class Table
      */
     public function fulltext(?string $name = null): Table
     {
-        $this->addKey(Key::FULLTEXT, $this->lastColumnName(), $name);
+        $this->addKey(Key::FULLTEXT, [$this->lastColumnName()], $name);
         return $this;
     }
 
@@ -301,7 +302,7 @@ class Table
      */
     public function spatial(?string $name = null): Table
     {
-        $this->addKey(Key::SPATIAL, $this->lastColumnName(), $name);
+        $this->addKey(Key::SPATIAL, [$this->lastColumnName()], $name);
         return $this;
     }
 
@@ -513,18 +514,19 @@ class Table
     }
 
     /**
-     * Adds a key over a column: the column joins the one primary key, any other key is an index of its own
+     * Adds a key over columns: they join the one primary key, any other key is an index of its own
+     * @param array<int, string> $columns
      */
-    private function addKey(Key $type, string $column, ?string $name = null): void
+    private function addKey(Key $type, array $columns, ?string $name = null): void
     {
         if ($type !== Key::PRIMARY) {
             // an empty name counts as no name
-            $index = new Index($type, [$column], $name ?: $this->defaultIndexName($type, [$column]));
+            $index = new Index($type, $columns, $name ?: $this->defaultIndexName($type, $columns));
 
             // the same key asked for twice is one index: a second one with the same name would fail
             foreach ($this->indexes as $existing) {
                 // compared strictly, so the names '1' and '01' stay two
-                if ([$existing->getType(), $existing->getColumns(), $existing->getName()] === [$type, [$column], $index->getName()]) {
+                if ([$existing->getType(), $existing->getColumns(), $existing->getName()] === [$type, $columns, $index->getName()]) {
                     return;
                 }
             }
@@ -534,10 +536,11 @@ class Table
             return;
         }
 
-        $columns = $this->primaryKey?->getColumns() ?? [];
+        $primaryColumns = $this->primaryKey?->getColumns() ?? [];
+        $newColumns = array_diff($columns, $primaryColumns);
 
-        if (!in_array($column, $columns, true)) {
-            $this->primaryKey = new Index(Key::PRIMARY, [...$columns, $column]);
+        if ($newColumns !== []) {
+            $this->primaryKey = new Index(Key::PRIMARY, [...$primaryColumns, ...array_values($newColumns)]);
         }
     }
 
