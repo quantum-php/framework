@@ -565,6 +565,27 @@ namespace Quantum\Tests\Unit\Di {
             $this->assertSame($stream, $this->container->get(ReaderInterface::class));
         }
 
+        public function testIntersectionChecksTheSetInstanceOverTheRegisteredClass(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+            $this->container->set(ReaderInterface::class, new ReadOnlyStream());
+
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage('cannot be resolved');
+
+            $this->container->autowire(fn (ReaderInterface&WriterInterface $stream) => null);
+        }
+
+        public function testIntersectionGetsASetInstanceThatSatisfiesEveryPart(): void
+        {
+            $stream = new FileStream();
+
+            $this->container->register(ReadOnlyStream::class, ReaderInterface::class);
+            $this->container->set(ReaderInterface::class, $stream);
+
+            $this->assertSame([$stream], $this->container->autowire(fn (ReaderInterface&WriterInterface $stream) => null));
+        }
+
         public function testIntersectionGetsAnInstantiableClassPart(): void
         {
             [$stream] = $this->container->autowire(fn (FileStream&WriterInterface $stream) => null);

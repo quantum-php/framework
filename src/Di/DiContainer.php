@@ -475,10 +475,15 @@ class DiContainer
     }
 
     /**
-     * The class the container builds for the given class
+     * The class of the object the container gives for the given class: the shared instance when one exists,
+     * since set() may hold another class than the registered one, otherwise the class it builds
      */
     private function concreteOf(string $class): string
     {
+        if (isset($this->container[$class])) {
+            return $this->container[$class]::class;
+        }
+
         return $this->registry->isRegistered($class)
             ? $this->registry->getConcrete($class)
             : $class;
