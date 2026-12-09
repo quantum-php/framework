@@ -29,4 +29,6 @@ final class ExceptionMessages extends BaseExceptionMessages
     public const CIRCULAR_DEPENDENCY = 'Circular dependency detected: `{%1}`';
 
     public const INVALID_CALLABLE = 'Invalid callable provided: expected Closure or array-style callable `{%1}`';
+
+    public const PARAMETER_NOT_RESOLVABLE = 'The parameter `${%1}` of `{%2}` with the type `{%3}` cannot be resolved.';
 }

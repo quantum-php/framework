@@ -41,6 +41,13 @@ namespace Quantum\Tests\Unit\Di\Fixtures {
         {
         }
     }
+
+    class UnboundConsumer
+    {
+        public function __construct(public UnboundInterface $unbound)
+        {
+        }
+    }
 }
 
 namespace Quantum\Tests\Unit\Di {
@@ -49,11 +56,13 @@ namespace Quantum\Tests\Unit\Di {
     use Quantum\Tests\Unit\Di\Fixtures\AbstractHandler;
     use Quantum\Tests\Unit\Di\Fixtures\ReaderInterface;
     use Quantum\Tests\Unit\Di\Fixtures\WriterInterface;
+    use Quantum\Tests\Unit\Di\Fixtures\UnboundConsumer;
     use Quantum\Tests\Unit\Di\Fixtures\LoggerConsumer;
     use Quantum\Tests\Unit\Di\Fixtures\FileStream;
     use Quantum\Tests\Unit\Di\Fixtures\Status;
     use Quantum\Tests\Unit\Di\Fixtures\Mailer;
     use Quantum\Tests\Unit\Di\Fixtures\Logger;
+    use Quantum\Di\Exceptions\DiException;
     use Quantum\Tests\Unit\AppTestCase;
     use Quantum\Di\DiContainer;
 
@@ -222,6 +231,53 @@ namespace Quantum\Tests\Unit\Di {
             $params = $this->container->autowire(fn (ReaderInterface&WriterInterface $stream) => null, [$stream]);
 
             $this->assertSame([$stream], $params);
+        }
+
+        public function testRequiredConstructorParameterThatCannotBeResolvedThrows(): void
+        {
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'The parameter `$unbound` of `' . UnboundConsumer::class . '::__construct` with the type `'
+                . UnboundInterface::class . '` cannot be resolved.'
+            );
+
+            $this->container->create(UnboundConsumer::class);
+        }
+
+        public function testRequiredClosureParameterThatCannotBeResolvedThrows(): void
+        {
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'The parameter `$handler` of `' . self::class . '::{closure}` with the type `'
+                . AbstractHandler::class . '` cannot be resolved.'
+            );
+
+            $this->container->autowire(fn (AbstractHandler $handler) => null);
+        }
+
+        public function testRequiredBuiltinParameterWithoutArgumentThrows(): void
+        {
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'The parameter `$slug` of `' . self::class . '::{closure}` with the type `string` cannot be resolved.'
+            );
+
+            $this->container->autowire(fn (string $id, string $slug) => null, ['id' => '5']);
+        }
+
+        public function testMethodParameterThatCannotBeResolvedNamesTheMethod(): void
+        {
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'The parameter `$unbound` of `' . self::class . '::actionWithUnbound` with the type `'
+                . UnboundInterface::class . '` cannot be resolved.'
+            );
+
+            $this->container->autowire(\Closure::fromCallable([$this, 'actionWithUnbound']));
+        }
+
+        public function actionWithUnbound(UnboundInterface $unbound): void
+        {
         }
     }
 }

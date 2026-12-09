@@ -66,4 +66,12 @@ class DiException extends BaseException
             E_ERROR
         );
     }
+
+    public static function parameterNotResolvable(string $parameter, string $location, string $type): DiException
+    {
+        return new self(
+            _message(ExceptionMessages::PARAMETER_NOT_RESOLVABLE, [$parameter, $location, $type]),
+            E_ERROR
+        );
+    }
 }

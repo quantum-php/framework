@@ -273,9 +273,33 @@ class DiContainer
             return array_shift($args);
         }
 
-        return $param->isDefaultValueAvailable()
-            ? $param->getDefaultValue()
-            : null;
+        if ($param->isDefaultValueAvailable()) {
+            return $param->getDefaultValue();
+        }
+
+        $paramType = $param->getType();
+
+        if ($paramType === null || $paramType->allowsNull() || $param->isVariadic()) {
+            return null;
+        }
+
+        throw DiException::parameterNotResolvable($param->getName(), $this->location($param), (string) $paramType);
+    }
+
+    /**
+     * Names the method or closure that declares the parameter
+     */
+    private function location(ReflectionParameter $param): string
+    {
+        $function = $param->getDeclaringFunction()->getName();
+
+        if (str_contains($function, '{closure')) {
+            $function = '{closure}';
+        }
+
+        $class = $param->getDeclaringClass();
+
+        return $class !== null ? $class->getName() . '::' . $function : $function;
     }
 
     /**
