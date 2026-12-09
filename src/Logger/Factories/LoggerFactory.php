@@ -32,9 +32,9 @@ use Quantum\Di\Di;
 class LoggerFactory
 {
     public const ADAPTERS = [
-        LoggerType::SINGLE => SingleAdapter::class,
-        LoggerType::DAILY => DailyAdapter::class,
-        LoggerType::MESSAGE => MessageAdapter::class,
+        LoggerType::SINGLE->value => SingleAdapter::class,
+        LoggerType::DAILY->value => DailyAdapter::class,
+        LoggerType::MESSAGE->value => MessageAdapter::class,
     ];
 
     /**
@@ -45,7 +45,7 @@ class LoggerFactory
     /**
      * @throws ConfigException|DiException|BaseException|ReflectionException
      */
-    public static function get(?string $adapter = null): Logger
+    public static function get(LoggerType|string|null $adapter = null): Logger
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -57,19 +57,21 @@ class LoggerFactory
     /**
      * @throws ConfigException|DiException|BaseException|ReflectionException
      */
-    public function resolve(?string $adapter = null): Logger
+    public function resolve(LoggerType|string|null $adapter = null): Logger
     {
+        $adapter = $adapter instanceof LoggerType ? $adapter->value : $adapter;
+
         if (!config()->has('logging')) {
             config()->import(new Setup('config', 'logging', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'logging.php'));
         }
 
         $isDebug = is_debug_mode();
 
-        if (!$isDebug && $adapter === LoggerType::MESSAGE) {
-            throw LoggerException::adapterNotSupported(LoggerType::MESSAGE);
+        if (!$isDebug && $adapter === LoggerType::MESSAGE->value) {
+            throw LoggerException::adapterNotSupported(LoggerType::MESSAGE->value);
         }
 
-        $adapter = $isDebug && is_web_app() ? LoggerType::MESSAGE : ($adapter ?? config()->get('logging.default'));
+        $adapter = $isDebug && is_web_app() ? LoggerType::MESSAGE->value : ($adapter ?? config()->get('logging.default'));
 
         $adapterClass = $this->getAdapterClass($adapter);
 
@@ -85,7 +87,7 @@ class LoggerFactory
      */
     private function createInstance(string $adapterClass, string $adapter): Logger
     {
-        if ($adapter === LoggerType::MESSAGE) {
+        if ($adapter === LoggerType::MESSAGE->value) {
             return new Logger(new MessageAdapter(config()->getInt('logging.message.limit', 1000)));
         }
 
