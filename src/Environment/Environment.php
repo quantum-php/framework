@@ -132,7 +132,7 @@ class Environment implements EnvironmentInterface
         $filePath = App::getBaseDir() . DS . 'shared' . DS . 'config' . DS . 'env.php';
 
         if (!file_exists($filePath)) {
-            return Env::PRODUCTION;
+            return Env::PRODUCTION->value;
         }
 
         $envConfig = require $filePath;
@@ -140,7 +140,7 @@ class Environment implements EnvironmentInterface
         $appEnv = $envConfig['app_env'] ?? '';
 
         if (!is_string($appEnv) || $appEnv === '') {
-            return Env::PRODUCTION;
+            return Env::PRODUCTION->value;
         }
 
         return $appEnv;
@@ -181,6 +181,6 @@ class Environment implements EnvironmentInterface
             throw EnvException::invalidEnvironmentName($appEnv);
         }
 
-        return '.env' . ($appEnv !== Env::PRODUCTION ? ".$appEnv" : '');
+        return '.env' . ($appEnv !== Env::PRODUCTION->value ? ".$appEnv" : '');
     }
 }

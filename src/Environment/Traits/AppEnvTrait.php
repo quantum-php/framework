@@ -23,31 +23,31 @@ trait AppEnvTrait
      */
     public function getAppEnv(): string
     {
-        return $this->appEnv ?? Env::PRODUCTION;
+        return $this->appEnv ?? Env::PRODUCTION->value;
     }
 
     public function isProduction(): bool
     {
-        return $this->getAppEnv() === Env::PRODUCTION;
+        return $this->getAppEnv() === Env::PRODUCTION->value;
     }
 
     public function isStaging(): bool
     {
-        return $this->getAppEnv() === Env::STAGING;
+        return $this->getAppEnv() === Env::STAGING->value;
     }
 
     public function isDevelopment(): bool
     {
-        return $this->getAppEnv() === Env::DEVELOPMENT;
+        return $this->getAppEnv() === Env::DEVELOPMENT->value;
     }
 
     public function isTesting(): bool
     {
-        return $this->getAppEnv() === Env::TESTING;
+        return $this->getAppEnv() === Env::TESTING->value;
     }
 
     public function isLocal(): bool
     {
-        return $this->getAppEnv() === Env::LOCAL;
+        return $this->getAppEnv() === Env::LOCAL->value;
     }
 }
