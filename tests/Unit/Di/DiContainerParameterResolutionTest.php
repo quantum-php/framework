@@ -65,11 +65,23 @@ namespace Quantum\Tests\Unit\Di\Fixtures {
         public function link(self $other): void
         {
         }
+
+        public function chain(self|UnboundInterface $next): void
+        {
+        }
     }
 
     class ChildNode extends Node
     {
         public function attach(parent $node): void
+        {
+        }
+
+        public function follow(self|UnboundInterface $next): void
+        {
+        }
+
+        public function adopt(parent|UnboundInterface $node): void
         {
         }
     }
@@ -281,6 +293,35 @@ namespace Quantum\Tests\Unit\Di {
             $this->expectExceptionMessage('The parameter `$other` of `' . Node::class . '::link` with the type `self` cannot be resolved.');
 
             $this->container->autowire([new ChildNode(), 'link'], ['abc-123']);
+        }
+
+        public function testSelfInAUnionTakesAFittingObject(): void
+        {
+            $node = new ChildNode();
+
+            $this->assertSame([$node], $this->container->autowire([new ChildNode(), 'chain'], [$node]));
+        }
+
+        public function testParentInAUnionTakesAFittingObject(): void
+        {
+            $node = new ChildNode();
+
+            $this->assertSame([$node], $this->container->autowire([new ChildNode(), 'adopt'], [$node]));
+        }
+
+        public function testSelfInAUnionIsResolvedFromTheContainer(): void
+        {
+            $params = $this->container->autowire([new ChildNode(), 'follow']);
+
+            $this->assertInstanceOf(ChildNode::class, $params[0]);
+        }
+
+        public function testSelfInAUnionDoesNotTakeAString(): void
+        {
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage('The parameter `$next` of `' . Node::class . '::chain`');
+
+            $this->container->autowire([new ChildNode(), 'chain'], ['abc-123']);
         }
 
         public function testUntypedAndScalarParametersStillTakeAnyArgument(): void

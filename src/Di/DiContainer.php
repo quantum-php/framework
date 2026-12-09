@@ -255,7 +255,7 @@ class DiContainer
     {
         $paramType = $param->getType();
 
-        $branches = $param->isVariadic() ? null : $this->classBranches($paramType);
+        $branches = $param->isVariadic() ? null : $this->classBranches($param, $paramType);
 
         if ($paramType !== null && $branches !== null) {
             return $this->resolveCompositeParameter($param, $paramType, $branches, $args);
@@ -366,9 +366,10 @@ class DiContainer
     /**
      * Splits a union, intersection or DNF type into branches, each one the classes a value must all be.
      * Returns null for any other type, and for a type with a builtin member other than null.
+     * `self` and `parent` become the class they stand for; PHP allows them only as union members.
      * @return array<array<string>>|null
      */
-    private function classBranches(?ReflectionType $type): ?array
+    private function classBranches(ReflectionParameter $param, ?ReflectionType $type): ?array
     {
         if ($type instanceof ReflectionIntersectionType) {
             return [$this->intersectionParts($type)];
@@ -391,7 +392,7 @@ class DiContainer
             }
 
             if (!$member->isBuiltin()) {
-                $branches[] = [$member->getName()];
+                $branches[] = [$this->className($param, $member->getName()) ?? $member->getName()];
             }
         }
 
