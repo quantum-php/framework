@@ -229,8 +229,8 @@ abstract class SchemaDialect implements SchemaDialectInterface
     }
 
     /**
-     * Gets the keys of the table by type, in the order of the columns
-     * @return array<string, array<int, array{column: string, name: string|null}>>
+     * Gets the keys of the table by type, each with its columns in key order
+     * @return array<string, array<int, array{columns: array<int, string>, name: string|null}>>
      * @throws DatabaseException
      */
     protected function keys(Table $table): array
@@ -254,9 +254,7 @@ abstract class SchemaDialect implements SchemaDialectInterface
                 continue;
             }
 
-            foreach ($index->getColumns() as $column) {
-                $keys[$type->value][] = ['column' => $column, 'name' => $index->getName()];
-            }
+            $keys[$type->value][] = ['columns' => $index->getColumns(), 'name' => $index->getName()];
         }
 
         return $keys;
@@ -345,14 +343,13 @@ abstract class SchemaDialect implements SchemaDialectInterface
             }
 
             if ($type === Key::PRIMARY) {
-                // the primary key is one key over all its columns
-                $columns = array_map(fn (array $key): string => $this->quote($key['column']), $keys[$type->value]);
-                $sql[] = $prefix . 'PRIMARY KEY (' . implode(', ', $columns) . ')';
+                // the table has one primary key, over all its columns
+                $sql[] = $prefix . 'PRIMARY KEY (' . $this->columnList($keys[$type->value][0]['columns']) . ')';
                 continue;
             }
 
             foreach ($keys[$type->value] as $key) {
-                $sql[] = $prefix . strtoupper($type->value) . ' ' . $this->quote((string) $key['name']) . ' (' . $this->quote($key['column']) . ')';
+                $sql[] = $prefix . strtoupper($type->value) . ' ' . $this->quote((string) $key['name']) . ' (' . $this->columnList($key['columns']) . ')';
             }
         }
 
@@ -375,11 +372,20 @@ abstract class SchemaDialect implements SchemaDialectInterface
 
             foreach ($keys[$type->value] ?? [] as $key) {
                 $statements[] = 'CREATE ' . ($type === Key::UNIQUE ? 'UNIQUE ' : '') . 'INDEX ' . $this->quote((string) $key['name'])
-                    . ' ON ' . $this->quote($table->getName()) . ' (' . $this->quote($key['column']) . ');';
+                    . ' ON ' . $this->quote($table->getName()) . ' (' . $this->columnList($key['columns']) . ');';
             }
         }
 
         return $statements;
+    }
+
+    /**
+     * Quotes the columns of a key and joins them, in key order
+     * @param array<int, string> $columns
+     */
+    private function columnList(array $columns): string
+    {
+        return implode(', ', array_map($this->quote(...), $columns));
     }
 
     /**
