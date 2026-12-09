@@ -293,6 +293,8 @@ class DiContainer
     /**
      * Resolves a parameter whose union, intersection or DNF type has only classes, interfaces and null.
      * A passed argument is taken only when it fits the type, so it is never given to the wrong parameter.
+     * Then the one class the container can resolve; several are refused, even when the type allows null.
+     * The default value and null are used only when no class can be resolved.
      * @param array<array<string>> $branches
      * @param array<mixed> $args
      * @return mixed
@@ -304,22 +306,22 @@ class DiContainer
             return array_shift($args);
         }
 
-        if ($param->isDefaultValueAvailable()) {
-            return $param->getDefaultValue();
-        }
-
         $candidates = $this->candidates($branches);
 
         if (count($candidates) === 1) {
             return $this->resolveClass($candidates[0]);
         }
 
-        if ($type->allowsNull()) {
-            return null;
-        }
-
         if ($candidates !== []) {
             throw DiException::ambiguousParameter($param->getName(), $this->location($param), (string) $type, $candidates);
+        }
+
+        if ($param->isDefaultValueAvailable()) {
+            return $param->getDefaultValue();
+        }
+
+        if ($type->allowsNull()) {
+            return null;
         }
 
         throw DiException::parameterNotResolvable($param->getName(), $this->location($param), (string) $type);

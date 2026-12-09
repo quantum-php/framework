@@ -221,20 +221,39 @@ namespace Quantum\Tests\Unit\Di {
             $this->assertSame([$mailer], $params);
         }
 
-        public function testClassUnionWithDefaultTakesTheDefault(): void
+        public function testUnionWithDefaultTakesTheContainerBeforeTheDefault(): void
         {
-            $this->container->register(Logger::class);
+            [$logger] = $this->container->autowire(fn (Logger|UnboundInterface|null $logger = null) => null);
 
-            $params = $this->container->autowire(fn (Logger|Mailer|null $service = null) => null);
+            $this->assertInstanceOf(Logger::class, $logger);
+        }
+
+        public function testUnionWithDefaultTakesTheDefaultWhenNoMemberCanBeResolved(): void
+        {
+            $params = $this->container->autowire(fn (UnboundInterface|ReaderInterface|null $reader = null) => null);
 
             $this->assertSame([null], $params);
         }
 
-        public function testNullableUnionOfTwoResolvableClassesGetsNull(): void
+        public function testUnionWithDefaultAndSeveralResolvableMembersThrows(): void
         {
-            $params = $this->container->autowire(fn (Logger|Mailer|null $service) => null);
+            $this->container->register(Logger::class);
 
-            $this->assertSame([null], $params);
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage('matches more than one dependency: `' . Logger::class . ', ' . Mailer::class . '`.');
+
+            $this->container->autowire(fn (Logger|Mailer|null $service = null) => null);
+        }
+
+        public function testNullableUnionOfTwoResolvableClassesThrows(): void
+        {
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'with the type `' . Logger::class . '|' . Mailer::class . '|null` matches more than one dependency: `'
+                . Logger::class . ', ' . Mailer::class . '`.'
+            );
+
+            $this->container->autowire(fn (Logger|Mailer|null $service) => null);
         }
 
         public function testIntersectionTakesThePassedArgument(): void
@@ -360,14 +379,24 @@ namespace Quantum\Tests\Unit\Di {
             $this->container->autowire(fn (Logger|Mailer $service) => null);
         }
 
-        public function testNullableUnionWithSeveralResolvableMembersGetsNullAndLeavesRouteParametersInLine(): void
+        public function testNullableUnionWithSeveralResolvableMembersThrowsBeforeRouteParameters(): void
         {
-            $params = $this->container->autowire(
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage('The parameter `$service` of `' . self::class . '::{closure}`');
+
+            $this->container->autowire(
                 fn (Logger|Mailer|null $service, string $id) => null,
                 ['id' => '5']
             );
+        }
 
-            $this->assertSame([null, '5'], $params);
+        public function testIntersectionWithDefaultTakesTheContainerBeforeTheDefault(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+
+            [$stream] = $this->container->autowire(fn ((ReaderInterface&WriterInterface)|null $stream = null) => null);
+
+            $this->assertInstanceOf(FileStream::class, $stream);
         }
 
         public function testUnionWithoutResolvableMemberThrows(): void
