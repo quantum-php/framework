@@ -77,15 +77,15 @@ class AppContextTest extends TestCase
     {
         $context = new AppContext('/tmp', new DiContainer(), AppType::WEB);
 
-        $this->assertSame(ExitCode::SUCCESS, $context->getExitCode());
+        $this->assertSame(ExitCode::SUCCESS->value, $context->getExitCode());
     }
 
     public function testAppContextSetExitCode(): void
     {
         $context = new AppContext('/tmp', new DiContainer(), AppType::WEB);
 
-        $context->setExitCode(ExitCode::INVALID);
+        $context->setExitCode(ExitCode::INVALID->value);
 
-        $this->assertSame(ExitCode::INVALID, $context->getExitCode());
+        $this->assertSame(ExitCode::INVALID->value, $context->getExitCode());
     }
 }

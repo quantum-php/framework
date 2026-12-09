@@ -11,17 +11,12 @@ declare(strict_types=1);
 namespace Quantum\Renderer\Enums;
 
 /**
- * Class RendererType
+ * Enum RendererType
  * @package Quantum\Renderer
- * @codeCoverageIgnore
  */
-final class RendererType
+enum RendererType: string
 {
-    public const HTML = 'html';
+    case HTML = 'html';
 
-    public const TWIG = 'twig';
-
-    private function __construct()
-    {
-    }
+    case TWIG = 'twig';
 }

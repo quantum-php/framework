@@ -32,9 +32,9 @@ use Quantum\Di\Di;
 class LangFactory
 {
     public const ADAPTERS = [
-        LangType::FILE => FileAdapter::class,
-        LangType::DEEPL => DeepLAdapter::class,
-        LangType::GOOGLE_TRANSLATE => GoogleTranslateAdapter::class,
+        LangType::FILE->value => FileAdapter::class,
+        LangType::DEEPL->value => DeepLAdapter::class,
+        LangType::GOOGLE_TRANSLATE->value => GoogleTranslateAdapter::class,
     ];
 
     /**
@@ -45,7 +45,7 @@ class LangFactory
     /**
      * @throws LangException|ConfigException|DiException|ReflectionException
      */
-    public static function get(?string $adapter = null): Lang
+    public static function get(LangType|string|null $adapter = null): Lang
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -59,8 +59,10 @@ class LangFactory
      * for the cached instance; it changes with `Lang::setLang()`.
      * @throws LangException|ConfigException|DiException|ReflectionException|BaseException
      */
-    public function resolve(?string $adapter = null): Lang
+    public function resolve(LangType|string|null $adapter = null): Lang
     {
+        $adapter = $adapter instanceof LangType ? $adapter->value : $adapter;
+
         if (!config()->has('lang')) {
             config()->import(new Setup('config', 'lang', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'lang.php'));
         }
@@ -101,7 +103,7 @@ class LangFactory
     {
         $langConfig = config()->section('lang.' . $adapter);
 
-        $langAdapter = $adapter === LangType::FILE
+        $langAdapter = $adapter === LangType::FILE->value
             ? new $adapterClass($lang, $langConfig)
             : new $adapterClass($lang, $langConfig, new HttpClient());
 

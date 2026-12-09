@@ -14,6 +14,11 @@ use Quantum\Mailer\Mailer;
 
 class MailerHelperFunctionsTest extends AppTestCase
 {
+    public function testMailerHelperTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(mailer(MailerType::SMTP), mailer('smtp'));
+    }
+
     public function testMailerHelperGetDefaultAdapter(): void
     {
         $mailer = mailer();

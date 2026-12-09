@@ -9,6 +9,7 @@ use Quantum\Lang\Factories\LangFactory;
 use Quantum\Lang\Adapters\DeepLAdapter;
 use Quantum\Lang\Adapters\FileAdapter;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Lang\Enums\LangType;
 use Quantum\Lang\Lang;
 use Quantum\Di\Di;
 
@@ -37,6 +38,11 @@ class LangFactoryTest extends AppTestCase
         $second = LangFactory::get();
 
         $this->assertSame($first, $second);
+    }
+
+    public function testLangFactoryTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(LangFactory::get(LangType::FILE), LangFactory::get('file'));
     }
 
     public function testLangFactoryResolvesFileAdapter(): void

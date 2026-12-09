@@ -10,15 +10,15 @@ declare(strict_types=1);
 
 namespace Quantum\Lang\Enums;
 
-final class LangType
+/**
+ * Enum LangType
+ * @package Quantum\Lang
+ */
+enum LangType: string
 {
-    public const FILE = 'file';
+    case FILE = 'file';
 
-    public const DEEPL = 'deepl';
+    case DEEPL = 'deepl';
 
-    public const GOOGLE_TRANSLATE = 'google_translate';
-
-    private function __construct()
-    {
-    }
+    case GOOGLE_TRANSLATE = 'google_translate';
 }

@@ -34,12 +34,12 @@ use Quantum\Di\Di;
 class MailerFactory
 {
     public const ADAPTERS = [
-        MailerType::SMTP => SmtpAdapter::class,
-        MailerType::MAILGUN => MailgunAdapter::class,
-        MailerType::MANDRILL => MandrillAdapter::class,
-        MailerType::SENDGRID => SendgridAdapter::class,
-        MailerType::SENDINBLUE => SendinblueAdapter::class,
-        MailerType::RESEND => ResendAdapter::class,
+        MailerType::SMTP->value => SmtpAdapter::class,
+        MailerType::MAILGUN->value => MailgunAdapter::class,
+        MailerType::MANDRILL->value => MandrillAdapter::class,
+        MailerType::SENDGRID->value => SendgridAdapter::class,
+        MailerType::SENDINBLUE->value => SendinblueAdapter::class,
+        MailerType::RESEND->value => ResendAdapter::class,
     ];
 
     /**
@@ -50,7 +50,7 @@ class MailerFactory
     /**
      * @throws ConfigException|DiException|BaseException|ReflectionException
      */
-    public static function get(?string $adapter = null): Mailer
+    public static function get(MailerType|string|null $adapter = null): Mailer
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -62,8 +62,10 @@ class MailerFactory
     /**
      * @throws ConfigException|DiException|BaseException|ReflectionException
      */
-    public function resolve(?string $adapter = null): Mailer
+    public function resolve(MailerType|string|null $adapter = null): Mailer
     {
+        $adapter = $adapter instanceof MailerType ? $adapter->value : $adapter;
+
         if (!config()->has('mailer')) {
             config()->import(new Setup('config', 'mailer', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'mailer.php'));
         }

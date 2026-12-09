@@ -38,14 +38,14 @@ use Quantum\Di\Di;
 class FileSystemFactory
 {
     public const ADAPTERS = [
-        FileSystemType::LOCAL => LocalFileSystemAdapter::class,
-        FileSystemType::DROPBOX => DropboxFileSystemAdapter::class,
-        FileSystemType::GDRIVE => GoogleDriveFileSystemAdapter::class,
+        FileSystemType::LOCAL->value => LocalFileSystemAdapter::class,
+        FileSystemType::DROPBOX->value => DropboxFileSystemAdapter::class,
+        FileSystemType::GDRIVE->value => GoogleDriveFileSystemAdapter::class,
     ];
 
     public const APPS = [
-        FileSystemType::DROPBOX => DropboxApp::class,
-        FileSystemType::GDRIVE => GoogleDriveApp::class,
+        FileSystemType::DROPBOX->value => DropboxApp::class,
+        FileSystemType::GDRIVE->value => GoogleDriveApp::class,
     ];
 
     /**
@@ -56,7 +56,7 @@ class FileSystemFactory
     /**
      * @throws ConfigException|DiException|BaseException|ReflectionException
      */
-    public static function get(?string $adapter = null): FileSystem
+    public static function get(FileSystemType|string|null $adapter = null): FileSystem
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -68,8 +68,10 @@ class FileSystemFactory
     /**
      * @throws ConfigException|DiException|BaseException|ReflectionException
      */
-    public function resolve(?string $adapter = null): FileSystem
+    public function resolve(FileSystemType|string|null $adapter = null): FileSystem
     {
+        $adapter = $adapter instanceof FileSystemType ? $adapter->value : $adapter;
+
         if (!config()->has('fs')) {
             config()->import(new Setup('config', 'fs', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'fs.php'));
         }
@@ -112,7 +114,7 @@ class FileSystemFactory
      */
     private function createCloudApp(string $adapter): ?CloudAppInterface
     {
-        if ($adapter === FileSystemType::LOCAL || !isset(self::APPS[$adapter])) {
+        if ($adapter === FileSystemType::LOCAL->value || !isset(self::APPS[$adapter])) {
             return null;
         }
 

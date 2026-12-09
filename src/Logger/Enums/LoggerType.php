@@ -11,19 +11,14 @@ declare(strict_types=1);
 namespace Quantum\Logger\Enums;
 
 /**
- * Class LoggerType
+ * Enum LoggerType
  * @package Quantum\Logger
- * @codeCoverageIgnore
  */
-final class LoggerType
+enum LoggerType: string
 {
-    public const SINGLE = 'single';
+    case SINGLE = 'single';
 
-    public const DAILY = 'daily';
+    case DAILY = 'daily';
 
-    public const MESSAGE = 'message';
-
-    private function __construct()
-    {
-    }
+    case MESSAGE = 'message';
 }

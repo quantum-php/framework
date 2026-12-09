@@ -47,7 +47,7 @@ trait WriteTrait
             $envFileContent = fs()->get($envFilePath);
 
             if (!is_string($envFileContent)) {
-                throw EnvException::fileNotFound($this->getEnvFileName($this->appEnv ?? Env::PRODUCTION));
+                throw EnvException::fileNotFound($this->getEnvFileName($this->appEnv ?? Env::PRODUCTION->value));
             }
 
             $envFileContent = preg_replace_callback(
@@ -57,7 +57,7 @@ trait WriteTrait
             );
 
             if ($envFileContent === null) {
-                throw EnvException::fileNotFound($this->getEnvFileName($this->appEnv ?? Env::PRODUCTION));
+                throw EnvException::fileNotFound($this->getEnvFileName($this->appEnv ?? Env::PRODUCTION->value));
             }
 
             fs()->put($envFilePath, $envFileContent);

@@ -12,6 +12,7 @@ namespace Quantum\App;
 
 use Quantum\Environment\Environment;
 use Quantum\App\Enums\ExitCode;
+use Quantum\App\Enums\AppType;
 use Quantum\Di\DiContainer;
 use Quantum\Config\Config;
 
@@ -29,16 +30,13 @@ class AppContext
 
     private readonly DiContainer $container;
 
-    private readonly string $type;
+    private readonly AppType $type;
 
     private bool $stopped = false;
 
-    private int $exitCode = ExitCode::SUCCESS;
+    private int $exitCode = ExitCode::SUCCESS->value;
 
-    /**
-     * @param string $type AppType::WEB or AppType::CONSOLE
-     */
-    public function __construct(string $baseDir, DiContainer $container, string $type)
+    public function __construct(string $baseDir, DiContainer $container, AppType $type)
     {
         $this->baseDir = $baseDir;
         $this->container = $container;
@@ -58,7 +56,7 @@ class AppContext
     /**
      * Gets the type of the application: AppType::WEB or AppType::CONSOLE
      */
-    public function getType(): string
+    public function getType(): AppType
     {
         return $this->type;
     }

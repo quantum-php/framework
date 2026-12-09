@@ -2,7 +2,6 @@
 
 namespace Quantum\Tests\Unit\Paginator\Factories;
 
-use Quantum\Paginator\Exceptions\PaginatorException;
 use Quantum\Tests\_root\shared\Models\TestPostModel;
 use Quantum\Paginator\Contracts\PaginatorInterface;
 use Quantum\Tests\Unit\Paginator\PaginatorTestCase;
@@ -13,6 +12,7 @@ use Quantum\Paginator\Enums\PaginatorType;
 use Quantum\Model\Factories\ModelFactory;
 use Quantum\Paginator\Paginator;
 use Quantum\Model\DbModel;
+use TypeError;
 
 class PaginatorFactoryTest extends PaginatorTestCase
 {
@@ -62,13 +62,11 @@ class PaginatorFactoryTest extends PaginatorTestCase
         $this->assertInstanceOf(PaginatorInterface::class, $paginator->getAdapter());
     }
 
-    public function testPaginatorFactoryInvalidAdapter(): void
+    public function testPaginatorFactoryRejectsTheTypeAsText(): void
     {
-        $this->expectException(PaginatorException::class);
+        $this->expectException(TypeError::class);
 
-        $this->expectExceptionMessage('The adapter `invalid_type` is not supported');
-
-        PaginatorFactory::create('invalid_type', [
+        PaginatorFactory::create('array', [
             'items' => [],
             'perPage' => 2,
             'page' => 2,

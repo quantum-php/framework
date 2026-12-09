@@ -11,19 +11,14 @@ declare(strict_types=1);
 namespace Quantum\App\Enums;
 
 /**
- * Class ExitCode
+ * Enum ExitCode
  * @package Quantum\App
- * @codeCoverageIgnore
  */
-final class ExitCode
+enum ExitCode: int
 {
-    public const SUCCESS = 0;
+    case SUCCESS = 0;
 
-    public const FAILURE = 1;
+    case FAILURE = 1;
 
-    public const INVALID = 2;
-
-    private function __construct()
-    {
-    }
+    case INVALID = 2;
 }

@@ -12,12 +12,13 @@ use Quantum\Config\Exceptions\ConfigException;
 use Quantum\Logger\Factories\LoggerFactory;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
+use Quantum\Logger\Enums\LoggerType;
 use Quantum\Logger\Logger;
 
 /**
  * @throws ConfigException|DiException|BaseException|ReflectionException
  */
-function logger(?string $adapter = null): Logger
+function logger(LoggerType|string|null $adapter = null): Logger
 {
     return LoggerFactory::get($adapter);
 }

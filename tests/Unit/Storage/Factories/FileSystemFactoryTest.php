@@ -79,4 +79,9 @@ class FileSystemFactoryTest extends AppTestCase
 
         $this->assertSame($fs1, $fs2);
     }
+
+    public function testFileSystemFactoryTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(FileSystemFactory::get(FileSystemType::LOCAL), FileSystemFactory::get('local'));
+    }
 }
