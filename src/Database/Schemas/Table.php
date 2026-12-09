@@ -235,7 +235,8 @@ class Table
     public function addIndex(string|array $columns, Key $indexType, ?string $indexName = null): void
     {
         if (in_array($this->action, [TableAction::CREATE, TableAction::ALTER], true)) {
-            $this->addKey($indexType, (array) $columns, $indexName);
+            // only the order of the columns counts, not the keys of the list
+            $this->addKey($indexType, array_values((array) $columns), $indexName);
         }
     }
 

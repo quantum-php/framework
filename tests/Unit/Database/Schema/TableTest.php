@@ -783,6 +783,18 @@ class TableTest extends TestCase
         $this->assertCount(1, $table->getIndexes());
     }
 
+    public function testAddIndexReadsOnlyTheOrderOfTheColumns(): void
+    {
+        $table = new Table('comments');
+        $table->setAction(TableAction::ALTER);
+        // array_filter() keeps the keys 1 and 2
+        $table->addIndex(array_filter(['', 'post_uuid', 'user_uuid']), Key::UNIQUE);
+        $table->addIndex(['post_uuid', 'user_uuid'], Key::UNIQUE);
+
+        $this->assertCount(1, $table->getIndexes());
+        $this->assertSame(['post_uuid', 'user_uuid'], $table->getIndexes()[0]->getColumns());
+    }
+
     public function testAddIndexWithAListOfOneColumnIsTheSameAsTheColumnName(): void
     {
         $table = new Table('comments');
