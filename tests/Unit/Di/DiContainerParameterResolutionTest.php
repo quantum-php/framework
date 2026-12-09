@@ -1,0 +1,227 @@
+<?php
+
+namespace Quantum\Tests\Unit\Di\Fixtures {
+
+    interface ReaderInterface
+    {
+    }
+
+    interface WriterInterface
+    {
+    }
+
+    interface UnboundInterface
+    {
+    }
+
+    abstract class AbstractHandler
+    {
+    }
+
+    class Logger
+    {
+    }
+
+    class Mailer
+    {
+    }
+
+    class FileStream implements ReaderInterface, WriterInterface
+    {
+    }
+
+    enum Status: string
+    {
+        case Active = 'active';
+    }
+
+    class LoggerConsumer
+    {
+        public function __construct(public Logger $logger, public string $name = 'default')
+        {
+        }
+    }
+}
+
+namespace Quantum\Tests\Unit\Di {
+
+    use Quantum\Tests\Unit\Di\Fixtures\UnboundInterface;
+    use Quantum\Tests\Unit\Di\Fixtures\AbstractHandler;
+    use Quantum\Tests\Unit\Di\Fixtures\ReaderInterface;
+    use Quantum\Tests\Unit\Di\Fixtures\WriterInterface;
+    use Quantum\Tests\Unit\Di\Fixtures\LoggerConsumer;
+    use Quantum\Tests\Unit\Di\Fixtures\FileStream;
+    use Quantum\Tests\Unit\Di\Fixtures\Status;
+    use Quantum\Tests\Unit\Di\Fixtures\Mailer;
+    use Quantum\Tests\Unit\Di\Fixtures\Logger;
+    use Quantum\Tests\Unit\AppTestCase;
+    use Quantum\Di\DiContainer;
+
+    class DiContainerParameterResolutionTest extends AppTestCase
+    {
+        private DiContainer $container;
+
+        public function setUp(): void
+        {
+            parent::setUp();
+            $this->container = new DiContainer();
+        }
+
+        public function testRegisteredClassParameterGetsTheSharedInstance(): void
+        {
+            $this->container->register(Logger::class);
+
+            [$first] = $this->container->autowire(fn (Logger $logger) => $logger);
+            [$second] = $this->container->autowire(fn (Logger $logger) => $logger);
+
+            $this->assertInstanceOf(Logger::class, $first);
+            $this->assertSame($first, $second);
+            $this->assertSame($first, $this->container->get(Logger::class));
+        }
+
+        public function testUnregisteredClassParameterIsBuiltFreshFirstThenShared(): void
+        {
+            [$first] = $this->container->autowire(fn (Logger $logger) => $logger);
+
+            $this->assertInstanceOf(Logger::class, $first);
+            $this->assertTrue($this->container->isRegistered(Logger::class));
+            $this->assertFalse($this->container->has(Logger::class));
+
+            [$second] = $this->container->autowire(fn (Logger $logger) => $logger);
+            [$third] = $this->container->autowire(fn (Logger $logger) => $logger);
+
+            $this->assertNotSame($first, $second);
+            $this->assertSame($second, $third);
+        }
+
+        public function testInterfaceParameterGetsItsRegisteredConcrete(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+
+            [$reader] = $this->container->autowire(fn (ReaderInterface $reader) => $reader);
+
+            $this->assertInstanceOf(FileStream::class, $reader);
+        }
+
+        public function testConstructorParametersAreResolved(): void
+        {
+            $consumer = $this->container->create(LoggerConsumer::class);
+
+            $this->assertInstanceOf(Logger::class, $consumer->logger);
+            $this->assertSame('default', $consumer->name);
+        }
+
+        public function testNullableUnresolvableParameterGetsNull(): void
+        {
+            $params = $this->container->autowire(
+                fn (?UnboundInterface $unbound, ?AbstractHandler $handler) => null
+            );
+
+            $this->assertSame([null, null], $params);
+        }
+
+        public function testUntypedParameterWithoutArgumentGetsNull(): void
+        {
+            $params = $this->container->autowire(fn ($value) => $value);
+
+            $this->assertSame([null], $params);
+        }
+
+        public function testDefaultValueIsUsedWhenNothingElseResolves(): void
+        {
+            $params = $this->container->autowire(
+                fn (string $name = 'guest', ?UnboundInterface $unbound = null) => null
+            );
+
+            $this->assertSame(['guest', null], $params);
+        }
+
+        public function testResolvableClassParameterTakesTheContainerBeforeItsDefault(): void
+        {
+            [$logger] = $this->container->autowire(fn (?Logger $logger = null) => $logger);
+
+            $this->assertInstanceOf(Logger::class, $logger);
+        }
+
+        public function testArrayParameterGetsAllArgumentsWithoutConsumingThem(): void
+        {
+            $params = $this->container->autowire(
+                fn (array $all, $first) => null,
+                ['id' => 5, 'slug' => 'post']
+            );
+
+            $this->assertSame([['id' => 5, 'slug' => 'post'], 5], $params);
+        }
+
+        public function testRouteParametersFollowContainerResolvedParameters(): void
+        {
+            $params = $this->container->autowire(
+                fn (Logger $logger, string $id, string $slug) => null,
+                ['id' => '5', 'slug' => 'post']
+            );
+
+            $this->assertInstanceOf(Logger::class, $params[0]);
+            $this->assertSame(['5', 'post'], array_slice($params, 1));
+        }
+
+        public function testEnumParameterTakesThePassedArgumentAsIs(): void
+        {
+            $params = $this->container->autowire(fn (Status $status) => null, ['status' => 'active']);
+
+            $this->assertSame(['active'], $params);
+        }
+
+        public function testVariadicParameterTakesOneArgumentOrNull(): void
+        {
+            $this->assertSame(['a'], $this->container->autowire(fn (string ...$parts) => null, ['a', 'b']));
+            $this->assertSame([null], $this->container->autowire(fn (...$rest) => null));
+        }
+
+        public function testBuiltinUnionTakesThePassedArgument(): void
+        {
+            $this->container->register(Logger::class);
+
+            $params = $this->container->autowire(
+                fn (int|string $id, int|Logger $slug) => null,
+                ['id' => '5', 'slug' => 'post']
+            );
+
+            $this->assertSame(['5', 'post'], $params);
+        }
+
+        public function testClassUnionTakesThePassedArgument(): void
+        {
+            $this->container->register(Logger::class);
+            $mailer = new Mailer();
+
+            $params = $this->container->autowire(fn (Logger|Mailer $service) => null, [$mailer]);
+
+            $this->assertSame([$mailer], $params);
+        }
+
+        public function testClassUnionWithDefaultTakesTheDefault(): void
+        {
+            $this->container->register(Logger::class);
+
+            $params = $this->container->autowire(fn (Logger|Mailer|null $service = null) => null);
+
+            $this->assertSame([null], $params);
+        }
+
+        public function testNullableUnionOfTwoResolvableClassesGetsNull(): void
+        {
+            $params = $this->container->autowire(fn (Logger|Mailer|null $service) => null);
+
+            $this->assertSame([null], $params);
+        }
+
+        public function testIntersectionTakesThePassedArgument(): void
+        {
+            $stream = new FileStream();
+
+            $params = $this->container->autowire(fn (ReaderInterface&WriterInterface $stream) => null, [$stream]);
+
+            $this->assertSame([$stream], $params);
+        }
+    }
+}
