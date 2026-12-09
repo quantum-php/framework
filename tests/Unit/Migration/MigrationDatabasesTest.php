@@ -940,6 +940,172 @@ class MigrationDatabasesTest extends AppTestCase
         }
     }
 
+    /**
+     * MySQL would keep the index over the other column, or refuse the drop when rows share it
+     */
+    #[DataProvider('rowsOfACompositeIndex')]
+    public function testMysqlDropsACompositeIndexWithItsColumn(string $rows): void
+    {
+        $this->useDatabase('mysql');
+        $this->dropQuotedTables('mysql', ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (post INTEGER, user INTEGER, title VARCHAR(20), UNIQUE KEY items_both (post, user), KEY items_title (title))');
+            Database::execute('INSERT INTO items (post, user, title) VALUES ' . $rows);
+
+            $table = (new TableFactory())->get('items');
+            $table->dropColumn('user');
+            unset($table);
+
+            $this->assertSame(['post', 'title'], Database::fetchColumns('items'));
+            $this->assertFalse($this->indexNameIsTaken('items_both', 'post'));
+            $this->assertTrue($this->indexNameIsTaken('items_title', 'title'), 'the other index stays');
+        } finally {
+            $this->dropQuotedTables('mysql', ['items']);
+        }
+    }
+
+    public static function rowsOfACompositeIndex(): array
+    {
+        return [
+            'rows with different posts' => ["(1, 1, 'a'), (2, 1, 'b')"],
+            'rows with the same post' => ["(1, 1, 'a'), (1, 2, 'b')"],
+        ];
+    }
+
+    public function testMysqlRefusesToDropTheIndexAForeignKeyNeeds(): void
+    {
+        $this->useDatabase('mysql');
+        $this->dropQuotedTables('mysql', ['items', 'parents']);
+
+        try {
+            Database::execute('CREATE TABLE parents (id INTEGER PRIMARY KEY)');
+            Database::execute('CREATE TABLE items (post INTEGER, user INTEGER, UNIQUE KEY items_both (post, user), FOREIGN KEY (post) REFERENCES parents (id))');
+
+            try {
+                $table = (new TableFactory())->get('items');
+                $table->dropColumn('user');
+                unset($table);
+                $this->fail('The foreign key needs the index');
+            } catch (DatabaseException $e) {
+                $this->assertStringContainsString('needed in a foreign key constraint', $e->getMessage());
+            }
+
+            $this->assertSame(['post', 'user'], Database::fetchColumns('items'));
+        } finally {
+            $this->dropQuotedTables('mysql', ['items', 'parents']);
+        }
+    }
+
+    public function testMysqlDropsTheIndexAForeignKeyNeedsWhenAnotherOneTakesOver(): void
+    {
+        $this->useDatabase('mysql');
+        $this->dropQuotedTables('mysql', ['items', 'parents']);
+
+        try {
+            Database::execute('CREATE TABLE parents (id INTEGER PRIMARY KEY)');
+            Database::execute('CREATE TABLE items (post INTEGER, user INTEGER, UNIQUE KEY items_both (post, user), FOREIGN KEY (post) REFERENCES parents (id))');
+
+            $table = (new TableFactory())->get('items');
+            $table->dropColumn('user');
+            $table->addIndex('post', Key::INDEX);
+            unset($table);
+
+            $this->assertSame(['post'], Database::fetchColumns('items'));
+            $this->assertFalse($this->indexNameIsTaken('items_both', 'post'));
+            $this->assertTrue($this->indexNameIsTaken('items_post_index', 'post'));
+        } finally {
+            $this->dropQuotedTables('mysql', ['items', 'parents']);
+        }
+    }
+
+    #[DataProvider('databases')]
+    public function testCompositeUniqueIndexInANewTable(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('post_id', 'integer');
+            $table->addColumn('user_id', 'integer');
+            $table->addIndex(['post_id', 'user_id'], Key::UNIQUE);
+            unset($table);
+
+            $this->assertTrue(Database::execute('INSERT INTO items (post_id, user_id) VALUES (1, 1)'));
+            $this->assertTrue(Database::execute('INSERT INTO items (post_id, user_id) VALUES (1, 2)'), 'the same post with another user');
+            $this->assertTrue(Database::execute('INSERT INTO items (post_id, user_id) VALUES (2, 1)'), 'the same user on another post');
+
+            try {
+                Database::execute('INSERT INTO items (post_id, user_id) VALUES (1, 1)');
+                $this->fail('The same post and user twice');
+            } catch (DatabaseException) {
+            }
+
+            $table = (new TableFactory())->get('items');
+            $table->dropIndex('items_post_id_user_id_unique');
+            unset($table);
+
+            $this->assertTrue(Database::execute('INSERT INTO items (post_id, user_id) VALUES (1, 1)'), 'the index is dropped by its name');
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    #[DataProvider('databases')]
+    public function testCompositeIndexInAChangedTable(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            Database::execute('CREATE TABLE items (post_id INTEGER, user_id INTEGER)');
+
+            $table = (new TableFactory())->get('items');
+            $table->addIndex(['post_id', 'user_id'], Key::INDEX);
+            unset($table);
+
+            $this->assertTrue($this->indexNameIsTaken('items_post_id_user_id_index', 'post_id'));
+
+            $table = (new TableFactory())->get('items');
+            $table->dropIndex('items_post_id_user_id_index');
+            unset($table);
+
+            $this->assertFalse($this->indexNameIsTaken('items_post_id_user_id_index', 'post_id'));
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
+    #[DataProvider('databases')]
+    public function testDroppingAColumnDropsItsCompositeIndex(string $driver): void
+    {
+        $this->useDatabase($driver);
+        $this->dropQuotedTables($driver, ['items']);
+
+        try {
+            $table = (new TableFactory())->create('items');
+            $table->addColumn('post_id', 'integer');
+            $table->addColumn('user_id', 'integer');
+            $table->addColumn('title', 'varchar', 20)->index();
+            $table->addIndex(['post_id', 'user_id'], Key::UNIQUE);
+            unset($table);
+
+            Database::execute("INSERT INTO items (post_id, user_id, title) VALUES (1, 1, 'a'), (1, 2, 'b')");
+
+            $table = (new TableFactory())->get('items');
+            $table->dropColumn('user_id');
+            unset($table);
+
+            $this->assertSame(['post_id', 'title'], Database::fetchColumns('items'));
+            $this->assertTrue(Database::execute("INSERT INTO items (post_id, title) VALUES (1, 'c')"), 'no unique key is left on post_id');
+            $this->assertFalse($this->indexNameIsTaken('items_post_id_user_id_unique', 'post_id'));
+            $this->assertTrue($this->indexNameIsTaken('items_title_index', 'title'), 'the other index stays');
+        } finally {
+            $this->dropQuotedTables($driver, ['items']);
+        }
+    }
+
     #[DataProvider('databasesWithSchemaTransactions')]
     public function testDropIndexRefusesAnIndexOfAnotherTable(string $driver): void
     {
