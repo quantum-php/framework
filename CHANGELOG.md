@@ -58,6 +58,7 @@ The format is based on Keep a Changelog.
 - **BREAKING:** `modifyColumn()->autoIncrement()` keeps the column's keys and no longer adds a primary key, which failed on a table that already had one. On MySQL, where an auto-increment column must be a key, a migration that made a column without a key auto-increment now fails; add `->primary()` to it (#754)
 - **BREAKING:** More constant classes are PHP enums, with the same case names and values. An enum case is not its value, so code that needs the text or number reads `->value` (#620):
   - `AppType` is a string-backed enum. `AppFactory::create()` and `AppFactory::destroy()` take an `AppType` case and no longer accept text: `AppFactory::create('web', $baseDir)` throws a `TypeError`; write `AppType::WEB`. `AppContext` takes the type as an `AppType` case and `AppContext::getType()` returns one, so `getType() === 'web'` is never true; compare with `AppType::WEB`, or use `is_web_app()` and `is_console_app()`.
+  - `ExitCode` is an int-backed enum. `AppContext::getExitCode()` and `setExitCode()` keep `int`, so pass the number: `setExitCode(ExitCode::FAILURE->value)`.
 
 ### Deprecated
 - `shared/config/env.php` is deprecated and will be removed in 3.3.0: set the environment with `APP_ENV` in the web server, the container or the shell, or with `--env` on `php qt` commands. It still works as the fallback after `APP_ENV`. In debug mode, while the file exists, every request and every `php qt` command logs a deprecation warning through the application's error handler; outside debug mode nothing is reported (#714)

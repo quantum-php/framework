@@ -34,7 +34,7 @@ class AppContext
 
     private bool $stopped = false;
 
-    private int $exitCode = ExitCode::SUCCESS;
+    private int $exitCode = ExitCode::SUCCESS->value;
 
     public function __construct(string $baseDir, DiContainer $container, AppType $type)
     {
