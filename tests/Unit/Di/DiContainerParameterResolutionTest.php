@@ -59,6 +59,20 @@ namespace Quantum\Tests\Unit\Di\Fixtures {
         {
         }
     }
+
+    abstract class Node
+    {
+        public function link(self $other): void
+        {
+        }
+    }
+
+    class ChildNode extends Node
+    {
+        public function attach(parent $node): void
+        {
+        }
+    }
 }
 
 namespace Quantum\Tests\Unit\Di {
@@ -72,9 +86,11 @@ namespace Quantum\Tests\Unit\Di {
     use Quantum\Tests\Unit\Di\Fixtures\ReadOnlyStream;
     use Quantum\Tests\Unit\Di\Fixtures\UnionConsumer;
     use Quantum\Tests\Unit\Di\Fixtures\FileStream;
+    use Quantum\Tests\Unit\Di\Fixtures\ChildNode;
     use Quantum\Tests\Unit\Di\Fixtures\Status;
     use Quantum\Tests\Unit\Di\Fixtures\Mailer;
     use Quantum\Tests\Unit\Di\Fixtures\Logger;
+    use Quantum\Tests\Unit\Di\Fixtures\Node;
     use Quantum\Di\Exceptions\DiException;
     use Quantum\Tests\Unit\AppTestCase;
     use Quantum\Di\DiContainer;
@@ -186,11 +202,92 @@ namespace Quantum\Tests\Unit\Di {
             $this->assertSame(['5', 'post'], array_slice($params, 1));
         }
 
-        public function testEnumParameterTakesThePassedArgumentAsIs(): void
+        public function testEnumParameterTakesAPassedCase(): void
         {
-            $params = $this->container->autowire(fn (Status $status) => null, ['status' => 'active']);
+            $params = $this->container->autowire(fn (Status $status) => null, [Status::Active]);
 
-            $this->assertSame(['active'], $params);
+            $this->assertSame([Status::Active], $params);
+        }
+
+        public function testEnumParameterDoesNotTakeAString(): void
+        {
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'The parameter `$status` of `' . self::class . '::{closure}` with the type `' . Status::class . '` cannot be resolved.'
+            );
+
+            $this->container->autowire(fn (Status $status) => null, ['status' => 'active']);
+        }
+
+        public function testUnresolvableClassParameterTakesAPassedObjectThatFits(): void
+        {
+            $unbound = new class () implements UnboundInterface {};
+
+            $params = $this->container->autowire(fn (UnboundInterface $unbound, $next) => null, [$unbound, 'x']);
+
+            $this->assertSame([$unbound, 'x'], $params);
+        }
+
+        public function testUnresolvableClassParameterLeavesARouteParameterAndNamesItself(): void
+        {
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage(
+                'The parameter `$unbound` of `' . self::class . '::{closure}` with the type `'
+                . UnboundInterface::class . '` cannot be resolved.'
+            );
+
+            $this->container->autowire(fn (UnboundInterface $unbound, string $postUuid) => null, ['postUuid' => 'abc-123']);
+        }
+
+        public function testNullableUnresolvableClassParameterLeavesRouteParametersInLine(): void
+        {
+            $params = $this->container->autowire(
+                fn (?UnboundInterface $unbound, string $postUuid) => null,
+                ['postUuid' => 'abc-123']
+            );
+
+            $this->assertSame([null, 'abc-123'], $params);
+        }
+
+        public function testNullableUnresolvableClassParameterTakesAPassedNull(): void
+        {
+            $params = $this->container->autowire(fn (?UnboundInterface $unbound, $next) => null, [null, 'x']);
+
+            $this->assertSame([null, 'x'], $params);
+        }
+
+        public function testResolvableClassParameterLeavesAPassedObjectForTheNextParameter(): void
+        {
+            $mine = new Logger();
+
+            $params = $this->container->autowire(fn (Logger $logger, $next) => null, [$mine]);
+
+            $this->assertInstanceOf(Logger::class, $params[0]);
+            $this->assertNotSame($mine, $params[0]);
+            $this->assertSame($mine, $params[1]);
+        }
+
+        public function testSelfAndParentParametersTakeAFittingObject(): void
+        {
+            $node = new ChildNode();
+
+            $this->assertSame([$node], $this->container->autowire([new ChildNode(), 'link'], [$node]));
+            $this->assertSame([$node], $this->container->autowire([new ChildNode(), 'attach'], [$node]));
+        }
+
+        public function testSelfParameterDoesNotTakeAString(): void
+        {
+            $this->expectException(DiException::class);
+            $this->expectExceptionMessage('The parameter `$other` of `' . Node::class . '::link` with the type `self` cannot be resolved.');
+
+            $this->container->autowire([new ChildNode(), 'link'], ['abc-123']);
+        }
+
+        public function testUntypedAndScalarParametersStillTakeAnyArgument(): void
+        {
+            $params = $this->container->autowire(fn ($any, string $text, int|string $id) => null, [['a'], '5', '7']);
+
+            $this->assertSame([['a'], '5', '7'], $params);
         }
 
         public function testVariadicParameterTakesOneArgumentOrNull(): void

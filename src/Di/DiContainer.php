@@ -275,7 +275,7 @@ class DiContainer
             return $args;
         }
 
-        if ($args !== []) {
+        if ($args !== [] && $this->takesArgument($param, $args[array_key_first($args)])) {
             return array_shift($args);
         }
 
@@ -288,6 +288,42 @@ class DiContainer
         }
 
         throw DiException::parameterNotResolvable($param->getName(), $this->location($param), (string) $paramType);
+    }
+
+    /**
+     * Checks if a parameter the container did not fill takes the passed argument.
+     * A class or interface parameter takes only an object of that class, or null when allowed,
+     * so a route value is never given to it; any other parameter takes the argument as it is.
+     */
+    private function takesArgument(ReflectionParameter $param, mixed $value): bool
+    {
+        $type = $param->getType();
+
+        if (!$type instanceof ReflectionNamedType || $type->isBuiltin() || $param->isVariadic()) {
+            return true;
+        }
+
+        $class = $this->className($param, $type->getName());
+
+        return $this->fits($value, $class !== null ? [[$class]] : [], $type->allowsNull());
+    }
+
+    /**
+     * Gives the class a type name stands for: `self` and `parent` are read from the declaring class
+     */
+    private function className(ReflectionParameter $param, string $name): ?string
+    {
+        if ($name === 'self') {
+            return $param->getDeclaringClass()?->getName();
+        }
+
+        if ($name === 'parent') {
+            $parent = $param->getDeclaringClass()?->getParentClass();
+
+            return $parent instanceof ReflectionClass ? $parent->getName() : null;
+        }
+
+        return $name;
     }
 
     /**
