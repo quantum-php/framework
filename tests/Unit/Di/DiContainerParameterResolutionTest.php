@@ -84,6 +84,10 @@ namespace Quantum\Tests\Unit\Di\Fixtures {
         public function adopt(parent|UnboundInterface $node): void
         {
         }
+
+        public function merge(self $other): void
+        {
+        }
     }
 }
 
@@ -328,6 +332,40 @@ namespace Quantum\Tests\Unit\Di {
             $this->expectExceptionMessage('The parameter `$other` of `' . Node::class . '::link` with the type `self` cannot be resolved.');
 
             $this->container->autowire([new ChildNode(), 'link'], ['abc-123']);
+        }
+
+        public function testSelfParameterIsResolvedFromARegistration(): void
+        {
+            $this->container->register(ChildNode::class, Node::class);
+
+            [$other] = $this->container->autowire([new ChildNode(), 'link']);
+
+            $this->assertInstanceOf(ChildNode::class, $other);
+            $this->assertSame($other, $this->container->get(Node::class));
+        }
+
+        public function testParentParameterIsResolvedFromARegistration(): void
+        {
+            $this->container->register(ChildNode::class, Node::class);
+
+            [$node] = $this->container->autowire([new ChildNode(), 'attach']);
+
+            $this->assertSame($node, $this->container->get(Node::class));
+        }
+
+        public function testSelfParameterOfAnInstantiableClassIsBuilt(): void
+        {
+            [$other] = $this->container->autowire([new ChildNode(), 'merge']);
+
+            $this->assertInstanceOf(ChildNode::class, $other);
+        }
+
+        public function testSelfParameterTakesAPassedObjectOverARegistration(): void
+        {
+            $this->container->register(ChildNode::class, Node::class);
+            $mine = new ChildNode();
+
+            $this->assertSame([$mine], $this->container->autowire([new ChildNode(), 'link'], [$mine]));
         }
 
         public function testSelfInAUnionTakesAFittingObject(): void

@@ -264,7 +264,9 @@ class DiContainer
         $type = null;
 
         if ($paramType instanceof ReflectionNamedType) {
-            $type = $paramType->getName();
+            $type = $paramType->isBuiltin()
+                ? $paramType->getName()
+                : $this->className($param, $paramType->getName());
         }
 
         if ($type !== null && $this->resolvable($type)) {
