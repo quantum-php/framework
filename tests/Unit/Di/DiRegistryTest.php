@@ -82,7 +82,7 @@ class DiRegistryTest extends AppTestCase
     public function testAttemptingToRegisterConcreteThatDoesNotImplementTheAbstract(): void
     {
         $this->expectException(DiException::class);
-        $this->expectExceptionMessage('The dependency `Countable` is not valid abstract class.');
+        $this->expectExceptionMessage('The `Quantum\Config\Setup` is not instance of `Countable`.');
 
         $this->registry->register(Setup::class, \Countable::class);
     }
@@ -90,7 +90,7 @@ class DiRegistryTest extends AppTestCase
     public function testAttemptingToRegisterConcreteThatDoesNotExtendTheAbstract(): void
     {
         $this->expectException(DiException::class);
-        $this->expectExceptionMessage('The dependency `Exception` is not valid abstract class.');
+        $this->expectExceptionMessage('The `Quantum\Config\Setup` is not instance of `Exception`.');
 
         $this->registry->register(Setup::class, \Exception::class);
     }
@@ -98,7 +98,7 @@ class DiRegistryTest extends AppTestCase
     public function testAttemptingToRegisterDependenciesWithWrongPair(): void
     {
         $this->expectException(DiException::class);
-        $this->expectExceptionMessage('The dependency `ArrayAccess` is not valid abstract class.');
+        $this->expectExceptionMessage('The `Quantum\Config\Setup` is not instance of `ArrayAccess`.');
 
         $this->registry->registerDependencies([
             \ArrayAccess::class => Setup::class,
