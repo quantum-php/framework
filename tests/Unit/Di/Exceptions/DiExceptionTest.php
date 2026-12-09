@@ -48,4 +48,26 @@ class DiExceptionTest extends AppTestCase
         $this->assertSame(E_ERROR, $withEntry->getCode());
         $this->assertSame(E_ERROR, $withoutEntry->getCode());
     }
+
+    public function testParameterNotResolvableFactory(): void
+    {
+        $exception = DiException::parameterNotResolvable('mailer', 'App\Service::__construct', 'App\MailerInterface');
+
+        $this->assertSame(
+            'The parameter `$mailer` of `App\Service::__construct` with the type `App\MailerInterface` cannot be resolved.',
+            $exception->getMessage()
+        );
+        $this->assertSame(E_ERROR, $exception->getCode());
+    }
+
+    public function testAmbiguousParameterFactory(): void
+    {
+        $exception = DiException::ambiguousParameter('mailer', 'App\Service::__construct', 'App\Smtp|App\Sendmail', ['App\Smtp', 'App\Sendmail']);
+
+        $this->assertSame(
+            'The parameter `$mailer` of `App\Service::__construct` with the type `App\Smtp|App\Sendmail` matches more than one dependency: `App\Smtp, App\Sendmail`.',
+            $exception->getMessage()
+        );
+        $this->assertSame(E_ERROR, $exception->getCode());
+    }
 }

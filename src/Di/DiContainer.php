@@ -11,11 +11,15 @@ declare(strict_types=1);
 namespace Quantum\Di;
 
 use Quantum\Di\Exceptions\DiException;
+use ReflectionIntersectionType;
 use ReflectionException;
 use ReflectionParameter;
+use ReflectionUnionType;
+use ReflectionNamedType;
 use ReflectionFunction;
 use ReflectionMethod;
 use ReflectionClass;
+use ReflectionType;
 use Closure;
 
 /**
@@ -249,33 +253,293 @@ class DiContainer
      */
     private function resolveParameter(ReflectionParameter $param, array &$args = [])
     {
+        $paramType = $param->getType();
+
+        $branches = $param->isVariadic() ? null : $this->classBranches($param, $paramType);
+
+        if ($paramType !== null && $branches !== null) {
+            return $this->resolveCompositeParameter($param, $paramType, $branches, $args);
+        }
+
         $type = null;
 
-        if ($param->getType() instanceof \ReflectionNamedType) {
-            $type = $param->getType()->getName();
+        if ($paramType instanceof ReflectionNamedType) {
+            $type = $paramType->isBuiltin()
+                ? $paramType->getName()
+                : $this->className($param, $paramType->getName());
         }
 
-        if ($type !== null && $this->registry->isRegistered($type)) {
-            /** @var class-string $type */
-            return $this->get($type);
-        }
-
-        if ($type !== null && $this->instantiable($type)) {
-            /** @var class-string $type */
-            return $this->create($type);
+        if ($type !== null && $this->resolvable($type)) {
+            return $this->passedObject($param, $type, $args) ?? $this->resolveClass($type);
         }
 
         if ($type === 'array') {
             return $args;
         }
 
-        if ($args !== []) {
+        if ($args !== [] && $this->takesArgument($param, $args[array_key_first($args)])) {
             return array_shift($args);
         }
 
-        return $param->isDefaultValueAvailable()
-            ? $param->getDefaultValue()
-            : null;
+        if ($param->isDefaultValueAvailable()) {
+            return $param->getDefaultValue();
+        }
+
+        if ($paramType === null || $paramType->allowsNull() || $param->isVariadic()) {
+            return null;
+        }
+
+        throw DiException::parameterNotResolvable($param->getName(), $this->location($param), (string) $paramType);
+    }
+
+    /**
+     * Takes the next passed argument when it is an object of the class, so a passed object wins over the container.
+     * A passed null does not: the container fills the parameter, and the null is left for the next one.
+     * @param array<mixed> $args
+     */
+    private function passedObject(ReflectionParameter $param, string $class, array &$args): ?object
+    {
+        if ($args === [] || $param->isVariadic() || !$this->fits($args[array_key_first($args)], [[$class]], false)) {
+            return null;
+        }
+
+        return array_shift($args);
+    }
+
+    /**
+     * Checks if a parameter the container did not fill takes the passed argument.
+     * A class or interface parameter takes only an object of that class, or null when allowed,
+     * so a route value is never given to it; any other parameter takes the argument as it is.
+     */
+    private function takesArgument(ReflectionParameter $param, mixed $value): bool
+    {
+        $type = $param->getType();
+
+        if (!$type instanceof ReflectionNamedType || $type->isBuiltin() || $param->isVariadic()) {
+            return true;
+        }
+
+        $class = $this->className($param, $type->getName());
+
+        return $this->fits($value, $class !== null ? [[$class]] : [], $type->allowsNull());
+    }
+
+    /**
+     * Gives the class a type name stands for: `self` and `parent` are read from the declaring class
+     */
+    private function className(ReflectionParameter $param, string $name): ?string
+    {
+        if ($name === 'self') {
+            return $param->getDeclaringClass()?->getName();
+        }
+
+        if ($name === 'parent') {
+            $parent = $param->getDeclaringClass()?->getParentClass();
+
+            return $parent instanceof ReflectionClass ? $parent->getName() : null;
+        }
+
+        return $name;
+    }
+
+    /**
+     * Resolves a parameter whose union, intersection or DNF type has only classes, interfaces and null.
+     * A passed argument is taken only when it fits the type, so it is never given to the wrong parameter.
+     * Then the one class the container can resolve; several are refused, even when the type allows null.
+     * The default value and null are used only when no class can be resolved.
+     * @param array<array<string>> $branches
+     * @param array<mixed> $args
+     * @return mixed
+     * @throws DiException|ReflectionException
+     */
+    private function resolveCompositeParameter(ReflectionParameter $param, ReflectionType $type, array $branches, array &$args)
+    {
+        if ($args !== [] && $this->fits($args[array_key_first($args)], $branches, $type->allowsNull())) {
+            return array_shift($args);
+        }
+
+        $candidates = $this->candidates($branches);
+
+        if (count($candidates) === 1) {
+            return $this->resolveClass($candidates[0]);
+        }
+
+        if ($candidates !== []) {
+            throw DiException::ambiguousParameter($param->getName(), $this->location($param), (string) $type, $candidates);
+        }
+
+        if ($param->isDefaultValueAvailable()) {
+            return $param->getDefaultValue();
+        }
+
+        if ($type->allowsNull()) {
+            return null;
+        }
+
+        throw DiException::parameterNotResolvable($param->getName(), $this->location($param), (string) $type);
+    }
+
+    /**
+     * Splits a union, intersection or DNF type into branches, each one the classes a value must all be.
+     * Returns null for any other type, and for a type with a builtin member other than null.
+     * `self` and `parent` become the class they stand for; PHP allows them only as union members.
+     * @return array<array<string>>|null
+     */
+    private function classBranches(ReflectionParameter $param, ?ReflectionType $type): ?array
+    {
+        if ($type instanceof ReflectionIntersectionType) {
+            return [$this->intersectionParts($type)];
+        }
+
+        if (!$type instanceof ReflectionUnionType) {
+            return null;
+        }
+
+        $branches = [];
+
+        foreach ($type->getTypes() as $member) {
+            if ($member instanceof ReflectionIntersectionType) {
+                $branches[] = $this->intersectionParts($member);
+                continue;
+            }
+
+            if (!$member instanceof ReflectionNamedType || ($member->isBuiltin() && $member->getName() !== 'null')) {
+                return null;
+            }
+
+            if (!$member->isBuiltin()) {
+                $branches[] = [$this->className($param, $member->getName()) ?? $member->getName()];
+            }
+        }
+
+        return $branches;
+    }
+
+    /**
+     * @return array<string>
+     */
+    private function intersectionParts(ReflectionIntersectionType $type): array
+    {
+        $parts = [];
+
+        foreach ($type->getTypes() as $part) {
+            if ($part instanceof ReflectionNamedType) {
+                $parts[] = $part->getName();
+            }
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Checks if a passed argument fits the type: null when allowed, or an object of every class of a branch
+     * @param array<array<string>> $branches
+     */
+    private function fits(mixed $value, array $branches, bool $allowsNull): bool
+    {
+        if ($value === null) {
+            return $allowsNull;
+        }
+
+        if (!is_object($value)) {
+            return false;
+        }
+
+        foreach ($branches as $branch) {
+            if ($this->satisfies($value::class, $branch)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Lists the classes the container can resolve to a value of a whole branch, in declaration order.
+     * Nothing is built or registered: a registered class is checked through its concrete class.
+     * @param array<array<string>> $branches
+     * @return array<string>
+     */
+    private function candidates(array $branches): array
+    {
+        $candidates = [];
+
+        foreach ($branches as $branch) {
+            foreach ($branch as $class) {
+                if ($this->resolvable($class) && $this->satisfies($this->concreteOf($class), $branch)) {
+                    $candidates[] = $class;
+                }
+            }
+        }
+
+        return array_values(array_unique($candidates));
+    }
+
+    /**
+     * Checks that the class is every class of the branch
+     * @param array<string> $branch
+     */
+    private function satisfies(string $class, array $branch): bool
+    {
+        foreach ($branch as $part) {
+            if (!is_a($class, $part, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The class of the object the container gives for the given class: the shared instance when one exists,
+     * since set() may hold another class than the registered one, otherwise the class it builds
+     */
+    private function concreteOf(string $class): string
+    {
+        if (isset($this->container[$class])) {
+            return $this->container[$class]::class;
+        }
+
+        return $this->registry->isRegistered($class)
+            ? $this->registry->getConcrete($class)
+            : $class;
+    }
+
+    /**
+     * Checks if the container can resolve the class: it is registered or instantiable
+     */
+    private function resolvable(string $class): bool
+    {
+        return $this->registry->isRegistered($class) || $this->instantiable($class);
+    }
+
+    /**
+     * Resolves a class: the shared instance when registered, otherwise a new one
+     * @return mixed
+     * @throws DiException|ReflectionException
+     */
+    private function resolveClass(string $class)
+    {
+        /** @var class-string $class */
+        return $this->registry->isRegistered($class)
+            ? $this->get($class)
+            : $this->create($class);
+    }
+
+    /**
+     * Names the method or closure that declares the parameter
+     */
+    private function location(ReflectionParameter $param): string
+    {
+        $function = $param->getDeclaringFunction()->getName();
+
+        if (str_contains($function, '{closure')) {
+            $function = '{closure}';
+        }
+
+        $class = $param->getDeclaringClass();
+
+        return $class !== null ? $class->getName() . '::' . $function : $function;
     }
 
     /**
