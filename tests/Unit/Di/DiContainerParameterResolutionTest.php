@@ -268,15 +268,50 @@ namespace Quantum\Tests\Unit\Di {
             $this->assertSame([null, 'x'], $params);
         }
 
-        public function testResolvableClassParameterLeavesAPassedObjectForTheNextParameter(): void
+        public function testResolvableClassParameterTakesAPassedObjectThatFits(): void
         {
             $mine = new Logger();
 
             $params = $this->container->autowire(fn (Logger $logger, $next) => null, [$mine]);
 
+            $this->assertSame([$mine, null], $params);
+        }
+
+        public function testRegisteredInterfaceParameterTakesAPassedObjectThatFits(): void
+        {
+            $this->container->register(FileStream::class, ReaderInterface::class);
+            $mine = new ReadOnlyStream();
+
+            $this->assertSame([$mine], $this->container->autowire(fn (ReaderInterface $reader) => null, [$mine]));
+            $this->assertFalse($this->container->has(ReaderInterface::class));
+        }
+
+        public function testConstructorTakesAPassedObjectOverTheContainer(): void
+        {
+            $mine = new Logger();
+
+            $consumer = $this->container->create(LoggerConsumer::class, [$mine, 'custom']);
+
+            $this->assertSame($mine, $consumer->logger);
+            $this->assertSame('custom', $consumer->name);
+        }
+
+        public function testResolvableClassParameterLeavesAnObjectThatDoesNotFit(): void
+        {
+            $mailer = new Mailer();
+
+            $params = $this->container->autowire(fn (Logger $logger, $next) => null, [$mailer]);
+
             $this->assertInstanceOf(Logger::class, $params[0]);
-            $this->assertNotSame($mine, $params[0]);
-            $this->assertSame($mine, $params[1]);
+            $this->assertSame($mailer, $params[1]);
+        }
+
+        public function testResolvableClassParameterLeavesAPassedNull(): void
+        {
+            $params = $this->container->autowire(fn (?Logger $logger, $next) => null, [null, 'x']);
+
+            $this->assertInstanceOf(Logger::class, $params[0]);
+            $this->assertNull($params[1]);
         }
 
         public function testSelfAndParentParametersTakeAFittingObject(): void

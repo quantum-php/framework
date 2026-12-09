@@ -268,7 +268,7 @@ class DiContainer
         }
 
         if ($type !== null && $this->resolvable($type)) {
-            return $this->resolveClass($type);
+            return $this->passedObject($param, $type, $args) ?? $this->resolveClass($type);
         }
 
         if ($type === 'array') {
@@ -288,6 +288,20 @@ class DiContainer
         }
 
         throw DiException::parameterNotResolvable($param->getName(), $this->location($param), (string) $paramType);
+    }
+
+    /**
+     * Takes the next passed argument when it is an object of the class, so a passed object wins over the container.
+     * A passed null does not: the container fills the parameter, and the null is left for the next one.
+     * @param array<mixed> $args
+     */
+    private function passedObject(ReflectionParameter $param, string $class, array &$args): ?object
+    {
+        if ($args === [] || $param->isVariadic() || !$this->fits($args[array_key_first($args)], [[$class]], false)) {
+            return null;
+        }
+
+        return array_shift($args);
     }
 
     /**
