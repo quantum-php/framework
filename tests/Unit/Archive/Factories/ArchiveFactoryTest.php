@@ -59,4 +59,9 @@ class ArchiveFactoryTest extends AppTestCase
 
         $this->assertSame($archive1, $archive2);
     }
+
+    public function testArchiveFactoryTakesTheTypeAsCaseOrText(): void
+    {
+        $this->assertSame(ArchiveFactory::get(ArchiveType::ZIP), ArchiveFactory::get('zip'));
+    }
 }

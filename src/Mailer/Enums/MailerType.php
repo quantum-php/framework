@@ -11,25 +11,20 @@ declare(strict_types=1);
 namespace Quantum\Mailer\Enums;
 
 /**
- * Class MailerType
+ * Enum MailerType
  * @package Quantum\Mailer
- * @codeCoverageIgnore
  */
-final class MailerType
+enum MailerType: string
 {
-    public const SMTP = 'smtp';
+    case SMTP = 'smtp';
 
-    public const MAILGUN = 'mailgun';
+    case MAILGUN = 'mailgun';
 
-    public const MANDRILL = 'mandrill';
+    case MANDRILL = 'mandrill';
 
-    public const SENDGRID = 'sendgrid';
+    case SENDGRID = 'sendgrid';
 
-    public const SENDINBLUE = 'sendinblue';
+    case SENDINBLUE = 'sendinblue';
 
-    public const RESEND = 'resend';
-
-    private function __construct()
-    {
-    }
+    case RESEND = 'resend';
 }

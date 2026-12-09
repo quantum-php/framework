@@ -31,8 +31,8 @@ use Quantum\Di\Di;
 class CaptchaFactory
 {
     public const ADAPTERS = [
-        CaptchaType::HCAPTCHA => HcaptchaAdapter::class,
-        CaptchaType::RECAPTCHA => RecaptchaAdapter::class,
+        CaptchaType::HCAPTCHA->value => HcaptchaAdapter::class,
+        CaptchaType::RECAPTCHA->value => RecaptchaAdapter::class,
     ];
 
     /**
@@ -46,7 +46,7 @@ class CaptchaFactory
      * @throws DiException
      * @throws ReflectionException
      */
-    public static function get(?string $adapter = null): Captcha
+    public static function get(CaptchaType|string|null $adapter = null): Captcha
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -58,8 +58,10 @@ class CaptchaFactory
     /**
      * @throws ConfigException|BaseException|DiException|ReflectionException
      */
-    public function resolve(?string $adapter = null): Captcha
+    public function resolve(CaptchaType|string|null $adapter = null): Captcha
     {
+        $adapter = $adapter instanceof CaptchaType ? $adapter->value : $adapter;
+
         if (!config()->has('captcha')) {
             config()->import(new Setup('config', 'captcha', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'captcha.php'));
         }

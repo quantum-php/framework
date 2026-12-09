@@ -30,8 +30,8 @@ use Quantum\Di\Di;
 class RendererFactory
 {
     public const ADAPTERS = [
-        RendererType::HTML => HtmlAdapter::class,
-        RendererType::TWIG => TwigAdapter::class,
+        RendererType::HTML->value => HtmlAdapter::class,
+        RendererType::TWIG->value => TwigAdapter::class,
     ];
 
     /**
@@ -42,7 +42,7 @@ class RendererFactory
     /**
      * @throws ConfigException|BaseException|DiException|ReflectionException
      */
-    public static function get(?string $adapter = null): Renderer
+    public static function get(RendererType|string|null $adapter = null): Renderer
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -54,8 +54,10 @@ class RendererFactory
     /**
      * @throws ConfigException|BaseException|DiException|ReflectionException
      */
-    public function resolve(?string $adapter = null): Renderer
+    public function resolve(RendererType|string|null $adapter = null): Renderer
     {
+        $adapter = $adapter instanceof RendererType ? $adapter->value : $adapter;
+
         if (!config()->has('view')) {
             config()->import(new Setup('config', 'view', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'view.php'));
         }

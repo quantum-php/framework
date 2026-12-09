@@ -10,6 +10,11 @@ use Quantum\Captcha\Captcha;
 
 class CaptchaHelperFunctionsTest extends AppTestCase
 {
+    public function testCaptchaHelperTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(captcha(CaptchaType::RECAPTCHA), captcha('recaptcha'));
+    }
+
     public function testCaptchaHelperGetDefaultCaptchaAdapter(): void
     {
         $this->assertInstanceOf(Captcha::class, captcha());

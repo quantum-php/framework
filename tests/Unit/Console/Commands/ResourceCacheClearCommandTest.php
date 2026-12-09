@@ -470,7 +470,7 @@ class ResourceCacheClearCommandTest extends AppTestCase
             config()->import(new Setup('config', 'fs'));
         }
 
-        config()->set('fs.default', FileSystemType::DROPBOX);
+        config()->set('fs.default', FileSystemType::DROPBOX->value);
 
         $cloudStorage = Mockery::mock(FileSystem::class);
         $cloudStorage->shouldReceive('isDirectory', 'exists')->andReturn(false);
@@ -482,7 +482,7 @@ class ResourceCacheClearCommandTest extends AppTestCase
         $factory = Di::get(FileSystemFactory::class);
         $instances = $this->getPrivateProperty($factory, 'instances');
 
-        $this->setPrivateProperty($factory, 'instances', [FileSystemType::DROPBOX => $cloudStorage] + $instances);
+        $this->setPrivateProperty($factory, 'instances', [FileSystemType::DROPBOX->value => $cloudStorage] + $instances);
     }
 
     /**
@@ -601,7 +601,7 @@ class ResourceCacheClearCommandTest extends AppTestCase
     private function useLocalAdapter(LocalFileSystemAdapter $adapter): void
     {
         FileSystemFactory::get(FileSystemType::LOCAL);
-        $this->setPrivateProperty(Di::get(FileSystemFactory::class), 'instances', [FileSystemType::LOCAL => new FileSystem($adapter)]);
+        $this->setPrivateProperty(Di::get(FileSystemFactory::class), 'instances', [FileSystemType::LOCAL->value => new FileSystem($adapter)]);
     }
 
     /**

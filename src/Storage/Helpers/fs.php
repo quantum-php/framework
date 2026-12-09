@@ -11,6 +11,7 @@ declare(strict_types=1);
 use Quantum\Storage\Factories\FileSystemFactory;
 use Quantum\Config\Exceptions\ConfigException;
 use Quantum\App\Exceptions\BaseException;
+use Quantum\Storage\Enums\FileSystemType;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\Storage\FileSystem;
 
@@ -18,7 +19,7 @@ use Quantum\Storage\FileSystem;
  * Gets the FileSystem handler
  * @throws ConfigException|DiException|BaseException|ReflectionException
  */
-function fs(?string $adapter = null): FileSystem
+function fs(FileSystemType|string|null $adapter = null): FileSystem
 {
     return FileSystemFactory::get($adapter);
 }
