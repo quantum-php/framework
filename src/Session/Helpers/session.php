@@ -12,12 +12,13 @@ use Quantum\Session\Factories\SessionFactory;
 use Quantum\Config\Exceptions\ConfigException;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
+use Quantum\Session\Enums\SessionType;
 use Quantum\Session\Session;
 
 /**
  * @throws ConfigException|BaseException|DiException|ReflectionException
  */
-function session(?string $adapter = null): Session
+function session(SessionType|string|null $adapter = null): Session
 {
     return SessionFactory::get($adapter);
 }

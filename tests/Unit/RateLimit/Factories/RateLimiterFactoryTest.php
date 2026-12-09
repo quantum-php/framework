@@ -83,6 +83,11 @@ class RateLimiterFactoryTest extends AppTestCase
         $this->assertSame($limiter1, $limiter2);
     }
 
+    public function testRateLimiterFactoryTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(RateLimiterFactory::get(RateLimitType::FILE), RateLimiterFactory::get('file'));
+    }
+
     private function resetRateLimiterFactory(): void
     {
         if (!Di::isRegistered(RateLimiterFactory::class)) {

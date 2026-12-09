@@ -123,6 +123,11 @@ class SessionFactoryTest extends AppTestCase
         $this->assertSame($session1, $session2);
     }
 
+    public function testSessionFactoryTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(SessionFactory::get(SessionType::NATIVE), SessionFactory::get('native'));
+    }
+
     private function resetSessionFactory(): void
     {
         if (!Di::isRegistered(SessionFactory::class)) {

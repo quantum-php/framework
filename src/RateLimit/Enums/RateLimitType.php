@@ -11,17 +11,12 @@ declare(strict_types=1);
 namespace Quantum\RateLimit\Enums;
 
 /**
- * Class RateLimitType
+ * Enum RateLimitType
  * @package Quantum\RateLimit
- * @codeCoverageIgnore
  */
-final class RateLimitType
+enum RateLimitType: string
 {
-    public const FILE = 'file';
+    case FILE = 'file';
 
-    public const REDIS = 'redis';
-
-    private function __construct()
-    {
-    }
+    case REDIS = 'redis';
 }
