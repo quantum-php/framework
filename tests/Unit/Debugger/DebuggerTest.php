@@ -273,6 +273,27 @@ class DebuggerTest extends AppTestCase
         ]]], $tabs[Debugger::ROUTES]);
     }
 
+    public function testDebugbarRenderListsTheRouteTokensApartFromTheParams(): void
+    {
+        config()->set('app.debug', true);
+
+        $route = (new Route(['GET'], '@lang/posts/[id=:num]', 'PostController', 'show'))->module('Web');
+
+        request()->setMatchedRoute(new MatchedRoute($route, ['id' => '5'], ['lang' => 'es']));
+
+        $tabs = $this->renderTabs();
+
+        $this->assertSame([['info' => [
+            'Methods' => 'GET',
+            'Pattern' => '@lang/posts/[id=:num]',
+            'Module' => 'Web',
+            'Controller' => 'PostController',
+            'Action' => 'show',
+            'Params' => ['id' => '5'],
+            'Tokens' => ['lang' => 'es'],
+        ]]], $tabs[Debugger::ROUTES]);
+    }
+
     public function testDebugbarRenderListsAClosureRouteInTheRoutesTab(): void
     {
         config()->set('app.debug', true);

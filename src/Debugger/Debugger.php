@@ -240,6 +240,7 @@ class Debugger
                 'Prefix' => $route->getPrefix(),
                 'Middlewares' => $route->getMiddlewares(),
                 'Params' => $matchedRoute->getParams(),
+                'Tokens' => $matchedRoute->getTokens(),
             ];
         }
 

@@ -91,6 +91,24 @@ trait Route
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function getRouteTokens(): array
+    {
+        return $this->route ? $this->route->getTokens() : [];
+    }
+
+    /**
+     * @return mixed|null
+     */
+    public function getRouteToken(string $name)
+    {
+        $tokens = $this->getRouteTokens();
+
+        return $tokens[$name] ?? null;
+    }
+
+    /**
      * @return array{enabled: bool, ttl: int|null}|null
      */
     public function getRouteCacheSettings(): ?array

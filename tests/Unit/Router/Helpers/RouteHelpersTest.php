@@ -21,6 +21,8 @@ class RouteHelpersTest extends AppTestCase
         $this->assertNull(route_pattern());
         $this->assertSame([], route_params());
         $this->assertNull(route_param('id'));
+        $this->assertSame([], route_tokens());
+        $this->assertNull(route_token('lang'));
         $this->assertNull(route_cache_settings());
         $this->assertNull(route_name());
         $this->assertNull(route_prefix());
@@ -62,6 +64,18 @@ class RouteHelpersTest extends AppTestCase
         $this->assertSame(['enabled' => true, 'ttl' => 120], route_cache_settings());
         $this->assertSame('post.show', route_name());
         $this->assertSame('api', route_prefix());
+    }
+
+    public function testTokenHelpersReturnTokensOfMatchedRoute(): void
+    {
+        $route = new Route(['GET'], '@lang/post/[uuid=:any]', 'PostController', 'show');
+
+        request()->setMatchedRoute(new MatchedRoute($route, ['uuid' => 'abc-123'], ['lang' => 'es']));
+
+        $this->assertSame(['lang' => 'es'], route_tokens());
+        $this->assertSame('es', route_token('lang'));
+        $this->assertNull(route_token('version'));
+        $this->assertSame(['uuid' => 'abc-123'], route_params());
     }
 
     public function testRouteCallbackReturnsClosureForClosureRoute(): void
