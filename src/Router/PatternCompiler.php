@@ -28,6 +28,12 @@ class PatternCompiler
     ];
 
     /**
+     * Ends a param or token capture at a slash or the end of the URI, so it never runs into the next segment.
+     * An empty optional capture passes where it starts a segment (after a slash or at the start).
+     */
+    protected const SEGMENT_END = '(?:(?=\/|$)|(?<![^\/]))';
+
+    /**
      * Route tokens the router knows, with the characters each one matches.
      */
     protected const TOKENS = [
@@ -186,11 +192,11 @@ class PatternCompiler
 
         $name = '_token_' . $token;
 
-        $pattern = '(?<' . $name . '>' . static::TOKENS[$segment] . '+)';
+        $pattern = '(?<' . $name . '>' . static::TOKENS[$segment] . '+)' . static::SEGMENT_END;
 
         return [
             'name' => $name,
-            'pattern' => $index === $lastIndex ? '(\/)' . $pattern : $pattern . '(\/)',
+            'pattern' => $index === $lastIndex ? $this->lastSeparator($index) . $pattern : $pattern . '(\/)',
             'token' => $token,
         ];
     }
@@ -236,16 +242,27 @@ class PatternCompiler
                 : '+)';
         }
 
+        $pattern .= static::SEGMENT_END;
+
         if (isset($match[5]) && $match[5] === '?') {
             $pattern = ($index === $lastIndex ? '(\/)?' . $pattern : $pattern . '(\/)?');
         } else {
-            $pattern = ($index === $lastIndex ? '(\/)' . $pattern : $pattern . '(\/)');
+            $pattern = ($index === $lastIndex ? $this->lastSeparator($index) . $pattern : $pattern . '(\/)');
         }
 
         return [
             'name' => $name,
             'pattern' => $pattern,
         ];
+    }
+
+    /**
+     * Separator before a required last segment: optional when it is the only segment,
+     * because the request URI has no leading slash.
+     */
+    protected function lastSeparator(int $index): string
+    {
+        return $index === 0 ? '(\/)?' : '(\/)';
     }
 
     /**

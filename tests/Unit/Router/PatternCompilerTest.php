@@ -280,6 +280,91 @@ class PatternCompilerTest extends AppTestCase
         $this->assertSame([], $this->compiler->getTokens());
     }
 
+    public function testPatternCompilerParamDoesNotRunIntoAnOptionalLastParam(): void
+    {
+        $this->route = new Route(['GET'], '[name=:alpha]/[id=:num]?', 'Ctrl', 'act');
+
+        $this->assertFalse($this->compiler->match($this->route, '/en42'));
+
+        $this->assertTrue($this->compiler->match($this->route, '/en/42'));
+        $this->assertSame(['name' => 'en', 'id' => '42'], $this->compiler->getParams());
+
+        $this->assertTrue($this->compiler->match($this->route, '/en'));
+        $this->assertSame(['name' => 'en', 'id' => null], $this->compiler->getParams());
+    }
+
+    public function testPatternCompilerTokenDoesNotRunIntoAnOptionalLastParam(): void
+    {
+        $this->route = new Route(['GET'], '@lang/[id=:num]?', 'Ctrl', 'act');
+
+        $this->assertFalse($this->compiler->match($this->route, '/en42'));
+
+        $this->assertTrue($this->compiler->match($this->route, '/en/42'));
+        $this->assertSame(['id' => '42'], $this->compiler->getParams());
+        $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
+
+        $this->assertTrue($this->compiler->match($this->route, '/eng'));
+        $this->assertSame(['lang' => 'eng'], $this->compiler->getTokens());
+    }
+
+    public function testPatternCompilerOptionalLeadingParamDoesNotRunIntoTheNextSegment(): void
+    {
+        $this->route = new Route(['GET'], '[:alpha:2]?/about', 'Ctrl', 'act');
+
+        $this->assertFalse($this->compiler->match($this->route, '/enabout'));
+
+        $this->assertTrue($this->compiler->match($this->route, '/about'));
+        $this->assertTrue($this->compiler->match($this->route, '/en/about'));
+    }
+
+    public function testPatternCompilerEmptyOptionalParamBetweenSegments(): void
+    {
+        $this->route = new Route(['GET'], 'test/[:alpha:2]?/Test/[id=:any]', 'Ctrl', 'act');
+
+        $this->assertTrue($this->compiler->match($this->route, 'test/Test/5'));
+        $this->assertSame(['_segment1' => null, 'id' => '5'], $this->compiler->getParams());
+
+        $this->assertTrue($this->compiler->match($this->route, 'test/en/Test/5'));
+        $this->assertSame(['_segment1' => 'en', 'id' => '5'], $this->compiler->getParams());
+    }
+
+    public function testPatternCompilerEmptyOptionalLeadingParamWithoutLeadingSlash(): void
+    {
+        $this->route = new Route(['GET'], '[:alpha:2]?/about', 'Ctrl', 'act');
+
+        $this->assertTrue($this->compiler->match($this->route, 'about'));
+        $this->assertTrue($this->compiler->match($this->route, 'en/about'));
+        $this->assertFalse($this->compiler->match($this->route, 'enabout'));
+    }
+
+    public function testPatternCompilerSingleRequiredParamMatchesUriWithoutLeadingSlash(): void
+    {
+        $this->route = new Route(['GET'], '[id=:num]', 'Ctrl', 'act');
+
+        $this->assertTrue($this->compiler->match($this->route, '42'));
+        $this->assertSame(['id' => '42'], $this->compiler->getParams());
+
+        $this->assertTrue($this->compiler->match($this->route, '/42'));
+    }
+
+    public function testPatternCompilerSingleTokenMatchesUriWithoutLeadingSlash(): void
+    {
+        $this->route = new Route(['GET'], '@lang', 'Ctrl', 'act');
+
+        $this->assertTrue($this->compiler->match($this->route, 'en'));
+        $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
+
+        $this->assertFalse($this->compiler->match($this->route, ''));
+    }
+
+    public function testPatternCompilerTokenAfterLiteralStillNeedsTheSlash(): void
+    {
+        $this->route = new Route(['GET'], 'home/@lang', 'Ctrl', 'act');
+
+        $this->assertTrue($this->compiler->match($this->route, 'home/en'));
+        $this->assertFalse($this->compiler->match($this->route, 'homeen'));
+    }
+
     public function testPatternCompilerRouteWithoutTokensHasNoTokens(): void
     {
         $this->route = new Route(['GET'], 'users/[id=:num]', 'Ctrl', 'act');
