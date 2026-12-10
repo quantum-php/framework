@@ -47,5 +47,7 @@ class RouteExceptionTest extends AppTestCase
         $this->assertSame(E_ERROR, RouteException::invalidHandlerResponse('handler', 'Quantum\\Http\\Response')->getCode());
         $this->assertSame('Route param name `id` already in use', RouteException::paramNameNotAvailable('id')->getMessage());
         $this->assertSame(E_WARNING, RouteException::paramNameNotAvailable('id')->getCode());
+        $this->assertSame('Route token `@foo` is not supported', RouteException::tokenNotSupported('@foo')->getMessage());
+        $this->assertSame(E_WARNING, RouteException::tokenNotSupported('@foo')->getCode());
     }
 }

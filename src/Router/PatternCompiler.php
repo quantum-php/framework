@@ -28,6 +28,18 @@ class PatternCompiler
     ];
 
     /**
+     * Route tokens the router knows, with the characters each one matches.
+     */
+    protected const TOKENS = [
+        '@lang' => '[a-zA-Z]',
+    ];
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected array $tokens = [];
+
+    /**
      * @var array<string, mixed>
      */
     protected array $params = [];
@@ -47,10 +59,12 @@ class PatternCompiler
 
         if (!preg_match('/^' . $this->escape($pattern) . '$/u', $requestUri, $matches)) {
             $this->params = [];
+            $this->tokens = [];
             return false;
         }
 
         $this->params = $this->extractParams($matches, $segmentParams);
+        $this->tokens = $this->extractTokens($matches, $segmentParams);
 
         return true;
     }
@@ -71,7 +85,9 @@ class PatternCompiler
         $lastIndex = array_key_last($segments);
 
         foreach ($segments as $index => $segment) {
-            $segmentParam = $this->getSegmentParam($segment, $index, $lastIndex);
+            $segmentParam = str_starts_with($segment, '@')
+                ? $this->getTokenParam($segment, $index, $lastIndex)
+                : $this->getSegmentParam($segment, $index, $lastIndex);
 
             if ($segmentParam !== []) {
                 $this->checkParamName($params, $segmentParam['name']);
@@ -106,6 +122,15 @@ class PatternCompiler
     }
 
     /**
+     * Return the token values from the last match operation.
+     * @return array<string, mixed>
+     */
+    public function getTokens(): array
+    {
+        return $this->tokens;
+    }
+
+    /**
      * Build the final named parameter map from regex matches and param metadata.
      *
      * @param array<int|string, string> $matches PCRE match array from preg_match (named captures)
@@ -117,6 +142,10 @@ class PatternCompiler
         $result = [];
 
         foreach ($segmentParams as $param) {
+            if (isset($param['token'])) {
+                continue;
+            }
+
             $name = $param['name'];
             if (!isset($matches[$name]) || $matches[$name] === '') {
                 $result[$name] = null;
@@ -126,6 +155,49 @@ class PatternCompiler
         }
 
         return $result;
+    }
+
+    /**
+     * Build the token value map from regex matches and param metadata.
+     * @param array<int|string, string> $matches PCRE match array from preg_match (named captures)
+     * @param list<array<string, mixed>> $segmentParams
+     * @return array<string, mixed>
+     */
+    protected function extractTokens(array $matches, array $segmentParams): array
+    {
+        $result = [];
+
+        foreach ($segmentParams as $param) {
+            if (isset($param['token'])) {
+                $result[$param['token']] = $matches[$param['name']] ?? null;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Build the definition of a token segment such as `@lang`.
+     * @return array{name: string, pattern: string, token: string}
+     * @throws RouteException
+     */
+    protected function getTokenParam(string $segment, int $index, int $lastIndex): array
+    {
+        if (!isset(static::TOKENS[$segment])) {
+            throw RouteException::tokenNotSupported($segment);
+        }
+
+        $token = substr($segment, 1);
+
+        $name = '_token_' . $token;
+
+        $pattern = '(?<' . $name . '>' . static::TOKENS[$segment] . '+)';
+
+        return [
+            'name' => $name,
+            'pattern' => $index === $lastIndex ? '(\/)' . $pattern : $pattern . '(\/)',
+            'token' => $token,
+        ];
     }
 
     /**
@@ -210,7 +282,7 @@ class PatternCompiler
     {
         foreach ($params as $param) {
             if ($param['name'] === $name) {
-                throw RouteException::paramNameNotAvailable($name);
+                throw RouteException::paramNameNotAvailable(isset($param['token']) ? '@' . $param['token'] : $name);
             }
         }
     }

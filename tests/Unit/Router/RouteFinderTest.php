@@ -87,6 +87,20 @@ class RouteFinderTest extends AppTestCase
         $this->assertSame(['id' => '42'], $result->getParams());
     }
 
+    public function testRouteFinderFindPassesTokensApartFromParams(): void
+    {
+        $route = new Route(['GET'], '@lang/post/[uuid=:any]', 'Ctrl', 'act');
+        $this->collection->add($route);
+
+        $req = request();
+        $req->create('GET', '/es/post/abc-1');
+
+        $result = $this->finder->find($req);
+
+        $this->assertSame(['uuid' => 'abc-1'], $result->getParams());
+        $this->assertSame(['lang' => 'es'], $result->getTokens());
+    }
+
     public function testRouteFinderFindWithMultipleRoutesOnlyOneMatches(): void
     {
         $r1 = new Route(['GET'], 'posts', 'Ctrl', 'act');
