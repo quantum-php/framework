@@ -160,12 +160,4 @@ class RouteException extends BaseException
             E_WARNING
         );
     }
-
-    public static function tokenNotSupported(string $token): self
-    {
-        return new self(
-            _message(ExceptionMessages::ROUTE_TOKEN_NOT_SUPPORTED, [$token]),
-            E_WARNING
-        );
-    }
 }

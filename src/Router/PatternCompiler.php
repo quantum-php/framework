@@ -85,7 +85,7 @@ class PatternCompiler
         $lastIndex = array_key_last($segments);
 
         foreach ($segments as $index => $segment) {
-            $segmentParam = str_starts_with($segment, '@')
+            $segmentParam = isset(static::TOKENS[$segment])
                 ? $this->getTokenParam($segment, $index, $lastIndex)
                 : $this->getSegmentParam($segment, $index, $lastIndex);
 
@@ -169,7 +169,7 @@ class PatternCompiler
 
         foreach ($segmentParams as $param) {
             if (isset($param['token'])) {
-                $result[$param['token']] = $matches[$param['name']] ?? null;
+                $result[$param['token']] = $matches[$param['name']];
             }
         }
 
@@ -179,14 +179,9 @@ class PatternCompiler
     /**
      * Build the definition of a token segment such as `@lang`.
      * @return array{name: string, pattern: string, token: string}
-     * @throws RouteException
      */
     protected function getTokenParam(string $segment, int $index, int $lastIndex): array
     {
-        if (!isset(static::TOKENS[$segment])) {
-            throw RouteException::tokenNotSupported($segment);
-        }
-
         $token = substr($segment, 1);
 
         $name = '_token_' . $token;

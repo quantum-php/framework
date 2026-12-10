@@ -232,24 +232,31 @@ class PatternCompilerTest extends AppTestCase
         $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
     }
 
-    public function testPatternCompilerUnknownTokenThrowsException(): void
+    public function testPatternCompilerUnknownAtSegmentStaysPlainText(): void
     {
-        $this->route = new Route(['GET'], '@foo/posts', 'Ctrl', 'act');
+        $this->route = new Route(['GET'], '@john/posts', 'Ctrl', 'act');
 
-        $this->expectException(RouteException::class);
-        $this->expectExceptionMessage('Route token `@foo` is not supported');
+        $this->assertTrue($this->compiler->match($this->route, '/@john/posts'));
+        $this->assertSame([], $this->compiler->getParams());
+        $this->assertSame([], $this->compiler->getTokens());
 
-        $this->compiler->compile($this->route);
+        $this->assertFalse($this->compiler->match($this->route, '/en/posts'));
     }
 
-    public function testPatternCompilerOptionalLangTokenThrowsException(): void
+    public function testPatternCompilerUnknownAtSegmentAsTheLastSegment(): void
+    {
+        $this->route = new Route(['GET'], '@me', 'Ctrl', 'act');
+
+        $this->assertTrue($this->compiler->match($this->route, '/@me'));
+        $this->assertSame([], $this->compiler->getTokens());
+    }
+
+    public function testPatternCompilerOptionalLangIsNotAToken(): void
     {
         $this->route = new Route(['GET'], '@lang?/posts', 'Ctrl', 'act');
 
-        $this->expectException(RouteException::class);
-        $this->expectExceptionMessage('Route token `@lang?` is not supported');
-
-        $this->compiler->compile($this->route);
+        $this->assertFalse($this->compiler->match($this->route, '/en/posts'));
+        $this->assertSame([], $this->compiler->getTokens());
     }
 
     public function testPatternCompilerRepeatedTokenThrowsException(): void
