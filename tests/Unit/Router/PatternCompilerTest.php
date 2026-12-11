@@ -139,7 +139,7 @@ class PatternCompilerTest extends AppTestCase
         $this->compiler->compile($this->route);
     }
 
-    public function tesPatternCompilertUrlDecodedInput(): void
+    public function testPatternCompilerUrlDecodedInput(): void
     {
         $this->route = new Route(['GET'], 'user/[id=:num]', 'Ctrl', 'act');
 
