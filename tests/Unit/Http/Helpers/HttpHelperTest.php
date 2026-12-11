@@ -6,6 +6,7 @@ use Quantum\Session\Factories\SessionFactory;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Router\RouteCollection;
 use Quantum\Router\RouteFinder;
+use Quantum\Environment\Server;
 use Quantum\Router\Route;
 use Quantum\Http\Enums\ContentType;
 use Quantum\Http\Enums\StatusCode;
@@ -121,6 +122,31 @@ class HttpHelperTest extends AppTestCase
         $this->request->create('GET', 'http://test.com:8080/?firstname=John&lastname=Doe');
 
         $this->assertEquals('http://test.com:8080/?firstname=John&lastname=Doe', current_url());
+    }
+
+    public function testCurrentUrlOfRequestFromServer(): void
+    {
+        $this->assertEquals('http://test.com/', $this->requestFromServer('/', '')->getCurrentUrl());
+
+        $this->assertEquals('http://test.com/en/posts', $this->requestFromServer('/en/posts', '')->getCurrentUrl());
+
+        $this->assertEquals(
+            'http://test.com/en/posts?q=php&page=3',
+            $this->requestFromServer('/en/posts?q=php&page=3', 'q=php&page=3')->getCurrentUrl()
+        );
+    }
+
+    private function requestFromServer(string $requestUri, string $queryString): Request
+    {
+        $server = new Server();
+        $server->flush();
+        $server->set('REQUEST_METHOD', 'GET');
+        $server->set('REQUEST_URI', $requestUri);
+        $server->set('QUERY_STRING', $queryString);
+        $server->set('SERVER_NAME', 'test.com');
+        $server->set('SERVER_PORT', 80);
+
+        return new Request($server);
     }
 
     public function testRedirecting(): void
