@@ -455,6 +455,76 @@ class PatternCompilerTest extends AppTestCase
         $this->assertFalse($this->compiler->match($this->route, '/v1en/7'));
     }
 
+    public function testPatternCompilerOptionalParamBeforeOptionalToken(): void
+    {
+        $tokens = [new RouteToken('@lang', ['en']), new RouteToken('@version', ['v1'])];
+
+        $this->route = $this->compileRoute(new Route(['GET'], '[slug=:alpha]?/@lang?/[id=:num]', 'Ctrl', 'act'), ...$tokens);
+
+        $this->assertTrue($this->compiler->match($this->route, '/abc/7'));
+        $this->assertTrue($this->compiler->match($this->route, '/abc/en/7'));
+        $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
+        $this->assertSame(['slug' => 'abc', 'id' => '7'], $this->compiler->getParams());
+        $this->assertTrue($this->compiler->match($this->route, '/7'));
+        $this->assertFalse($this->compiler->match($this->route, '/abc7'));
+        $this->assertFalse($this->compiler->match($this->route, '/abc//7'));
+
+        $this->route = $this->compileRoute(new Route(['GET'], '[slug=:alpha]?/@lang?/@version', 'Ctrl', 'act'), ...$tokens);
+
+        $this->assertTrue($this->compiler->match($this->route, '/abc/v1'));
+        $this->assertTrue($this->compiler->match($this->route, '/abc/en/v1'));
+        $this->assertFalse($this->compiler->match($this->route, '/abcv1'));
+
+        $this->route = $this->compileRoute(new Route(['GET'], '[slug=:alpha:3]?/@lang?/[id=:num]?', 'Ctrl', 'act'), ...$tokens);
+
+        $this->assertTrue($this->compiler->match($this->route, '/abc/en'));
+        $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
+        $this->assertFalse($this->compiler->match($this->route, '/abcen'));
+    }
+
+    public function testPatternCompilerLeadingOptionalTokensWithoutLeadingSlash(): void
+    {
+        $this->route = $this->compileRoute(
+            new Route(['GET'], '@lang?/@version?/blog', 'Ctrl', 'act'),
+            new RouteToken('@lang', ['en']),
+            new RouteToken('@version', ['v1'])
+        );
+
+        $this->assertTrue($this->compiler->match($this->route, 'v1/blog'));
+        $this->assertSame(['lang' => null, 'version' => 'v1'], $this->compiler->getTokens());
+        $this->assertTrue($this->compiler->match($this->route, 'en/v1/blog'));
+        $this->assertTrue($this->compiler->match($this->route, '/v1/blog'));
+        $this->assertFalse($this->compiler->match($this->route, 'env1/blog'));
+        $this->assertFalse($this->compiler->match($this->route, '/env1/blog'));
+    }
+
+    public function testPatternCompilerTextThenOnlyOptionalSegments(): void
+    {
+        $tokens = [new RouteToken('@lang', ['en']), new RouteToken('@version', ['v1'])];
+
+        $this->route = $this->compileRoute(new Route(['GET'], 'blog/@lang?/[id=:num]?', 'Ctrl', 'act'), ...$tokens);
+
+        $this->assertTrue($this->compiler->match($this->route, '/blog'));
+        $this->assertSame(['lang' => null], $this->compiler->getTokens());
+        $this->assertTrue($this->compiler->match($this->route, '/blog/en'));
+        $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
+        $this->assertTrue($this->compiler->match($this->route, '/blog/7'));
+        $this->assertTrue($this->compiler->match($this->route, '/blog/en/7'));
+        $this->assertFalse($this->compiler->match($this->route, '/blogen'));
+        $this->assertFalse($this->compiler->match($this->route, '/blog/en7'));
+        $this->assertFalse($this->compiler->match($this->route, '/blog//7'));
+
+        $this->route = $this->compileRoute(new Route(['GET'], 'blog/@lang?/@version?', 'Ctrl', 'act'), ...$tokens);
+
+        $this->assertTrue($this->compiler->match($this->route, '/blog'));
+        $this->assertTrue($this->compiler->match($this->route, '/blog/en'));
+        $this->assertTrue($this->compiler->match($this->route, '/blog/v1'));
+        $this->assertTrue($this->compiler->match($this->route, '/blog/en/v1'));
+        $this->assertSame(['lang' => 'en', 'version' => 'v1'], $this->compiler->getTokens());
+        $this->assertFalse($this->compiler->match($this->route, '/blogen'));
+        $this->assertFalse($this->compiler->match($this->route, '/blog/env1'));
+    }
+
     public function testPatternCompilerMatchesTheLongestTokenName(): void
     {
         $name = str_repeat('a', 25);
