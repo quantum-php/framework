@@ -69,7 +69,8 @@ class PatternCompiler
 
         $requestUri = urldecode(parse_url($uri, PHP_URL_PATH) ?: '');
 
-        if (!preg_match('/^' . $this->escape($pattern) . '$/u', $requestUri, $matches)) {
+        // unmatched groups are kept as null, so an optional token that is absent is still reported
+        if (!preg_match('/^' . $this->escape($pattern) . '$/u', $requestUri, $matches, PREG_UNMATCHED_AS_NULL)) {
             $this->params = [];
             $this->tokens = [];
             return false;
@@ -97,8 +98,11 @@ class PatternCompiler
         $lastIndex = array_key_last($segments);
 
         foreach ($segments as $index => $segment) {
-            $segmentParam = isset($this->tokenValues[$segment])
-                ? $this->getTokenParam($segment, $index, $lastIndex)
+            $optional = str_ends_with($segment, '?');
+            $token = $optional ? substr($segment, 0, -1) : $segment;
+
+            $segmentParam = isset($this->tokenValues[$token])
+                ? $this->getTokenParam($token, $optional, $index, $lastIndex)
                 : $this->getSegmentParam($segment, $index, $lastIndex);
 
             if ($segmentParam !== []) {
@@ -147,7 +151,7 @@ class PatternCompiler
     /**
      * Build the final named parameter map from regex matches and param names.
      *
-     * @param array<int|string, string> $matches PCRE match array from preg_match (named captures)
+     * @param array<int|string, string|null> $matches PCRE match array from preg_match (named captures)
      * @param list<string> $paramNames
      * @return array<string, mixed>
      */
@@ -168,7 +172,7 @@ class PatternCompiler
 
     /**
      * Build the token value map from the regex matches of token groups.
-     * @param array<int|string, string> $matches PCRE match array from preg_match (named captures)
+     * @param array<int|string, string|null> $matches PCRE match array from preg_match (named captures)
      * @return array<string, string|null>
      */
     protected function extractTokens(array $matches): array
@@ -185,22 +189,28 @@ class PatternCompiler
     }
 
     /**
-     * Build the definition of a route token segment such as `@lang`: it matches only the token's values.
+     * Build the definition of a route token segment such as `@lang` or `@lang?`: it matches only the token's values.
      * @return array{name: string, pattern: string, token: string}
      */
-    protected function getTokenParam(string $segment, int $index, int $lastIndex): array
+    protected function getTokenParam(string $token, bool $optional, int $index, int $lastIndex): array
     {
-        $name = static::TOKEN_GROUP_PREFIX . substr($segment, 1);
+        $name = static::TOKEN_GROUP_PREFIX . substr($token, 1);
 
         // match() strips one level of backslashes, so the quoted values are escaped once more
-        $values = array_map(fn (string $value): string => addslashes(preg_quote($value)), $this->tokenValues[$segment]);
+        $values = array_map(fn (string $value): string => addslashes(preg_quote($value)), $this->tokenValues[$token]);
 
         $pattern = '(?<' . $name . '>' . ($values === [] ? '(?!)' : implode('|', $values)) . ')';
 
+        if ($optional) {
+            $pattern = $index === $lastIndex ? '(?:(\/)' . $pattern . '|(\/))?' : '(?:' . $pattern . '(\/))?';
+        } else {
+            $pattern = $index === $lastIndex ? '(\/)' . $pattern : $pattern . '(\/)';
+        }
+
         return [
             'name' => $name,
-            'pattern' => $index === $lastIndex ? '(\/)' . $pattern : $pattern . '(\/)',
-            'token' => $segment,
+            'pattern' => $pattern,
+            'token' => $token,
         ];
     }
 

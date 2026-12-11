@@ -300,6 +300,70 @@ class PatternCompilerTest extends AppTestCase
         $compiler->compile(new Route(['GET'], '@lang/@lang', 'Ctrl', 'act'));
     }
 
+    public function testPatternCompilerOptionalTokenMatchesWithAndWithoutItsValue(): void
+    {
+        $this->route = $this->compileRoute(new Route(['GET'], '@lang?/posts', 'Ctrl', 'act'), ['@lang' => ['en', 'es']]);
+
+        $this->assertTrue($this->compiler->match($this->route, '/posts'));
+        $this->assertSame(['lang' => null], $this->compiler->getTokens());
+        $this->assertSame([], $this->compiler->getParams());
+
+        $this->assertTrue($this->compiler->match($this->route, '/en/posts'));
+        $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
+
+        $this->assertTrue($this->compiler->match($this->route, '/posts/'));
+
+        $this->assertFalse($this->compiler->match($this->route, '/enposts'));
+        $this->assertFalse($this->compiler->match($this->route, '/fr/posts'));
+        $this->assertFalse($this->compiler->match($this->route, '//posts'));
+    }
+
+    public function testPatternCompilerOptionalTokenStaysOutOfParams(): void
+    {
+        $this->route = $this->compileRoute(new Route(['GET'], '@lang?/post/[uuid=:any]', 'Ctrl', 'act'), ['@lang' => ['en']]);
+
+        $this->assertTrue($this->compiler->match($this->route, '/post/abc'));
+        $this->assertSame(['uuid' => 'abc'], $this->compiler->getParams());
+        $this->assertSame(['lang' => null], $this->compiler->getTokens());
+
+        $this->assertTrue($this->compiler->match($this->route, '/en/post/abc'));
+        $this->assertSame(['uuid' => 'abc'], $this->compiler->getParams());
+        $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
+    }
+
+    public function testPatternCompilerOptionalTokenAsLastSegment(): void
+    {
+        $this->route = $this->compileRoute(new Route(['GET'], 'posts/@lang?', 'Ctrl', 'act'), ['@lang' => ['en']]);
+
+        $this->assertTrue($this->compiler->match($this->route, '/posts'));
+        $this->assertSame(['lang' => null], $this->compiler->getTokens());
+        $this->assertTrue($this->compiler->match($this->route, '/posts/'));
+        $this->assertTrue($this->compiler->match($this->route, '/posts/en'));
+        $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
+
+        $this->assertFalse($this->compiler->match($this->route, '/postsen'));
+        $this->assertFalse($this->compiler->match($this->route, '/posts/fr'));
+
+        $this->route = $this->compileRoute(new Route(['GET'], '@lang?', 'Ctrl', 'act'), ['@lang' => ['en']]);
+
+        $this->assertTrue($this->compiler->match($this->route, '/'));
+        $this->assertSame(['lang' => null], $this->compiler->getTokens());
+        $this->assertTrue($this->compiler->match($this->route, '/en'));
+        $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
+        $this->assertFalse($this->compiler->match($this->route, '/fr'));
+    }
+
+    public function testPatternCompilerOptionalTokenBetweenSegments(): void
+    {
+        $this->route = $this->compileRoute(new Route(['GET'], 'blog/@lang?/posts', 'Ctrl', 'act'), ['@lang' => ['en']]);
+
+        $this->assertTrue($this->compiler->match($this->route, '/blog/posts'));
+        $this->assertSame(['lang' => null], $this->compiler->getTokens());
+        $this->assertTrue($this->compiler->match($this->route, '/blog/en/posts'));
+        $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
+        $this->assertFalse($this->compiler->match($this->route, '/blog/enposts'));
+    }
+
     public function testPatternCompilerTokensResetAfterFailedMatch(): void
     {
         $this->route = $this->compileRoute(new Route(['GET'], '@lang/posts', 'Ctrl', 'act'), ['@lang' => ['en']]);
