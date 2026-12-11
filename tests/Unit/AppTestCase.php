@@ -182,9 +182,12 @@ abstract class AppTestCase extends TestCase
         request()->setMatchedRoute($matchedRoute);
     }
 
-    protected function compileRoute(Route $route): Route
+    /**
+     * @param array<string, list<string>> $tokenValues
+     */
+    protected function compileRoute(Route $route, array $tokenValues = []): Route
     {
-        [$pattern, $paramNames] = (new PatternCompiler())->compile($route);
+        [$pattern, $paramNames] = (new PatternCompiler($tokenValues))->compile($route);
 
         return $route->setCompiled($pattern, $paramNames);
     }

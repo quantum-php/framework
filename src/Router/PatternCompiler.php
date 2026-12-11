@@ -21,6 +21,8 @@ class PatternCompiler
 {
     protected const VALID_PARAM_NAME_PATTERN = '/^[a-zA-Z]+$/';
 
+    protected const TOKEN_GROUP_PREFIX = '_token_';
+
     protected const PARAM_TYPES = [
         ':alpha' => '[a-zA-Z]',
         ':num' => '[0-9]',
@@ -31,6 +33,24 @@ class PatternCompiler
      * @var array<string, mixed>
      */
     protected array $params = [];
+
+    /**
+     * @var array<string, string|null>
+     */
+    protected array $tokens = [];
+
+    /**
+     * @var array<string, list<string>>
+     */
+    protected array $tokenValues;
+
+    /**
+     * @param array<string, list<string>> $tokenValues values each route token matches, keyed by the token as written: ['@lang' => ['en', 'es']]
+     */
+    public function __construct(array $tokenValues = [])
+    {
+        $this->tokenValues = $tokenValues;
+    }
 
     /**
      * Check whether the given URI matches the route pattern and store extracted params.
@@ -51,10 +71,12 @@ class PatternCompiler
 
         if (!preg_match('/^' . $this->escape($pattern) . '$/u', $requestUri, $matches)) {
             $this->params = [];
+            $this->tokens = [];
             return false;
         }
 
         $this->params = $this->extractParams($matches, $route->getParamNames());
+        $this->tokens = $this->extractTokens($matches);
 
         return true;
     }
@@ -75,7 +97,9 @@ class PatternCompiler
         $lastIndex = array_key_last($segments);
 
         foreach ($segments as $index => $segment) {
-            $segmentParam = $this->getSegmentParam($segment, $index, $lastIndex);
+            $segmentParam = isset($this->tokenValues[$segment])
+                ? $this->getTokenParam($segment, $index, $lastIndex)
+                : $this->getSegmentParam($segment, $index, $lastIndex);
 
             if ($segmentParam !== []) {
                 $this->checkParamName($params, $segmentParam['name']);
@@ -97,7 +121,9 @@ class PatternCompiler
             }
         }
 
-        return [$pattern, array_column($params, 'name')];
+        $paramNames = array_column(array_filter($params, fn (array $param): bool => !isset($param['token'])), 'name');
+
+        return [$pattern, $paramNames];
     }
 
     /**
@@ -107,6 +133,15 @@ class PatternCompiler
     public function getParams(): array
     {
         return $this->params;
+    }
+
+    /**
+     * Return the route token values from the last match operation, keyed by token name without the `@`.
+     * @return array<string, string|null>
+     */
+    public function getTokens(): array
+    {
+        return $this->tokens;
     }
 
     /**
@@ -129,6 +164,44 @@ class PatternCompiler
         }
 
         return $result;
+    }
+
+    /**
+     * Build the token value map from the regex matches of token groups.
+     * @param array<int|string, string> $matches PCRE match array from preg_match (named captures)
+     * @return array<string, string|null>
+     */
+    protected function extractTokens(array $matches): array
+    {
+        $result = [];
+
+        foreach ($matches as $group => $value) {
+            if (is_string($group) && str_starts_with($group, static::TOKEN_GROUP_PREFIX)) {
+                $result[substr($group, strlen(static::TOKEN_GROUP_PREFIX))] = $value === '' ? null : $value;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Build the definition of a route token segment such as `@lang`: it matches only the token's values.
+     * @return array{name: string, pattern: string, token: string}
+     */
+    protected function getTokenParam(string $segment, int $index, int $lastIndex): array
+    {
+        $name = static::TOKEN_GROUP_PREFIX . substr($segment, 1);
+
+        // match() strips one level of backslashes, so the quoted values are escaped once more
+        $values = array_map(fn (string $value): string => addslashes(preg_quote($value)), $this->tokenValues[$segment]);
+
+        $pattern = '(?<' . $name . '>' . ($values === [] ? '(?!)' : implode('|', $values)) . ')';
+
+        return [
+            'name' => $name,
+            'pattern' => $index === $lastIndex ? '(\/)' . $pattern : $pattern . '(\/)',
+            'token' => $segment,
+        ];
     }
 
     /**
@@ -213,7 +286,7 @@ class PatternCompiler
     {
         foreach ($params as $param) {
             if ($param['name'] === $name) {
-                throw RouteException::paramNameNotAvailable($name);
+                throw RouteException::paramNameNotAvailable($param['token'] ?? $name);
             }
         }
     }
