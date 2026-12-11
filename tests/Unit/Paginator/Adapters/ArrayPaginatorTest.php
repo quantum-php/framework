@@ -121,6 +121,17 @@ class ArrayPaginatorTest extends AppTestCase
         $this->assertEquals('http://localhost?per_page=2&page=2', $this->paginator->nextPageLink(true));
     }
 
+    public function testArrayPaginatorNextPageLinkKeepsRequestPathAndQuery(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?q=php&page=1');
+
+        $paginator = new ArrayPaginator($this->items, 2, 1);
+
+        $this->assertEquals('/en/posts?q=php&per_page=2&page=2', $paginator->nextPageLink());
+
+        $this->assertEquals('http://localhost/en/posts?q=php&per_page=2&page=2', $paginator->nextPageLink(true));
+    }
+
     public function testArrayPaginatorLastPageLink(): void
     {
         $this->assertEquals('?per_page=2&page=3', $this->paginator->lastPageLink());
