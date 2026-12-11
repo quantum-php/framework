@@ -73,7 +73,10 @@ class PatternCompiler
             throw RouteException::routeNotCompiled($route->getPattern());
         }
 
-        $requestUri = urldecode(parse_url($uri, PHP_URL_PATH) ?: '');
+        // parse_url() reads `//en` as a host, so a path is only cut at its query or fragment
+        $path = str_starts_with($uri, '/') ? substr($uri, 0, strcspn($uri, '?#')) : parse_url($uri, PHP_URL_PATH);
+
+        $requestUri = urldecode($path ?: '');
 
         // unmatched groups are kept as null, so an optional token that is absent is still reported
         if (!preg_match('/^' . $this->escape($pattern) . '$/u', $requestUri, $matches, PREG_UNMATCHED_AS_NULL)) {

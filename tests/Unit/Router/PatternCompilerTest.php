@@ -465,6 +465,43 @@ class PatternCompilerTest extends AppTestCase
         $this->assertSame([$name => 'en'], $this->compiler->getTokens());
     }
 
+    public function testPatternCompilerDoesNotReadALeadingDoubleSlashAsAHost(): void
+    {
+        $this->route = $this->compileRoute(new Route(['GET'], '[:alpha:2]?', 'Ctrl', 'act'));
+
+        $this->assertFalse($this->compiler->match($this->route, '//'));
+        $this->assertFalse($this->compiler->match($this->route, '//en'));
+        $this->assertFalse($this->compiler->match($this->route, '//en?page=2'));
+        $this->assertTrue($this->compiler->match($this->route, '/en?page=2'));
+        $this->assertTrue($this->compiler->match($this->route, '/'));
+
+        $this->route = $this->compileRoute(new Route(['GET'], '@lang?', 'Ctrl', 'act'), new RouteToken('@lang', ['en']));
+
+        $this->assertFalse($this->compiler->match($this->route, '//'));
+        $this->assertFalse($this->compiler->match($this->route, '//en'));
+        $this->assertTrue($this->compiler->match($this->route, '/en'));
+
+        $this->route = $this->compileRoute(new Route(['GET'], '[id=:num]', 'Ctrl', 'act'));
+
+        $this->assertFalse($this->compiler->match($this->route, '//en/7'));
+        $this->assertTrue($this->compiler->match($this->route, '/7'));
+    }
+
+    public function testPatternCompilerDoesNotMatchAnUnparsablePathAsEmpty(): void
+    {
+        $this->route = $this->compileRoute(new Route(['GET'], '[:alpha:2]?', 'Ctrl', 'act'));
+
+        $this->assertFalse($this->compiler->match($this->route, '/en:80'));
+    }
+
+    public function testPatternCompilerMatchesTheRequestPathOfAFullUrl(): void
+    {
+        $this->route = $this->compileRoute(new Route(['GET'], '[:alpha:2]', 'Ctrl', 'act'));
+
+        $this->assertTrue($this->compiler->match($this->route, 'http://localhost/en?page=2'));
+        $this->assertSame(['_segment0' => 'en'], $this->compiler->getParams());
+    }
+
     public function testPatternCompilerTokensResetAfterFailedMatch(): void
     {
         $this->route = $this->compileRoute(new Route(['GET'], '@lang/posts', 'Ctrl', 'act'), new RouteToken('@lang', ['en']));
