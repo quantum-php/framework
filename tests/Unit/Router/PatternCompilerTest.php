@@ -88,6 +88,16 @@ class PatternCompilerTest extends AppTestCase
         $this->assertFalse($this->compiler->match($this->route, '/code/123'));
     }
 
+    public function testPatternCompilerCompileReturnsPatternAndParamNames(): void
+    {
+        $this->route = new Route(['GET'], 'user/[id=:num]/post/[:any]?', 'Ctrl', 'act');
+
+        [$pattern, $paramNames] = $this->compiler->compile($this->route);
+
+        $this->assertSame('(\/)?user(\/)(?<id>[0-9]+)(\/)post(\/)?(?<_segment3>[^\/]*)', $pattern);
+        $this->assertSame(['id', '_segment3'], $paramNames);
+    }
+
     public function testPatternCompilerMultipleParams(): void
     {
         $this->route = new Route(

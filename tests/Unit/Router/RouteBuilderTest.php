@@ -162,6 +162,29 @@ class RouteBuilderTest extends AppTestCase
         $this->assertSame('/ping', $route->getPattern());
     }
 
+    public function testRouteBuilderStoresCompiledPatternAndParamNames(): void
+    {
+        $builder = new RouteBuilder();
+
+        $routes = $builder->build(
+            [
+                'Test' => function (RouteBuilder $route): void {
+                    $route->get('[:alpha:2]?/post/[uuid=:any]', 'PostController', 'show');
+                },
+            ],
+            []
+        );
+
+        $route = $routes->all()[0];
+
+        $this->assertSame(
+            '(\/)?(?<_segment0>[a-zA-Z]{0,2})(\/)?post(\/)(?<uuid>[^\/]+)',
+            $route->getCompiledPattern()
+        );
+
+        $this->assertSame(['_segment0', 'uuid'], $route->getParamNames());
+    }
+
     public function testRouteBuilderPrefixIsAppliedToRoutes(): void
     {
         $builder = new RouteBuilder();

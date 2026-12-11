@@ -41,7 +41,7 @@ class PatternCompiler
      */
     public function match(Route $route, string $uri): bool
     {
-        [$pattern, $segmentParams] = $this->compile($route);
+        [$pattern, $paramNames] = $this->compile($route);
 
         $requestUri = urldecode(parse_url($uri, PHP_URL_PATH) ?: '');
 
@@ -50,15 +50,15 @@ class PatternCompiler
             return false;
         }
 
-        $this->params = $this->extractParams($matches, $segmentParams);
+        $this->params = $this->extractParams($matches, $paramNames);
 
         return true;
     }
 
     /**
-     * Compile route pattern into regex and param metadata.
+     * Compile route pattern into regex and param names.
      * @param Route $route
-     * @return array{0: string, 1: list<array<string, mixed>>}
+     * @return array{0: string, 1: list<string>}
      * @throws RouteException
      */
     public function compile(Route $route): array
@@ -93,7 +93,7 @@ class PatternCompiler
             }
         }
 
-        return [$pattern, $params];
+        return [$pattern, array_column($params, 'name')];
     }
 
     /**
@@ -106,18 +106,17 @@ class PatternCompiler
     }
 
     /**
-     * Build the final named parameter map from regex matches and param metadata.
+     * Build the final named parameter map from regex matches and param names.
      *
      * @param array<int|string, string> $matches PCRE match array from preg_match (named captures)
-     * @param list<array<string, mixed>> $segmentParams
+     * @param list<string> $paramNames
      * @return array<string, mixed>
      */
-    protected function extractParams(array $matches, array $segmentParams): array
+    protected function extractParams(array $matches, array $paramNames): array
     {
         $result = [];
 
-        foreach ($segmentParams as $param) {
-            $name = $param['name'];
+        foreach ($paramNames as $name) {
             if (!isset($matches[$name]) || $matches[$name] === '') {
                 $result[$name] = null;
             } else {
