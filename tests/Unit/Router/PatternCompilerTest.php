@@ -188,6 +188,15 @@ class PatternCompilerTest extends AppTestCase
         $this->assertSame(['id' => '42'], $this->compiler->getParams());
     }
 
+    public function testPatternCompilerIgnoresQueryStringOfRequestUri(): void
+    {
+        $this->route = $this->compileRoute(new Route(['GET'], 'users/[id=:num]', 'Ctrl', 'act'));
+
+        $this->assertTrue($this->compiler->match($this->route, '/users/%34%32?page=2'));
+
+        $this->assertSame(['id' => '42'], $this->compiler->getParams());
+    }
+
     public function testPatternCompilerRootPatternMatches(): void
     {
         $this->route = $this->compileRoute(new Route(['GET'], '/', 'Ctrl', 'act'));

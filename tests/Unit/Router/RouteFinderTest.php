@@ -103,7 +103,7 @@ class RouteFinderTest extends AppTestCase
         $this->assertSame($r2, $result->getRoute());
     }
 
-    public function testRouteFinderFindIgnoresQueryStringAndDecodesUri(): void
+    public function testRouteFinderFindDecodesUri(): void
     {
         $this->collection->add($this->compileRoute(new Route(['GET'], 'users/[id=:num]', 'Ctrl', 'act')));
 
