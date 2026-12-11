@@ -42,7 +42,7 @@ class RouteHelpersTest extends AppTestCase
             ->name('post.show')
             ->addMiddlewares(['Auth', 'Editor'])
             ->cache(true, 120)
-            ->setCompiledPattern('compiled-pattern');
+            ->setCompiled('compiled-pattern', ['uuid']);
 
         $matched = new MatchedRoute(
             $route,
