@@ -55,7 +55,7 @@ class HttpRequestUrlTest extends AppTestCase
 
         $request->setUri('post/edit/12');
 
-        $this->assertEquals('post/edit/12', $request->getUri());
+        $this->assertEquals('/post/edit/12', $request->getUri());
     }
 
     public function testCreateSetsTheUriAsARealRequest(): void
@@ -73,6 +73,23 @@ class HttpRequestUrlTest extends AppTestCase
         $request->create('GET', 'post/12');
 
         $this->assertEquals('/post/12', $request->getUri());
+    }
+
+    public function testSetUriSetsTheUriAsARealRequest(): void
+    {
+        $request = request();
+
+        $request->setUri('en/posts');
+
+        $this->assertEquals('/en/posts', $request->getUri());
+
+        $request->setUri('/en/posts?q=php');
+
+        $this->assertEquals('/en/posts?q=php', $request->getUri());
+
+        $request->setUri('');
+
+        $this->assertEquals('/', $request->getUri());
     }
 
     public function testGetSegments(): void

@@ -100,7 +100,7 @@ trait Url
      */
     public function setUri(string $uri): void
     {
-        $this->__uri = ltrim($uri, '/');
+        $this->__uri = '/' . ltrim($uri, '/');
     }
 
     /**
