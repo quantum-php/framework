@@ -49,7 +49,7 @@ final readonly class RouteFinder
 
             $params = $this->patternCompiler->getParams();
 
-            return new MatchedRoute($route, $params);
+            return new MatchedRoute($route, $params, $this->patternCompiler->getTokens());
         }
 
         return null;

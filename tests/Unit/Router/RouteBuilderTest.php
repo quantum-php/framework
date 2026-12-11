@@ -5,7 +5,9 @@ namespace Quantum\Tests\Unit\Router;
 use Quantum\Router\Exceptions\RouteException;
 use Quantum\Router\RouteCollection;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Router\PatternCompiler;
 use Quantum\Router\RouteBuilder;
+use Quantum\Router\RouteToken;
 use ReflectionClass;
 
 class RouteBuilderTest extends AppTestCase
@@ -23,6 +25,24 @@ class RouteBuilderTest extends AppTestCase
         $this->assertInstanceOf(RouteCollection::class, $routes);
 
         $this->assertSame(1, $routes->count());
+    }
+
+    public function testRouteBuilderCompilesTokensWithTheGivenValues(): void
+    {
+        $builder = new RouteBuilder(new RouteToken('@lang', ['en', 'es']));
+
+        $routes = $builder->build([
+            'Web' => function (RouteBuilder $route): void {
+                $route->get('@lang/posts', 'PostController', 'index');
+            },
+        ], []);
+
+        $route = $routes->all()[0];
+        $compiler = new PatternCompiler();
+
+        $this->assertTrue($compiler->match($route, '/es/posts'));
+        $this->assertSame(['lang' => 'es'], $compiler->getTokens());
+        $this->assertFalse($compiler->match($route, '/fr/posts'));
     }
 
     public function testRouteBuilderPutRegistersPutRoute(): void

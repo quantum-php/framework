@@ -56,4 +56,21 @@ class MatchedRouteTest extends AppTestCase
 
         $this->assertTrue($matched->getRoute() === $route);
     }
+
+    public function testMatchedRouteStoresTokensApartFromParams(): void
+    {
+        $route = new Route(['GET'], '@lang/post/[uuid=:any]', 'Ctrl', 'act');
+
+        $matched = new MatchedRoute($route, ['uuid' => 'abc'], ['lang' => 'en']);
+
+        $this->assertSame(['uuid' => 'abc'], $matched->getParams());
+        $this->assertSame(['lang' => 'en'], $matched->getTokens());
+    }
+
+    public function testMatchedRouteHasNoTokensByDefault(): void
+    {
+        $matched = new MatchedRoute(new Route(['GET'], 'users', 'Ctrl', 'act'), []);
+
+        $this->assertSame([], $matched->getTokens());
+    }
 }

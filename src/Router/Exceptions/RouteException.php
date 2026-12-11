@@ -168,4 +168,20 @@ class RouteException extends BaseException
             E_ERROR
         );
     }
+
+    public static function tokenNameNotValid(string $name): self
+    {
+        return new self(
+            _message(ExceptionMessages::INVALID_ROUTE_TOKEN_NAME, [$name]),
+            E_WARNING
+        );
+    }
+
+    public static function tokenSupportedNotValid(string $name): self
+    {
+        return new self(
+            _message(ExceptionMessages::INVALID_ROUTE_TOKEN_SUPPORTED, [$name]),
+            E_WARNING
+        );
+    }
 }
