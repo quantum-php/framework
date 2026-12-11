@@ -40,16 +40,22 @@ class PatternCompiler
     protected array $tokens = [];
 
     /**
-     * @var array<string, list<string>>
+     * @var array<string, RouteToken>
      */
-    protected array $tokenValues;
+    protected array $routeTokens = [];
 
     /**
-     * @param array<string, list<string>> $tokenValues values each route token matches, keyed by the token as written: ['@lang' => ['en', 'es']]
+     * @throws RouteException
      */
-    public function __construct(array $tokenValues = [])
+    public function __construct(RouteToken ...$routeTokens)
     {
-        $this->tokenValues = $tokenValues;
+        foreach ($routeTokens as $routeToken) {
+            if (isset($this->routeTokens[$routeToken->getName()])) {
+                throw RouteException::paramNameNotAvailable($routeToken->getName());
+            }
+
+            $this->routeTokens[$routeToken->getName()] = $routeToken;
+        }
     }
 
     /**
@@ -101,7 +107,7 @@ class PatternCompiler
             $optional = str_ends_with($segment, '?');
             $token = $optional ? substr($segment, 0, -1) : $segment;
 
-            $segmentParam = isset($this->tokenValues[$token])
+            $segmentParam = isset($this->routeTokens[$token])
                 ? $this->getTokenParam($token, $optional, $index, $lastIndex)
                 : $this->getSegmentParam($segment, $index, $lastIndex);
 
@@ -197,7 +203,7 @@ class PatternCompiler
         $name = static::TOKEN_GROUP_PREFIX . substr($token, 1);
 
         // match() strips one level of backslashes, so the quoted values are escaped once more
-        $values = array_map(fn (string $value): string => addslashes(preg_quote($value)), $this->tokenValues[$token]);
+        $values = array_map(fn (string $value): string => addslashes(preg_quote($value)), $this->routeTokens[$token]->getSupported());
 
         $pattern = '(?<' . $name . '>' . ($values === [] ? '(?!)' : implode('|', $values)) . ')';
 

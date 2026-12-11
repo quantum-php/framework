@@ -50,11 +50,11 @@ final class RouteBuilder
     private ?array $lastGroupRoutes = null;
 
     /**
-     * @param array<string, list<string>> $tokenValues values each route token matches, keyed by the token as written: ['@lang' => ['en', 'es']]
+     * @throws RouteException
      */
-    public function __construct(array $tokenValues = [])
+    public function __construct(RouteToken ...$routeTokens)
     {
-        $this->patternCompiler = new PatternCompiler($tokenValues);
+        $this->patternCompiler = new PatternCompiler(...$routeTokens);
 
         $this->collection = new RouteCollection();
     }

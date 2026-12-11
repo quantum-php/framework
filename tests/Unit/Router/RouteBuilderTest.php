@@ -7,6 +7,7 @@ use Quantum\Router\RouteCollection;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Router\PatternCompiler;
 use Quantum\Router\RouteBuilder;
+use Quantum\Router\RouteToken;
 use ReflectionClass;
 
 class RouteBuilderTest extends AppTestCase
@@ -28,7 +29,7 @@ class RouteBuilderTest extends AppTestCase
 
     public function testRouteBuilderCompilesTokensWithTheGivenValues(): void
     {
-        $builder = new RouteBuilder(['@lang' => ['en', 'es']]);
+        $builder = new RouteBuilder(new RouteToken('@lang', ['en', 'es']));
 
         $routes = $builder->build([
             'Web' => function (RouteBuilder $route): void {
