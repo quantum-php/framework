@@ -102,13 +102,14 @@ class PatternCompiler
         $params = [];
 
         $lastIndex = array_key_last($segments);
+        $afterOptionalToken = false;
 
         foreach ($segments as $index => $segment) {
             $optional = str_ends_with($segment, '?');
             $token = $optional ? substr($segment, 0, -1) : $segment;
 
             $segmentParam = isset($this->routeTokens[$token])
-                ? $this->getTokenParam($token, $optional, $index, $lastIndex)
+                ? $this->getTokenParam($token, $optional, $index, $lastIndex, $afterOptionalToken)
                 : $this->getSegmentParam($segment, $index, $lastIndex);
 
             if ($segmentParam !== []) {
@@ -116,12 +117,10 @@ class PatternCompiler
 
                 $params[] = $segmentParam;
 
-                $pattern = $this->normalizePattern(
-                    $pattern,
-                    $segmentParam,
-                    $index,
-                    $lastIndex
-                );
+                // an optional token before the last segment already ends with the slash, so the last segment adds none
+                $pattern = $index === $lastIndex && $afterOptionalToken
+                    ? $pattern . $this->withoutLeadingSeparator($segmentParam['pattern'])
+                    : $this->normalizePattern($pattern, $segmentParam, $index, $lastIndex);
             } else {
                 if ($index === $lastIndex) {
                     $pattern .= $segment . '(\/)?';
@@ -129,6 +128,8 @@ class PatternCompiler
                     $pattern .= $segment . '(\/)';
                 }
             }
+
+            $afterOptionalToken = $optional && isset($segmentParam['token']);
         }
 
         $paramNames = array_column(array_filter($params, fn (array $param): bool => !isset($param['token'])), 'name');
@@ -198,7 +199,7 @@ class PatternCompiler
      * Build the definition of a route token segment such as `@lang` or `@lang?`: it matches only the token's values.
      * @return array{name: string, pattern: string, token: string}
      */
-    protected function getTokenParam(string $token, bool $optional, int $index, int $lastIndex): array
+    protected function getTokenParam(string $token, bool $optional, int $index, int $lastIndex, bool $afterOptionalToken = false): array
     {
         $name = static::TOKEN_GROUP_PREFIX . substr($token, 1);
 
@@ -207,8 +208,11 @@ class PatternCompiler
 
         $pattern = '(?<' . $name . '>' . ($values === [] ? '(?!)' : implode('|', $values)) . ')';
 
-        if ($optional) {
-            $pattern = $index === $lastIndex ? '(?:(\/)' . $pattern . '|(\/))?' : '(?:' . $pattern . '(\/))?';
+        if ($index === $lastIndex && $afterOptionalToken) {
+            $pattern = $optional ? $pattern . '?' : $pattern;
+        } elseif ($optional) {
+            // a value is followed by a slash or ends the URL, so `/en` and `/en/7` match but `/en7` does not
+            $pattern = $index === $lastIndex ? '(?:(\/)' . $pattern . '|(\/))?' : '(?:' . $pattern . '(\/|$))?';
         } else {
             $pattern = $index === $lastIndex ? '(\/)' . $pattern : $pattern . '(\/)';
         }
@@ -305,6 +309,20 @@ class PatternCompiler
                 throw RouteException::paramNameNotAvailable($param['token'] ?? $name);
             }
         }
+    }
+
+    /**
+     * Remove the slash a last segment pattern starts with, `(\/)` or `(\/)?`.
+     */
+    protected function withoutLeadingSeparator(string $segmentPattern): string
+    {
+        foreach (['(\/)?', '(\/)'] as $separator) {
+            if (str_starts_with($segmentPattern, $separator)) {
+                return substr($segmentPattern, strlen($separator));
+            }
+        }
+
+        return $segmentPattern;
     }
 
     /**
