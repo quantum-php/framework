@@ -47,9 +47,9 @@ trait Internal
 
         $server->set('REQUEST_METHOD', strtoupper($method));
 
-        $path = isset($parsed['path']) ? ltrim($parsed['path'], '/') : '/';
+        $path = '/' . ltrim($parsed['path'] ?? '', '/');
 
-        $server->set('REQUEST_URI', $path);
+        $server->set('REQUEST_URI', isset($parsed['query']) ? $path . '?' . $parsed['query'] : $path);
 
         if (isset($parsed['scheme'])) {
             $server->set('REQUEST_SCHEME', $parsed['scheme']);

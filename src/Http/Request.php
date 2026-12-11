@@ -202,11 +202,11 @@ class Request
      */
     public function getCurrentUrl(): string
     {
-        $uri = $this->getUri();
+        $path = explode('?', $this->getUri() ?? '', 2)[0];
         $query = $this->getQuery();
         $queryPart = $query ? '?' . $query : '';
 
-        return $this->getHostPrefix() . '/' . $uri . $queryPart;
+        return $this->getHostPrefix() . '/' . ltrim($path, '/') . $queryPart;
     }
 
     /**

@@ -145,7 +145,7 @@ class RouteHelpersTest extends AppTestCase
 
         $this->assertSame('POST', route_method());
 
-        $this->assertSame('api/test', route_uri());
+        $this->assertSame('/api/test', route_uri());
     }
 
     public function testFindRouteByNameDependsOnCollectionState(): void
