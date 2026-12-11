@@ -455,6 +455,16 @@ class PatternCompilerTest extends AppTestCase
         $this->assertFalse($this->compiler->match($this->route, '/v1en/7'));
     }
 
+    public function testPatternCompilerMatchesTheLongestTokenName(): void
+    {
+        $name = str_repeat('a', 25);
+
+        $this->route = $this->compileRoute(new Route(['GET'], '@' . $name . '/posts', 'Ctrl', 'act'), new RouteToken('@' . $name, ['en']));
+
+        $this->assertTrue($this->compiler->match($this->route, '/en/posts'));
+        $this->assertSame([$name => 'en'], $this->compiler->getTokens());
+    }
+
     public function testPatternCompilerTokensResetAfterFailedMatch(): void
     {
         $this->route = $this->compileRoute(new Route(['GET'], '@lang/posts', 'Ctrl', 'act'), new RouteToken('@lang', ['en']));

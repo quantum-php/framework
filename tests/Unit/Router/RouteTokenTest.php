@@ -17,6 +17,13 @@ class RouteTokenTest extends AppTestCase
         $this->assertSame(['en', 'es'], $token->getSupported());
     }
 
+    public function testRouteTokenAllowsANameOf25Letters(): void
+    {
+        $name = '@' . str_repeat('a', 25);
+
+        $this->assertSame($name, (new RouteToken($name, ['en']))->getName());
+    }
+
     public function testRouteTokenAllowsAnEmptySupportedList(): void
     {
         $this->assertSame([], (new RouteToken('@lang', []))->getSupported());
@@ -26,7 +33,7 @@ class RouteTokenTest extends AppTestCase
     public function testRouteTokenNameMustBeAtSignAndLetters(string $name): void
     {
         $this->expectException(RouteException::class);
-        $this->expectExceptionMessage('Route token name `' . $name . '` must be `@` followed by letters');
+        $this->expectExceptionMessage('Route token name `' . $name . '` must be `@` followed by 1 to 25 letters');
 
         new RouteToken($name, ['en']);
     }
@@ -42,6 +49,8 @@ class RouteTokenTest extends AppTestCase
             'only at sign' => ['@'],
             'digit' => ['@v1'],
             'empty' => [''],
+            'final newline' => ["@lang\n"],
+            'longer than 25 letters' => ['@' . str_repeat('a', 26)],
         ];
     }
 

@@ -19,7 +19,8 @@ use Quantum\Router\Exceptions\RouteException;
  */
 final readonly class RouteToken
 {
-    private const VALID_NAME_PATTERN = '/^@[a-zA-Z]+$/';
+    // \z rejects a final newline; 25 letters keep the regex group name within PCRE's 32 characters
+    private const VALID_NAME_PATTERN = '/^@[a-zA-Z]{1,25}\z/';
 
     private string $name;
 

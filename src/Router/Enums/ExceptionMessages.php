@@ -54,7 +54,7 @@ final class ExceptionMessages extends BaseExceptionMessages
 
     public const ROUTE_NOT_COMPILED = 'Route `{%1}` is not compiled';
 
-    public const INVALID_ROUTE_TOKEN_NAME = 'Route token name `{%1}` must be `@` followed by letters';
+    public const INVALID_ROUTE_TOKEN_NAME = 'Route token name `{%1}` must be `@` followed by 1 to 25 letters';
 
     public const INVALID_ROUTE_TOKEN_SUPPORTED = 'Route token `{%1}` supported values must be non-empty strings without `/`';
 }
