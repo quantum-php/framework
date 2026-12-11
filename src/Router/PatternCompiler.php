@@ -206,13 +206,14 @@ class PatternCompiler
         // match() strips one level of backslashes, so the quoted values are escaped once more
         $values = array_map(fn (string $value): string => addslashes(preg_quote($value)), $this->routeTokens[$token]->getSupported());
 
-        $pattern = '(?<' . $name . '>' . ($values === [] ? '(?!)' : implode('|', $values)) . ')';
+        // a value is always a whole URL segment: it starts after a slash or at the start of the URL and ends at a slash
+        // or the end of the URL, so `/en/7` matches but `/en7` and `/abcen` do not
+        $pattern = '(?<=^|\/)(?<' . $name . '>' . ($values === [] ? '(?!)' : implode('|', $values)) . ')(?=\/|$)';
 
-        if ($optional) {
-            // a value ends at a slash or the end of the URL, so `/en/7` matches but `/en7` does not
-            $pattern = $index === $lastIndex ? '(?:(\/)' . $pattern . '|(\/))?' : $pattern . '(?=\/|$)';
-        } else {
+        if (!$optional) {
             $pattern = $index === $lastIndex ? '(\/)' . $pattern : $pattern . '(\/)';
+        } elseif ($index === $lastIndex) {
+            $pattern = '(?:(\/)' . $pattern . '|(\/))?';
         }
 
         return [

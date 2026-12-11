@@ -525,6 +525,30 @@ class PatternCompilerTest extends AppTestCase
         $this->assertFalse($this->compiler->match($this->route, '/blog/env1'));
     }
 
+    public function testPatternCompilerRequiredTokenValueIsAWholeSegment(): void
+    {
+        $lang = new RouteToken('@lang', ['en']);
+
+        $this->route = $this->compileRoute(new Route(['GET'], '@lang/[id=:num]?', 'Ctrl', 'act'), $lang);
+
+        $this->assertTrue($this->compiler->match($this->route, '/en'));
+        $this->assertTrue($this->compiler->match($this->route, '/en/7'));
+        $this->assertSame(['lang' => 'en'], $this->compiler->getTokens());
+        $this->assertSame(['id' => '7'], $this->compiler->getParams());
+        $this->assertFalse($this->compiler->match($this->route, '/en7'));
+
+        $this->route = $this->compileRoute(new Route(['GET'], '[slug=:alpha]?/@lang/posts', 'Ctrl', 'act'), $lang);
+
+        $this->assertTrue($this->compiler->match($this->route, '/abc/en/posts'));
+        $this->assertTrue($this->compiler->match($this->route, '/en/posts'));
+        $this->assertFalse($this->compiler->match($this->route, '/abcen/posts'));
+
+        $this->route = $this->compileRoute(new Route(['GET'], '[slug=:alpha]?/@lang', 'Ctrl', 'act'), $lang);
+
+        $this->assertTrue($this->compiler->match($this->route, '/abc/en'));
+        $this->assertFalse($this->compiler->match($this->route, '/abcen'));
+    }
+
     public function testPatternCompilerMatchesTheLongestTokenName(): void
     {
         $name = str_repeat('a', 25);
