@@ -51,4 +51,27 @@ class HttpRequestRouteTest extends AppTestCase
         request()->setMatchedRoute(null);
         $this->assertNull(request()->getMatchedRoute());
     }
+
+    public function testGetRouteTokensFromMatchedRoute(): void
+    {
+        $route = new Route(['GET'], '@lang?/post/[uuid=:any]', 'TestController', 'tests');
+
+        request()->setMatchedRoute(new MatchedRoute($route, ['uuid' => 'abc'], ['lang' => 'en']));
+
+        $this->assertSame(['lang' => 'en'], request()->getRouteTokens());
+        $this->assertSame('en', request()->getRouteToken('lang'));
+        $this->assertNull(request()->getRouteToken('version'));
+        $this->assertSame(['uuid' => 'abc'], request()->getRouteParams());
+
+        request()->setMatchedRoute(new MatchedRoute($route, ['uuid' => 'abc'], ['lang' => null]));
+
+        $this->assertSame(['lang' => null], request()->getRouteTokens());
+        $this->assertNull(request()->getRouteToken('lang'));
+    }
+
+    public function testGetRouteTokensWithoutMatchedRoute(): void
+    {
+        $this->assertSame([], request()->getRouteTokens());
+        $this->assertNull(request()->getRouteToken('lang'));
+    }
 }

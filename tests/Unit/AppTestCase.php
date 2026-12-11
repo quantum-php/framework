@@ -9,6 +9,7 @@ use Quantum\Router\MatchedRoute;
 use Quantum\Tracer\ErrorHandler;
 use Quantum\Storage\FileSystem;
 use PHPUnit\Framework\TestCase;
+use Quantum\Router\RouteToken;
 use Quantum\Debugger\Debugger;
 use Quantum\App\Enums\AppType;
 use Quantum\Di\DiContainer;
@@ -182,9 +183,9 @@ abstract class AppTestCase extends TestCase
         request()->setMatchedRoute($matchedRoute);
     }
 
-    protected function compileRoute(Route $route): Route
+    protected function compileRoute(Route $route, RouteToken ...$tokens): Route
     {
-        [$pattern, $paramNames] = (new PatternCompiler())->compile($route);
+        [$pattern, $paramNames] = (new PatternCompiler(...$tokens))->compile($route);
 
         return $route->setCompiled($pattern, $paramNames);
     }

@@ -104,6 +104,27 @@ function route_param(string $name)
 }
 
 /**
+ * Gets current route token values, such as ['lang' => 'en']
+ * @return array<string, string|null>
+ * @throws DiException|ReflectionException
+ */
+function route_tokens(): array
+{
+    return request()->getRouteTokens();
+}
+
+/**
+ * Gets route token value by name, such as 'lang'
+ * @param string $name
+ * @return string|null
+ * @throws DiException|ReflectionException
+ */
+function route_token(string $name): ?string
+{
+    return request()->getRouteToken($name);
+}
+
+/**
  * Gets current route method
  * @return string
  * @throws DiException|ReflectionException
