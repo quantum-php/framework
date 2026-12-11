@@ -6,6 +6,7 @@ use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Router\RouteCollection;
 use Quantum\Router\MatchedRoute;
 use Quantum\Router\RouteFinder;
+use Quantum\Router\RouteToken;
 use Quantum\Router\Route;
 
 class RouteFinderTest extends AppTestCase
@@ -165,5 +166,25 @@ class RouteFinderTest extends AppTestCase
 
         $this->assertSame($post, $result->getRoute());
         $this->assertSame(['_segment0' => 'en', 'uuid' => 'abc-123'], $result->getParams());
+    }
+
+    public function testRouteFinderFindPassesTokensApartFromParams(): void
+    {
+        $this->collection->add($this->compileRoute(new Route(['GET'], '@lang?/post/[uuid=:any]', 'Ctrl', 'act'), new RouteToken('@lang', ['en'])));
+
+        $req = request();
+        $req->create('GET', '/en/post/abc');
+
+        $result = $this->finder->find($req);
+
+        $this->assertSame(['uuid' => 'abc'], $result->getParams());
+        $this->assertSame(['lang' => 'en'], $result->getTokens());
+
+        $req->create('GET', '/post/abc');
+
+        $result = $this->finder->find($req);
+
+        $this->assertSame(['uuid' => 'abc'], $result->getParams());
+        $this->assertSame(['lang' => null], $result->getTokens());
     }
 }

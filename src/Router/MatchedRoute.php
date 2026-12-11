@@ -25,12 +25,19 @@ final readonly class MatchedRoute
     private array $params;
 
     /**
-     * @param array<string, mixed> $params
+     * @var array<string, string|null>
      */
-    public function __construct(Route $route, array $params)
+    private array $tokens;
+
+    /**
+     * @param array<string, mixed> $params
+     * @param array<string, string|null> $tokens
+     */
+    public function __construct(Route $route, array $params, array $tokens = [])
     {
         $this->route = $route;
         $this->params = $params;
+        $this->tokens = $tokens;
     }
 
     /**
@@ -48,5 +55,14 @@ final readonly class MatchedRoute
     public function getParams(): array
     {
         return $this->params;
+    }
+
+    /**
+     * Return the route's token values, such as `['lang' => 'en']`, kept apart from the params.
+     * @return array<string, string|null>
+     */
+    public function getTokens(): array
+    {
+        return $this->tokens;
     }
 }
