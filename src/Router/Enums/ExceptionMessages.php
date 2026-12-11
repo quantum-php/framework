@@ -51,4 +51,6 @@ final class ExceptionMessages extends BaseExceptionMessages
     public const ROUTE_PARAM_NAME_IN_USE = 'Route param name `{%1}` already in use';
 
     public const INVALID_ROUTE_PARAM_NAME = 'Route param names can only contain letters';
+
+    public const ROUTE_NOT_COMPILED = 'Route `{%1}` is not compiled';
 }

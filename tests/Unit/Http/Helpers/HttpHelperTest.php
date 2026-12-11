@@ -82,12 +82,12 @@ class HttpHelperTest extends AppTestCase
     {
         config()->set('app.base_url', null);
 
-        $route = new Route(
+        $route = $this->compileRoute(new Route(
             ['GET'],
             '/signin',
             'AdminController',
             'signin'
-        );
+        ));
         $route->module('admin')->prefix('admin');
 
         $routeCollection = new RouteCollection();

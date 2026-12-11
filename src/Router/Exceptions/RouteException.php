@@ -160,4 +160,12 @@ class RouteException extends BaseException
             E_WARNING
         );
     }
+
+    public static function routeNotCompiled(string $pattern): self
+    {
+        return new self(
+            _message(ExceptionMessages::ROUTE_NOT_COMPILED, [$pattern]),
+            E_ERROR
+        );
+    }
 }

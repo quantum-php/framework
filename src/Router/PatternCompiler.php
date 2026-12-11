@@ -41,7 +41,11 @@ class PatternCompiler
      */
     public function match(Route $route, string $uri): bool
     {
-        [$pattern, $paramNames] = $this->compile($route);
+        $pattern = $route->getCompiledPattern();
+
+        if ($pattern === null) {
+            throw RouteException::routeNotCompiled($route->getPattern());
+        }
 
         $requestUri = urldecode(parse_url($uri, PHP_URL_PATH) ?: '');
 
@@ -50,7 +54,7 @@ class PatternCompiler
             return false;
         }
 
-        $this->params = $this->extractParams($matches, $paramNames);
+        $this->params = $this->extractParams($matches, $route->getParamNames());
 
         return true;
     }
