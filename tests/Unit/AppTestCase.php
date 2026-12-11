@@ -4,6 +4,7 @@ namespace Quantum\Tests\Unit;
 
 use Quantum\Storage\Factories\FileSystemFactory;
 use Quantum\App\Factories\AppFactory;
+use Quantum\Router\PatternCompiler;
 use Quantum\Router\MatchedRoute;
 use Quantum\Tracer\ErrorHandler;
 use Quantum\Storage\FileSystem;
@@ -179,5 +180,12 @@ abstract class AppTestCase extends TestCase
 
         $matchedRoute = new MatchedRoute($route, []);
         request()->setMatchedRoute($matchedRoute);
+    }
+
+    protected function compileRoute(Route $route): Route
+    {
+        [$pattern, $paramNames] = (new PatternCompiler())->compile($route);
+
+        return $route->setCompiled($pattern, $paramNames);
     }
 }

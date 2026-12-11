@@ -364,13 +364,13 @@ final class RouteBuilder
             );
         }
 
-        [$compiled, $params] = $this->patternCompiler->compile($route);
+        [$compiled, $paramNames] = $this->patternCompiler->compile($route);
 
         $route
             ->module($this->currentModule)
             ->prefix($this->currentPrefix)
             ->group($this->currentGroupName)
-            ->setCompiledPattern($compiled);
+            ->setCompiled($compiled, $paramNames);
 
         $this->collection->add($route);
         $this->currentRoute = $route;

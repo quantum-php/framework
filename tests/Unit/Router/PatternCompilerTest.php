@@ -20,7 +20,7 @@ class PatternCompilerTest extends AppTestCase
 
     public function testPatternCompilerStaticRouteMatch(): void
     {
-        $this->route = new Route(['GET'], 'users', 'Ctrl', 'act');
+        $this->route = $this->compileRoute(new Route(['GET'], 'users', 'Ctrl', 'act'));
 
         $this->assertTrue($this->compiler->match($this->route, '/users'));
 
@@ -33,7 +33,7 @@ class PatternCompilerTest extends AppTestCase
 
     public function testPatternCompilerNumericParamMatch(): void
     {
-        $this->route = new Route(['GET'], 'users/[id=:num]', 'Ctrl', 'act');
+        $this->route = $this->compileRoute(new Route(['GET'], 'users/[id=:num]', 'Ctrl', 'act'));
 
         $this->assertTrue($this->compiler->match($this->route, '/users/42'));
 
@@ -46,7 +46,7 @@ class PatternCompilerTest extends AppTestCase
 
     public function testPatternCompilerAlphaParamMatch(): void
     {
-        $this->route = new Route(['GET'], 'tag/[name=:alpha]', 'Ctrl', 'act');
+        $this->route = $this->compileRoute(new Route(['GET'], 'tag/[name=:alpha]', 'Ctrl', 'act'));
 
         $this->assertTrue($this->compiler->match($this->route, '/tag/test'));
 
@@ -57,7 +57,7 @@ class PatternCompilerTest extends AppTestCase
 
     public function testPatternCompilerAnyParamMatch(): void
     {
-        $this->route = new Route(['GET'], 'file/[path=:any]', 'Ctrl', 'act');
+        $this->route = $this->compileRoute(new Route(['GET'], 'file/[path=:any]', 'Ctrl', 'act'));
 
         $this->assertTrue($this->compiler->match($this->route, '/file/a-b_c'));
 
@@ -66,7 +66,7 @@ class PatternCompilerTest extends AppTestCase
 
     public function testPatternCompilerOptionalParamAtEnd(): void
     {
-        $this->route = new Route(['GET'], 'post/[id=:num]?', 'Ctrl', 'act');
+        $this->route = $this->compileRoute(new Route(['GET'], 'post/[id=:num]?', 'Ctrl', 'act'));
 
         $this->assertTrue($this->compiler->match($this->route, '/post'));
 
@@ -79,7 +79,7 @@ class PatternCompilerTest extends AppTestCase
 
     public function testPatternCompilerLengthConstraint(): void
     {
-        $this->route = new Route(['GET'], 'code/[id=:num:4]', 'Ctrl', 'act');
+        $this->route = $this->compileRoute(new Route(['GET'], 'code/[id=:num:4]', 'Ctrl', 'act'));
 
         $this->assertTrue($this->compiler->match($this->route, '/code/1234'));
 
@@ -88,14 +88,49 @@ class PatternCompilerTest extends AppTestCase
         $this->assertFalse($this->compiler->match($this->route, '/code/123'));
     }
 
+    public function testPatternCompilerCompileReturnsPatternAndParamNames(): void
+    {
+        $this->route = new Route(['GET'], 'user/[id=:num]/post/[:any]?', 'Ctrl', 'act');
+
+        [$pattern, $paramNames] = $this->compiler->compile($this->route);
+
+        $this->assertSame('(\/)?user(\/)(?<id>[0-9]+)(\/)post(\/)?(?<_segment3>[^\/]*)', $pattern);
+        $this->assertSame(['id', '_segment3'], $paramNames);
+    }
+
+    public function testPatternCompilerMatchUsesStoredCompiledPatternAndParamNames(): void
+    {
+        $this->route = new Route(['GET'], 'users', 'Ctrl', 'act');
+
+        [$pattern, $paramNames] = $this->compiler->compile(new Route(['GET'], 'posts/[id=:num]', 'Ctrl', 'act'));
+
+        $this->route->setCompiled($pattern, $paramNames);
+
+        $this->assertTrue($this->compiler->match($this->route, '/posts/7'));
+
+        $this->assertSame(['id' => '7'], $this->compiler->getParams());
+
+        $this->assertFalse($this->compiler->match($this->route, '/users'));
+    }
+
+    public function testPatternCompilerMatchThrowsForRouteNotCompiled(): void
+    {
+        $this->route = new Route(['GET'], 'users', 'Ctrl', 'act');
+
+        $this->expectException(RouteException::class);
+        $this->expectExceptionMessage('Route `users` is not compiled');
+
+        $this->compiler->match($this->route, '/users');
+    }
+
     public function testPatternCompilerMultipleParams(): void
     {
-        $this->route = new Route(
+        $this->route = $this->compileRoute(new Route(
             ['GET'],
             'user/[id=:num]/post/[slug=:alpha]',
             'Ctrl',
             'act'
-        );
+        ));
 
         $this->assertTrue($this->compiler->match($this->route, '/user/5/post/hello'));
 
@@ -104,12 +139,12 @@ class PatternCompilerTest extends AppTestCase
 
     public function testPatternCompilerOptionalLeadingParam(): void
     {
-        $this->route = new Route(
+        $this->route = $this->compileRoute(new Route(
             ['GET'],
             '[:alpha:2]?/about',
             'Ctrl',
             'act'
-        );
+        ));
 
         $this->assertTrue($this->compiler->match($this->route, '/about'));
 
@@ -139,9 +174,9 @@ class PatternCompilerTest extends AppTestCase
         $this->compiler->compile($this->route);
     }
 
-    public function tesPatternCompilertUrlDecodedInput(): void
+    public function testPatternCompilerUrlDecodedInput(): void
     {
-        $this->route = new Route(['GET'], 'user/[id=:num]', 'Ctrl', 'act');
+        $this->route = $this->compileRoute(new Route(['GET'], 'user/[id=:num]', 'Ctrl', 'act'));
 
         $this->assertTrue(
             $this->compiler->match(
@@ -153,16 +188,25 @@ class PatternCompilerTest extends AppTestCase
         $this->assertSame(['id' => '42'], $this->compiler->getParams());
     }
 
+    public function testPatternCompilerIgnoresQueryStringOfRequestUri(): void
+    {
+        $this->route = $this->compileRoute(new Route(['GET'], 'users/[id=:num]', 'Ctrl', 'act'));
+
+        $this->assertTrue($this->compiler->match($this->route, '/users/%34%32?page=2'));
+
+        $this->assertSame(['id' => '42'], $this->compiler->getParams());
+    }
+
     public function testPatternCompilerRootPatternMatches(): void
     {
-        $this->route = new Route(['GET'], '/', 'Ctrl', 'act');
+        $this->route = $this->compileRoute(new Route(['GET'], '/', 'Ctrl', 'act'));
 
         $this->assertTrue($this->compiler->match($this->route, '/'));
     }
 
     public function testPatternCompilerParamsResetAfterFailedMatch(): void
     {
-        $this->route = new Route(['GET'], 'users/[id=:num]', 'Ctrl', 'act');
+        $this->route = $this->compileRoute(new Route(['GET'], 'users/[id=:num]', 'Ctrl', 'act'));
 
         $this->compiler->match($this->route, '/users/42');
         $this->assertSame(['id' => '42'], $this->compiler->getParams());

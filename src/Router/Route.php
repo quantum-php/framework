@@ -75,6 +75,11 @@ final class Route
     protected ?string $compiledPattern = null;
 
     /**
+     * @var list<string>
+     */
+    protected array $paramNames = [];
+
+    /**
      * @param array<string> $methods
      * @param string $pattern
      * @param string|null $controller
@@ -175,12 +180,14 @@ final class Route
     }
 
     /**
-     * Store compiled regex pattern for this route.
+     * Store compiled regex pattern and param names for this route.
+     * @param list<string> $paramNames
      * @return $this
      */
-    public function setCompiledPattern(string $pattern): self
+    public function setCompiled(string $pattern, array $paramNames): self
     {
         $this->compiledPattern = $pattern;
+        $this->paramNames = $paramNames;
         return $this;
     }
 
@@ -191,6 +198,15 @@ final class Route
     public function getCompiledPattern(): ?string
     {
         return $this->compiledPattern;
+    }
+
+    /**
+     * Return param names of the compiled pattern.
+     * @return list<string>
+     */
+    public function getParamNames(): array
+    {
+        return $this->paramNames;
     }
 
     /**
