@@ -132,6 +132,45 @@ class ArrayPaginatorTest extends AppTestCase
         $this->assertEquals('http://localhost/en/posts?q=php&per_page=2&page=2', $paginator->nextPageLink(true));
     }
 
+    public function testArrayPaginatorLinksKeepSeveralQueryParams(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?q=php&x=1&page=1');
+
+        $this->assertEquals('/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        $this->assertEquals('http://localhost/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink(true));
+
+        request()->create('GET', 'http://localhost/en/posts?q=php&x=1&per_page=2&page=1');
+
+        $this->assertEquals('/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/en/posts?q=php&page=1&x=1');
+
+        $this->assertEquals('/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testArrayPaginatorLinksWhenPageIsTheFirstQueryParam(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?page=1&q=php&x=1');
+
+        $this->assertEquals('/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/en/posts?per_page=2&page=1&q=php');
+
+        $this->assertEquals('/en/posts?q=php&per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testArrayPaginatorLinksWithoutOtherQueryParams(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts');
+
+        $this->assertEquals('/en/posts?per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/en/posts?per_page=2&page=1');
+
+        $this->assertEquals('/en/posts?per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
     public function testArrayPaginatorLastPageLink(): void
     {
         $this->assertEquals('?per_page=2&page=3', $this->paginator->lastPageLink());

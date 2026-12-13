@@ -209,8 +209,12 @@ trait PaginatorTrait
 
     protected function getUri(bool $withBaseUrl = false): string
     {
-        $routeUrl = preg_replace('/([?&](page|per_page)=\d+)/', '', request()->getUri() ?? '');
-        $routeUrl = preg_replace('/&/', '?', $routeUrl ?? '', 1);
+        $routeUrl = preg_replace('/([?&](page|per_page)=\d+)/', '', request()->getUri() ?? '') ?? '';
+
+        if (!str_contains($routeUrl, '?')) {
+            $routeUrl = preg_replace('/&/', '?', $routeUrl, 1);
+        }
+
         $url = $routeUrl;
 
         if ($withBaseUrl) {
