@@ -211,11 +211,14 @@ trait PaginatorTrait
     {
         [$path, $query] = array_pad(explode('?', request()->getUri() ?? '', 2), 2, '');
 
-        $query = ltrim(preg_replace('/(^|&)(page|per_page)=[^&]*/', '', $query) ?? '', '&');
+        $params = array_filter(
+            explode('&', $query),
+            fn (string $param): bool => !in_array(explode('=', $param, 2)[0], ['', Pagination::PAGE->value, Pagination::PER_PAGE->value], true)
+        );
 
         $url = $withBaseUrl ? $this->baseUrl . $path : $path;
 
-        return $url . '?' . ($query === '' ? '' : $query . '&');
+        return $url . '?' . implode('&', [...$params, '']);
     }
 
     protected function getPageLink(?int $pageNumber, bool $withBaseUrl = false): ?string

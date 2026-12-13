@@ -222,6 +222,28 @@ class ModelPaginatorTest extends PaginatorTestCase
         $this->assertEquals('/en/posts?homepage=3&page_size=5&tags[]=a%26b&per_page=2&page=2', $this->paginator->nextPageLink());
     }
 
+    public function testModelPaginatorLinksReplaceAPageWithoutAValue(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?page&x=1&per_page');
+
+        $this->assertEquals('/en/posts?x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testModelPaginatorLinksDropEmptyQueryParams(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?q=php&&page=1&x=1');
+
+        $this->assertEquals('/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/en/posts?q=php&page=1&');
+
+        $this->assertEquals('/en/posts?q=php&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/en/posts?&');
+
+        $this->assertEquals('/en/posts?per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
     public function testModelPaginatorLastPageLink(): void
     {
         $this->assertEquals('?per_page=2&page=3', $this->paginator->lastPageLink());
