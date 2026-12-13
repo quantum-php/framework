@@ -18,11 +18,38 @@ class EnvironmentTest extends AppTestCase
 {
     private Environment $env;
 
+    private string|false $appEnv;
+
+    private ?string $serverAppEnv;
+
     public function setUp(): void
     {
         parent::setUp();
 
         $this->env = environment();
+
+        $this->appEnv = getenv('APP_ENV');
+        $this->serverAppEnv = $_SERVER['APP_ENV'] ?? null;
+
+        putenv('APP_ENV');
+        unset($_SERVER['APP_ENV']);
+    }
+
+    public function tearDown(): void
+    {
+        if ($this->appEnv === false) {
+            putenv('APP_ENV');
+        } else {
+            putenv('APP_ENV=' . $this->appEnv);
+        }
+
+        if ($this->serverAppEnv === null) {
+            unset($_SERVER['APP_ENV']);
+        } else {
+            $_SERVER['APP_ENV'] = $this->serverAppEnv;
+        }
+
+        parent::tearDown();
     }
 
     public function testEnvironmentImplementsEnvironmentInterface(): void
@@ -56,28 +83,315 @@ class EnvironmentTest extends AppTestCase
         $this->assertEquals('testing', $this->env->getAppEnv());
     }
 
-    public function testLoadReportsMissingBootstrapConfig(): void
+    public function testLoadUsesProductionWithoutEnvConfig(): void
     {
         $context = App::getContext();
+        $baseDir = PROJECT_ROOT . DS . 'env-without-config';
 
         try {
-            App::setContext(new AppContext(PROJECT_ROOT . DS . 'cron-command-tests-empty', $context->getContainer(), $context->getType()));
+            $this->fs->makeDirectory($baseDir);
+            $this->createFile($baseDir . DS . '.env', 'APP_KEY=production-key' . PHP_EOL);
 
-            $this->expectException(EnvException::class);
-            $this->expectExceptionMessage('shared' . DS . 'config' . DS . 'env.php');
+            App::setContext(new AppContext($baseDir, $context->getContainer(), $context->getType()));
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('production', $environment->getAppEnv());
+        } finally {
+            App::setContext($context);
+
+            $this->removeFile($baseDir . DS . '.env');
+            $this->fs->removeDirectory($baseDir);
+        }
+    }
+
+    public function testLoadUsesAppEnvWithoutEnvConfig(): void
+    {
+        $context = App::getContext();
+        $baseDir = PROJECT_ROOT . DS . 'env-without-config';
+
+        putenv('APP_ENV=staging');
+
+        try {
+            $this->fs->makeDirectory($baseDir);
+            $this->createFile($baseDir . DS . '.env.staging', 'APP_KEY=staging-key' . PHP_EOL);
+
+            App::setContext(new AppContext($baseDir, $context->getContainer(), $context->getType()));
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('staging', $environment->getAppEnv());
+        } finally {
+            App::setContext($context);
+
+            $this->removeFile($baseDir . DS . '.env.staging');
+            $this->fs->removeDirectory($baseDir);
+        }
+    }
+
+    public function testLoadUsesEnvConfigWithoutAppEnv(): void
+    {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => 'testing'];\n");
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('testing', $environment->getAppEnv());
+        } finally {
+            $this->removeFile($envConfig);
+        }
+    }
+
+    public function testLoadIgnoresEmptyAppEnv(): void
+    {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        putenv('APP_ENV=');
+        $_SERVER['APP_ENV'] = '';
+
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => 'testing'];\n");
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('testing', $environment->getAppEnv());
+        } finally {
+            $this->removeFile($envConfig);
+        }
+    }
+
+    public function testLoadPrefersAppEnvOverEnvConfig(): void
+    {
+        putenv('APP_ENV=staging');
+
+        try {
+            $this->createFile(PROJECT_ROOT . DS . '.env.staging', 'APP_KEY=staging-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('staging', $environment->getAppEnv());
+            $this->assertSame('staging-key', $environment->getValue('APP_KEY'));
+        } finally {
+            $this->removeFile(PROJECT_ROOT . DS . '.env.staging');
+        }
+    }
+
+    public function testLoadReadsAppEnvFromServer(): void
+    {
+        $_SERVER['APP_ENV'] = 'staging';
+
+        try {
+            $this->createFile(PROJECT_ROOT . DS . '.env.staging', 'APP_KEY=staging-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('staging', $environment->getAppEnv());
+        } finally {
+            $this->removeFile(PROJECT_ROOT . DS . '.env.staging');
+        }
+    }
+
+    public function testLoadPrefersAppEnvOverServer(): void
+    {
+        putenv('APP_ENV=staging');
+        $_SERVER['APP_ENV'] = 'local';
+
+        try {
+            $this->createFile(PROJECT_ROOT . DS . '.env.staging', 'APP_KEY=staging-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('staging', $environment->getAppEnv());
+        } finally {
+            $this->removeFile(PROJECT_ROOT . DS . '.env.staging');
+        }
+    }
+
+    public function testLoadPrefersSetAppEnvOverAppEnv(): void
+    {
+        putenv('APP_ENV=staging');
+
+        try {
+            $this->createFile(PROJECT_ROOT . DS . '.env.local', 'APP_KEY=local-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->setAppEnv('local')->load();
+
+            $this->assertSame('local', $environment->getAppEnv());
+        } finally {
+            $this->removeFile(PROJECT_ROOT . DS . '.env.local');
+        }
+    }
+
+    public function testLoadPrefersSetAppEnvProductionOverAppEnv(): void
+    {
+        putenv('APP_ENV=staging');
+
+        try {
+            $this->createFile(PROJECT_ROOT . DS . '.env', 'APP_KEY=production-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->setAppEnv('production')->load();
+
+            $this->assertSame('production', $environment->getAppEnv());
+            $this->assertSame('production-key', $environment->getValue('APP_KEY'));
+        } finally {
+            $this->removeFile(PROJECT_ROOT . DS . '.env');
+        }
+    }
+
+    public function testLoadPrefersSetAppEnvProductionOverEnvConfig(): void
+    {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => 'staging'];\n");
+            $this->createFile(PROJECT_ROOT . DS . '.env', 'APP_KEY=production-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->setAppEnv('production')->load();
+
+            $this->assertSame('production', $environment->getAppEnv());
+            $this->assertSame('production-key', $environment->getValue('APP_KEY'));
+        } finally {
+            $this->removeFile($envConfig);
+            $this->removeFile(PROJECT_ROOT . DS . '.env');
+        }
+    }
+
+    public function testLoadUsesProductionForEmptyEnvConfig(): void
+    {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => ''];\n");
+            $this->createFile(PROJECT_ROOT . DS . '.env', 'APP_KEY=production-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('production', $environment->getAppEnv());
+        } finally {
+            $this->removeFile($envConfig);
+            $this->removeFile(PROJECT_ROOT . DS . '.env');
+        }
+    }
+
+    public function testLoadUsesProductionForEnvConfigThatIsNotText(): void
+    {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => false];\n");
+            $this->createFile(PROJECT_ROOT . DS . '.env', 'APP_KEY=production-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->load();
+
+            $this->assertSame('production', $environment->getAppEnv());
+        } finally {
+            $this->removeFile($envConfig);
+            $this->removeFile(PROJECT_ROOT . DS . '.env');
+        }
+    }
+
+    public function testLoadThrowsForInvalidEnvConfig(): void
+    {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
+
+        $this->expectException(EnvException::class);
+        $this->expectExceptionMessage('The environment name `../staging` is not valid.');
+
+        try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => '../staging'];\n");
 
             (new Environment())->load();
         } finally {
-            App::setContext($context);
+            $this->removeFile($envConfig);
         }
+    }
+
+    public function testEnvironmentIsProductionBeforeLoad(): void
+    {
+        $environment = new Environment();
+
+        $this->assertSame('production', $environment->getAppEnv());
+        $this->assertTrue($environment->isProduction());
+        $this->assertFalse($environment->isTesting());
+    }
+
+    public function testLoadAcceptsAppEnvWithDot(): void
+    {
+        try {
+            $this->createFile(PROJECT_ROOT . DS . '.env.dev.local', 'APP_KEY=dev-key' . PHP_EOL);
+
+            $environment = new Environment();
+            $environment->setAppEnv('dev.local')->load();
+
+            $this->assertSame('dev.local', $environment->getAppEnv());
+        } finally {
+            $this->removeFile(PROJECT_ROOT . DS . '.env.dev.local');
+        }
+    }
+
+    public function testSetAppEnvThrowsWhenLoaded(): void
+    {
+        $this->expectException(EnvException::class);
+        $this->expectExceptionMessage('Environment already loaded');
+
+        $this->env->setAppEnv('local');
+    }
+
+    #[DataProvider('invalidAppEnvProvider')]
+    public function testLoadThrowsForInvalidAppEnv(string $appEnv): void
+    {
+        $this->expectException(EnvException::class);
+        $this->expectExceptionMessage('The environment name `' . $appEnv . '` is not valid.');
+
+        (new Environment())->setAppEnv($appEnv)->load();
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function invalidAppEnvProvider(): array
+    {
+        return [
+            'parent folder' => ['../staging'],
+            'two dots' => ['..'],
+            'slash' => ['config/staging'],
+            'backslash' => ['config\\staging'],
+            'null byte' => ["staging\0"],
+        ];
+    }
+
+    public function testLoadThrowsForInvalidAppEnvVariable(): void
+    {
+        putenv('APP_ENV=../staging');
+
+        $this->expectException(EnvException::class);
+        $this->expectExceptionMessage('The environment name `../staging` is not valid.');
+
+        (new Environment())->load();
     }
 
     public function testLoadIgnoresModuleBootstrapConfig(): void
     {
+        $envConfig = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'env.php';
         $moduleConfig = PROJECT_ROOT . DS . 'modules' . DS . 'Test' . DS . 'config' . DS . 'env.php';
         $this->assertFileDoesNotExist($moduleConfig);
 
         try {
+            $this->createFile($envConfig, "<?php\n\nreturn ['app_env' => 'testing'];\n");
             $this->createFile($moduleConfig, "<?php\n\nreturn ['app_env' => 'staging'];\n");
             $this->testRequest('/');
 
@@ -87,11 +401,14 @@ class EnvironmentTest extends AppTestCase
             $this->assertSame('testing', $environment->getAppEnv());
         } finally {
             $this->removeFile($moduleConfig);
+            $this->removeFile($envConfig);
         }
     }
 
     public function testLoadDoesNotReadBootstrapAgain(): void
     {
+        putenv('APP_ENV=testing');
+
         $environment = new Environment();
         $environment->load();
         $context = App::getContext();

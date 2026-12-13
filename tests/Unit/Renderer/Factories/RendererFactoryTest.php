@@ -72,6 +72,11 @@ class RendererFactoryTest extends AppTestCase
         $this->assertSame($renderer1, $renderer2);
     }
 
+    public function testRendererFactoryTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(RendererFactory::get(RendererType::HTML), RendererFactory::get('html'));
+    }
+
     private function resetRendererFactory(): void
     {
         if (!Di::isRegistered(RendererFactory::class)) {

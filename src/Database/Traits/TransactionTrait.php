@@ -50,6 +50,15 @@ trait TransactionTrait
     }
 
     /**
+     * Tells whether a transaction is open
+     * @throws BaseException|ReflectionException
+     */
+    public static function inTransaction(): bool
+    {
+        return (bool) self::resolveTransaction(__FUNCTION__);
+    }
+
+    /**
      * Resolves the transaction method call
      * @return mixed
      * @throws BaseException|ReflectionException
@@ -81,7 +90,11 @@ trait TransactionTrait
             self::commit();
             return $result;
         } catch (Throwable $e) {
-            self::rollback();
+            // the database may have ended the transaction itself on the error
+            if (self::inTransaction()) {
+                self::rollback();
+            }
+
             throw $e;
         }
     }

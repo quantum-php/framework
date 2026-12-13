@@ -5,6 +5,7 @@ namespace Quantum\Tests\Unit\Console\Commands;
 use Quantum\Storage\Adapters\Local\LocalFileSystemAdapter;
 use Quantum\Storage\Exceptions\FileSystemException;
 use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Console\Command\Command;
 use Quantum\Console\Commands\DebugBarCommand;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Storage\FileSystem;
@@ -65,6 +66,7 @@ class DebugBarCommandTest extends AppTestCase
         $this->tester->execute([]);
 
         $this->assertStringContainsString('The debug bar is already installed', $this->tester->getDisplay());
+        $this->assertSame(Command::FAILURE, $this->tester->getStatusCode());
         $this->assertStringEqualsFile($distPath . DS . 'debugbar.min.js', '/* installed */');
     }
 

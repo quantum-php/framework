@@ -103,6 +103,11 @@ class MailerFactoryTest extends AppTestCase
         $this->assertSame($mailer1, $mailer2);
     }
 
+    public function testMailerFactoryTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(MailerFactory::get(MailerType::SMTP), MailerFactory::get('smtp'));
+    }
+
     public function testMailerFactoryReadsTheSmtpPortGivenAsText(): void
     {
         config()->set('mailer.smtp.port', '587');

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * Quantum PHP Framework
  * An open-source software development framework for PHP
@@ -11,16 +13,16 @@ use Symfony\Component\VarExporter\VarExporter;
 
 /**
  * Compose a message
- * @param string|array<string> $params
+ * @param scalar|array<scalar|null>|null $params
  */
 function _message(string $subject, $params): string
 {
     if (is_array($params)) {
         return preg_replace_callback('/{%\d+}/', function (array $matches) use (&$params): string {
-            return array_shift($params) ?? '';
+            return (string) (array_shift($params) ?? '');
         }, $subject) ?? $subject;
     } else {
-        return preg_replace('/{%\d+}/', $params, $subject) ?? $subject;
+        return preg_replace('/{%\d+}/', (string) $params, $subject) ?? $subject;
     }
 }
 

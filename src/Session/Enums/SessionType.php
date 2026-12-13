@@ -11,17 +11,12 @@ declare(strict_types=1);
 namespace Quantum\Session\Enums;
 
 /**
- * Class SessionType
+ * Enum SessionType
  * @package Quantum\Session
- * @codeCoverageIgnore
  */
-final class SessionType
+enum SessionType: string
 {
-    public const NATIVE = 'native';
+    case NATIVE = 'native';
 
-    public const DATABASE = 'database';
-
-    private function __construct()
-    {
-    }
+    case DATABASE = 'database';
 }

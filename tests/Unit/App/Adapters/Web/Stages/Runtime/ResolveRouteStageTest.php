@@ -67,7 +67,7 @@ class ResolveRouteStageTest extends AppTestCase
         $request->create('GET', '/context/route');
 
         $routes = new RouteCollection();
-        $routes->add(new Route(['GET'], '/context/route', 'TestController', 'contextAction'));
+        $routes->add($this->compileRoute(new Route(['GET'], '/context/route', 'TestController', 'contextAction')));
 
         $container = new DiContainer();
         $container->set(Request::class, $request);
