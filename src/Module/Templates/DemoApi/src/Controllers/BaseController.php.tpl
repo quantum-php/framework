@@ -24,10 +24,5 @@ abstract class BaseController
      * Status success
      */
     const STATUS_SUCCESS = 'success';
-
-    /**
-     * CSRF verification
-     */
-    public bool $csrfVerification = false;
 }
 

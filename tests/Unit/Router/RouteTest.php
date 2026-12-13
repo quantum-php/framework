@@ -112,6 +112,23 @@ class RouteTest extends AppTestCase
         );
     }
 
+    public function testRouteCsrfSettingIsStored(): void
+    {
+        $route = new Route(['POST'], 'reports', 'ReportController', 'storeAction');
+
+        $this->assertNull($route->getCsrf());
+
+        $route->csrf(false);
+
+        $this->assertFalse($route->getCsrf());
+
+        $route->csrf();
+
+        $this->assertTrue($route->getCsrf());
+
+        $this->assertTrue($route->toArray()['csrf']);
+    }
+
     public function testRouteCompiledPatternCanBeStored(): void
     {
         $route = new Route(

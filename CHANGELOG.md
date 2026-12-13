@@ -6,11 +6,20 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+- `csrf(bool $enabled = true)` on routes and route groups: `->csrf(false)` switches CSRF verification off for a route or group, `->csrf()` switches it on, also for a controller that switches it off. The route's setting decides before the controller's `$csrfVerification` (GHSA-m6hv-x52f-vp2m)
+
 ### Changed
 - **BREAKING:** A raw SQL criteria value is written with the new `Database::expression()`, which returns a `Quantum\Database\Expression`, instead of an array with an `fn` key, which is now an ordinary value: `->criteria('started_at', '>=', ['fn' => 'NOW()'])` must become `->criteria('started_at', '>=', db()->expression('NOW()'))`. An expression works in `criteria()` and in an OR group of `criterias()`. Its column must be a plain name, `column` or `table.column`: a column wrapped in SQL, such as `DATE(created_at)`, throws `DatabaseException::invalidColumnName()`, so put the SQL in the expression or write the query with `Database::query()`. The SleekDB adapter has no SQL and throws `DatabaseException::expressionNotSupported()` for an expression (GHSA-7pcj-h7j4-rgpg)
 - **BREAKING:** `crypto_decode($data, CryptorType::ASYMMETRIC)` no longer rebuilds objects: an encrypted object comes back as `__PHP_Incomplete_Class`. Strings, numbers and arrays come back as before. Data for asymmetric encryption should be an array, not an object (GHSA-jvh2-285m-x49m)
 - **BREAKING:** `cookie()->get()` and `cookie()->all()` no longer rebuild objects: an object stored with `cookie()->set()` comes back as `__PHP_Incomplete_Class`. Strings, numbers and arrays come back as before. Store an array in a cookie, not an object. `crypto_decode()` takes a third argument, `$allowObjects` (default `true`); the cookie passes `false` (GHSA-jvh2-285m-x49m)
 - **BREAKING:** `cookie()->set()` signs the encrypted value, and `cookie()->get()` and `cookie()->all()` decrypt only a value whose signature is valid; any other value is returned as the text the browser sent. Cookies set before the upgrade are not signed, so they are no longer decrypted: users signed in with a remember-me cookie sign in once more. Plain cookies, such as ones set by JavaScript, are returned as before (GHSA-f4gr-6786-gmp8)
+- **BREAKING:** A controller that does not declare `$csrfVerification` is checked for a CSRF token again on `POST`, `PUT`, `PATCH` and `DELETE`, as it was before 3.0.0. A controller route that receives such requests without a token, such as an API route or a webhook, must switch it off with `->csrf(false)` on the route or its group; `public bool $csrfVerification = false;` on the controller still works but is deprecated. Forms that send `csrf_token()`, as the `DemoWeb` templates do, need no change (GHSA-m6hv-x52f-vp2m)
+- **BREAKING:** Closure routes are checked for a CSRF token on `POST`, `PUT`, `PATCH` and `DELETE`. A closure route that receives such requests without a token, such as an API route or a webhook, must add `->csrf(false)` (GHSA-m6hv-x52f-vp2m)
+- The `DemoApi` module template switches CSRF verification off with `->csrf(false)` on its route groups, and the `DemoApi` and `DefaultApi` controllers no longer declare `$csrfVerification`. Modules generated before keep the property, which still works until 3.2.0 (GHSA-m6hv-x52f-vp2m)
+
+### Deprecated
+- The controller property `$csrfVerification` is deprecated and is removed in 3.2.0. Use `->csrf(false)` on the route or route group instead of `public bool $csrfVerification = false;` (GHSA-m6hv-x52f-vp2m)
 
 ### Fixed
 - **Security:** A criteria value shaped like `['fn' => '...']` is no longer added to the SQL as written: the Idiorm adapter took any one-element array with an `fn` key as raw SQL, and such an array can come from request input. An array value with an operator other than `IN` or `NOT IN` throws `DatabaseException::arrayValueNotSupported()`, in `criteria()` and in an OR group of `criterias()`; it went into the SQL or failed inside PDO. See the `BREAKING` entry under Changed for the replacement (GHSA-7pcj-h7j4-rgpg)
@@ -20,6 +29,9 @@ The format is based on Keep a Changelog.
 - **Security:** Cookie values never rebuild objects, also when they are encrypted. The encryption has no signature, so an attacker could change an encrypted cookie without the key and make it hold a serialized object (GHSA-jvh2-285m-x49m)
 - **Security:** `crypto_decode()` with asymmetric encryption unserializes without objects. Anyone with the public key can encrypt, so a decrypted value does not prove the app made it, and a serialized object in it was rebuilt and its code ran (GHSA-jvh2-285m-x49m)
 - **Security:** Cookie values are signed with an HMAC-SHA256 derived from `APP_KEY`. They were only encrypted with AES-256-CBC, which does not protect integrity, so a client could change an encrypted cookie to decrypt to another value without the key (GHSA-f4gr-6786-gmp8)
+- **Security:** CSRF verification was off for every controller that did not declare `$csrfVerification = true`: the routing rewrite in 3.0.0 removed the base controller that switched it on by default, so a wrong or missing token was accepted on web forms (GHSA-m6hv-x52f-vp2m)
+- **Security:** Closure routes were never checked for a CSRF token, and there was no way to switch the check on for them (GHSA-m6hv-x52f-vp2m)
+- A CSRF token sent only in the `X-csrf-token` header is accepted, as `request()->getCsrfToken()` reads it; the check failed with "CSRF Token is missing" unless the request also had a `csrf-token` field (GHSA-m6hv-x52f-vp2m)
 
 ## [3.1.2] - 2026-11-19
 
