@@ -132,6 +132,101 @@ class ArrayPaginatorTest extends AppTestCase
         $this->assertEquals('http://localhost/en/posts?q=php&per_page=2&page=2', $paginator->nextPageLink(true));
     }
 
+    public function testArrayPaginatorLinksKeepSeveralQueryParams(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?q=php&x=1&page=1');
+
+        $this->assertEquals('/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        $this->assertEquals('http://localhost/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink(true));
+
+        request()->create('GET', 'http://localhost/en/posts?q=php&x=1&per_page=2&page=1');
+
+        $this->assertEquals('/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/en/posts?q=php&page=1&x=1');
+
+        $this->assertEquals('/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testArrayPaginatorLinksWhenPageIsTheFirstQueryParam(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?page=1&q=php&x=1');
+
+        $this->assertEquals('/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/en/posts?per_page=2&page=1&q=php');
+
+        $this->assertEquals('/en/posts?q=php&per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testArrayPaginatorLinksWithoutOtherQueryParams(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts');
+
+        $this->assertEquals('/en/posts?per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/en/posts?per_page=2&page=1');
+
+        $this->assertEquals('/en/posts?per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testArrayPaginatorLinksKeepAQuestionMarkInAQueryParam(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?page=1&q=why?');
+
+        $this->assertEquals('/en/posts?q=why?&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        $this->assertEquals('http://localhost/en/posts?q=why?&per_page=2&page=2', $this->paginator->nextPageLink(true));
+    }
+
+    public function testArrayPaginatorLinksKeepAnAmpersandInThePath(): void
+    {
+        request()->create('GET', 'http://localhost/a&b?page=1&q=php');
+
+        $this->assertEquals('/a&b?q=php&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/a&b');
+
+        $this->assertEquals('/a&b?per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testArrayPaginatorLinksReplaceAPageThatIsNotANumber(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?q=php&page=1abc&per_page=');
+
+        $this->assertEquals('/en/posts?q=php&per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testArrayPaginatorLinksKeepParamsWithASimilarName(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?homepage=3&page=1&page_size=5&tags[]=a%26b');
+
+        $this->assertEquals('/en/posts?homepage=3&page_size=5&tags[]=a%26b&per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testArrayPaginatorLinksReplaceAPageWithoutAValue(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?page&x=1&per_page');
+
+        $this->assertEquals('/en/posts?x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testArrayPaginatorLinksDropEmptyQueryParams(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?q=php&&page=1&x=1');
+
+        $this->assertEquals('/en/posts?q=php&x=1&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/en/posts?q=php&page=1&');
+
+        $this->assertEquals('/en/posts?q=php&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/en/posts?&');
+
+        $this->assertEquals('/en/posts?per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
     public function testArrayPaginatorLastPageLink(): void
     {
         $this->assertEquals('?per_page=2&page=3', $this->paginator->lastPageLink());
