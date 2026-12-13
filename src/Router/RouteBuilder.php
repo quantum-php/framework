@@ -45,6 +45,11 @@ final class RouteBuilder
     private array $groupMiddlewares = [];
 
     /**
+     * CSRF verification set for the current group before any of its routes; null when not set
+     */
+    private ?bool $groupCsrf = null;
+
+    /**
      * @var Route[]|null
      */
     private ?array $lastGroupRoutes = null;
@@ -174,12 +179,18 @@ final class RouteBuilder
         $this->inGroup = true;
         $this->groupRoutes = [];
         $this->groupMiddlewares = [];
+        $this->groupCsrf = null;
 
         $callback($this);
 
         /** @phpstan-ignore-next-line */
         foreach ($this->groupRoutes as $route) {
             $route->addMiddlewares($this->groupMiddlewares);
+
+            /** @phpstan-ignore-next-line the callback may have set groupCsrf */
+            if ($this->groupCsrf !== null && $route->getCsrf() === null) {
+                $route->csrf($this->groupCsrf);
+            }
         }
 
         $this->lastGroupRoutes = $this->groupRoutes;
@@ -187,6 +198,7 @@ final class RouteBuilder
         $this->inGroup = false;
         $this->groupRoutes = [];
         $this->groupMiddlewares = [];
+        $this->groupCsrf = null;
         $this->currentGroupName = null;
         $this->currentRoute = null;
 
@@ -281,6 +293,43 @@ final class RouteBuilder
         }
 
         throw RouteException::cacheableOutsideRoute();
+    }
+
+    /**
+     * Switch CSRF verification on or off.
+     * After a route it applies to that route only; inside a group before any of its routes,
+     * or after the group, it applies to the group's routes that do not set it themselves.
+     * @return $this
+     * @throws RouteException
+     */
+    public function csrf(bool $enabled = true): self
+    {
+        if ($this->inGroup) {
+            if ($this->currentRoute !== null && in_array($this->currentRoute, $this->groupRoutes, true)) {
+                $this->currentRoute->csrf($enabled);
+            } else {
+                $this->groupCsrf = $enabled;
+            }
+
+            return $this;
+        }
+
+        if ($this->lastGroupRoutes !== null) {
+            foreach ($this->lastGroupRoutes as $route) {
+                if ($route->getCsrf() === null) {
+                    $route->csrf($enabled);
+                }
+            }
+
+            return $this;
+        }
+
+        if ($this->currentRoute !== null) {
+            $this->currentRoute->csrf($enabled);
+            return $this;
+        }
+
+        throw RouteException::csrfOutsideRoute();
     }
 
     /**
