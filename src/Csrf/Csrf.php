@@ -64,16 +64,18 @@ class Csrf
     }
 
     /**
-     * Checks the token
+     * Checks the token, sent as the `csrf-token` field or in the `X-csrf-token` header
      * @throws CsrfException
      */
     public function checkToken(Request $request): bool
     {
-        if (!$request->has(self::TOKEN_KEY)) {
+        $token = $request->getCsrfToken();
+
+        if ($token === null) {
             throw CsrfException::tokenNotFound();
         }
 
-        if ($this->storage->get(self::TOKEN_KEY) !== $request->getCsrfToken()) {
+        if ($this->storage->get(self::TOKEN_KEY) !== $token) {
             throw CsrfException::tokenNotMatched();
         }
 
