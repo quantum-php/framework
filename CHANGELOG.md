@@ -1,3 +1,13 @@
+## [Unreleased]
+
+### Changed
+- **BREAKING:** A raw SQL criteria value is written with the new `Database::expression()`, which returns a `Quantum\Database\Expression`, instead of an array with an `fn` key, which is now an ordinary value: `->criteria('started_at', '>=', ['fn' => 'NOW()'])` must become `->criteria('started_at', '>=', db()->expression('NOW()'))`. An expression works in `criteria()` and in an OR group of `criterias()`. Its column must be a plain name, `column` or `table.column`: a column wrapped in SQL, such as `DATE(created_at)`, throws `DatabaseException::invalidColumnName()`, so put the SQL in the expression or write the query with `Database::query()`. The SleekDB adapter has no SQL and throws `DatabaseException::expressionNotSupported()` for an expression (GHSA-7pcj-h7j4-rgpg)
+
+### Fixed
+- **Security:** A criteria value shaped like `['fn' => '...']` is no longer added to the SQL as written: the Idiorm adapter took any one-element array with an `fn` key as raw SQL, and such an array can come from request input. An array value with an operator other than `IN` or `NOT IN` throws `DatabaseException::arrayValueNotSupported()`, in `criteria()` and in an OR group of `criterias()`; it went into the SQL or failed inside PDO. See the `BREAKING` entry under Changed for the replacement (GHSA-7pcj-h7j4-rgpg)
+- **Security:** The `#=#` criteria operator of the Idiorm adapter accepts only column names on both sides, `column` or `table.column` (letters, digits and `_`), and so does the column of a criteria whose value is an expression. Both were added to the SQL as written, so a value such as `events.country OR 1=1` changed the query. Any other name now throws `DatabaseException::invalidColumnName()`; a name in backticks or with a schema, such as `public.events.country`, is rejected as well (GHSA-7pcj-h7j4-rgpg)
+- **Security:** An OR group passed to `criterias()` on the Idiorm adapter checks each operator and column. The operator must be one of the adapter's supported operators, as for `criteria()`, or `DatabaseException::operatorNotSupported()` is thrown; it was added to the SQL unchecked. The column must be `column` or `table.column`, or `DatabaseException::invalidColumnName()` is thrown; it was put in backticks without escaping. A `table.column` name now works in an OR group: it was quoted as one name, so the database reported a missing column (GHSA-7pcj-h7j4-rgpg)
+
 ## [3.0.3] - 2026-07-10
 
 ### Changed
