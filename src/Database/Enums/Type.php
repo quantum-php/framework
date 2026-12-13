@@ -28,6 +28,21 @@ enum Type: string
     case TINYINT = 'tinyint';
 
     /**
+     * Type small integer
+     */
+    case SMALLINT = 'smallint';
+
+    /**
+     * Type medium integer
+     */
+    case MEDIUMINT = 'mediumint';
+
+    /**
+     * Type big integer
+     */
+    case BIGINT = 'bigint';
+
+    /**
      * Type float
      */
     case FLOAT = 'float';
@@ -58,14 +73,34 @@ enum Type: string
     case VARCHAR = 'varchar';
 
     /**
+     * Type tiny text
+     */
+    case TINYTEXT = 'tinytext';
+
+    /**
      * Type text
      */
     case TEXT = 'text';
 
     /**
+     * Type medium text
+     */
+    case MEDIUMTEXT = 'mediumtext';
+
+    /**
+     * Type long text
+     */
+    case LONGTEXT = 'longtext';
+
+    /**
      * Type binary
      */
     case BINARY = 'binary';
+
+    /**
+     * Type variable binary
+     */
+    case VARBINARY = 'varbinary';
 
     /**
      * Type blob
@@ -88,9 +123,19 @@ enum Type: string
     case DATETIME = 'datetime';
 
     /**
+     * Type time
+     */
+    case TIME = 'time';
+
+    /**
      * Type timestamp
      */
     case TIMESTAMP = 'timestamp';
+
+    /**
+     * Type year
+     */
+    case YEAR = 'year';
 
     /**
      * Type json

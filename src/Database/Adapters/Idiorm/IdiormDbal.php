@@ -306,7 +306,10 @@ class IdiormDbal implements DbalInterface, RelationalInterface
             }
 
             if (!empty($config['charset'])) {
-                $parts[] = 'charset=' . $config['charset'];
+                // PostgreSQL has no charset option: it takes the charset as the client encoding
+                $parts[] = $driver === self::DRIVER_PGSQL
+                    ? "options='--client_encoding=" . $config['charset'] . "'"
+                    : 'charset=' . $config['charset'];
             }
 
             return $driver . ':' . implode(';', $parts);

@@ -11,17 +11,12 @@ declare(strict_types=1);
 namespace Quantum\Paginator\Enums;
 
 /**
- * Class PaginatorType
+ * Enum PaginatorType
  * @package Quantum\Paginator
- * @codeCoverageIgnore
  */
-final class PaginatorType
+enum PaginatorType: string
 {
-    public const ARRAY = 'array';
+    case ARRAY = 'array';
 
-    public const MODEL = 'model';
-
-    private function __construct()
-    {
-    }
+    case MODEL = 'model';
 }

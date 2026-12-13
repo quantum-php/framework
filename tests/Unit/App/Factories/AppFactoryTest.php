@@ -4,7 +4,6 @@ namespace Quantum\Tests\Unit\App\Factories;
 
 use Quantum\App\Adapters\Console\ConsoleAppAdapter;
 use Quantum\App\Adapters\Web\WebAppAdapter;
-use Quantum\App\Exceptions\AppException;
 use Quantum\App\Contracts\AppInterface;
 use Quantum\App\Factories\AppFactory;
 use Quantum\Environment\Environment;
@@ -13,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Quantum\App\Enums\AppType;
 use Quantum\App\App;
 use Quantum\Di\Di;
+use TypeError;
 
 class AppFactoryTest extends TestCase
 {
@@ -62,13 +62,11 @@ class AppFactoryTest extends TestCase
         $this->assertTrue(config()->has('app'));
     }
 
-    public function testAppFactoryInvalidAdapter(): void
+    public function testAppFactoryRejectsTheTypeAsText(): void
     {
-        $this->expectException(AppException::class);
+        $this->expectException(TypeError::class);
 
-        $this->expectExceptionMessage('The adapter `invalid_type` is not supported');
-
-        AppFactory::create('invalid_type', PROJECT_ROOT);
+        AppFactory::create('web', PROJECT_ROOT);
     }
 
     public function testAppFactoryReturnsSameInstance(): void

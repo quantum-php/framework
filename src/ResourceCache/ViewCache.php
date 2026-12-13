@@ -55,7 +55,7 @@ class ViewCache
     public function setup(): void
     {
         if (!config()->has('view_cache')) {
-            config()->import(new Setup('config', 'view_cache'));
+            config()->import(new Setup('config', 'view_cache', defaultFile: __DIR__ . DS . 'config' . DS . 'view_cache.php'));
         }
 
         $this->cacheDir = $this->getCacheDir();

@@ -18,6 +18,7 @@ use Quantum\Di\Exceptions\DiException;
 use Quantum\Tracer\ErrorHandler;
 use Quantum\App\AppContext;
 use ReflectionException;
+use Quantum\App\App;
 use Quantum\Di\Di;
 
 /**
@@ -37,5 +38,10 @@ class SetupErrorHandlerStage implements StageInterface
         }
 
         Di::get(ErrorHandler::class)->setup(LoggerFactory::get());
+
+        // Reported here, after the setup, so the error handler logs it: the environment loads before it
+        if (is_debug_mode() && file_exists(App::getBaseDir() . DS . 'shared' . DS . 'config' . DS . 'env.php')) {
+            trigger_error('shared/config/env.php is deprecated and will be removed in 3.3.0. Set the environment with APP_ENV, or with --env on php qt commands.', E_USER_DEPRECATED);
+        }
     }
 }

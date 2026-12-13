@@ -35,6 +35,22 @@ class EnvException extends BaseException
         );
     }
 
+    public static function environmentAlreadyLoaded(): self
+    {
+        return new self(
+            ExceptionMessages::ENVIRONMENT_ALREADY_LOADED,
+            E_ERROR
+        );
+    }
+
+    public static function invalidEnvironmentName(string $name): self
+    {
+        return new self(
+            _message(ExceptionMessages::INVALID_ENVIRONMENT_NAME, [$name]),
+            E_ERROR
+        );
+    }
+
     public static function invalidValue(string $key, string $value): self
     {
         return new self(

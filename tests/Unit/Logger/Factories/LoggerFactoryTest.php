@@ -163,6 +163,11 @@ class LoggerFactoryTest extends AppTestCase
         $this->assertSame($logger1, $logger2);
     }
 
+    public function testLoggerFactoryTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(LoggerFactory::get(LoggerType::DAILY), LoggerFactory::get('daily'));
+    }
+
     private function resetLoggerFactory(): void
     {
         if (!Di::isRegistered(LoggerFactory::class)) {

@@ -18,6 +18,15 @@ class MiscHelperTest extends AppTestCase
         $this->assertEquals('Hello John, greetings from Jenny', _message('Hello {%1}, greetings from {%2}', ['John', 'Jenny']));
     }
 
+    public function testMessageHelperWritesValuesThatAreNotText(): void
+    {
+        $this->assertSame('Port 5', _message('Port {%1}', 5));
+
+        $this->assertSame('1 of 2.5', _message('{%1} of {%2}', [1, 2.5]));
+
+        $this->assertSame('Enabled: 1', _message('Enabled: {%1}', [true]));
+    }
+
     public function testValidBase64(): void
     {
         $validBase64String = base64_encode('test');

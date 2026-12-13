@@ -73,7 +73,7 @@ class RequestTest extends AppTestCase
             ->name('post.show')
             ->addMiddlewares(['Auth'])
             ->cache(true, 60)
-            ->setCompiledPattern('compiled-pattern');
+            ->setCompiled('compiled-pattern', ['uuid']);
 
         request()->setMatchedRoute(new MatchedRoute($route, ['uuid' => 'abc-123']));
 

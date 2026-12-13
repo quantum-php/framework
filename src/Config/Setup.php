@@ -27,15 +27,19 @@ class Setup
 
     protected string $exceptionMessage;
 
+    protected ?string $defaultFile;
+
     /**
+     * @param string|null $defaultFile the package's default file, used when neither the module nor shared has one
      * @throws DiException|ReflectionException
      */
-    public function __construct(?string $pathPrefix = null, ?string $fileName = null, ?string $module = null, ?string $exceptionMessage = null)
+    public function __construct(?string $pathPrefix = null, ?string $fileName = null, ?string $module = null, ?string $exceptionMessage = null, ?string $defaultFile = null)
     {
         $this->pathPrefix = $pathPrefix;
         $this->fileName = $fileName;
         $this->module = $module ?: request()->getCurrentModule();
         $this->exceptionMessage = $exceptionMessage ?: 'File `' . $pathPrefix . DS . $fileName . '` not found!';
+        $this->defaultFile = $defaultFile;
     }
 
     /**
@@ -104,5 +108,22 @@ class Setup
     public function getExceptionMessage(): string
     {
         return $this->exceptionMessage;
+    }
+
+    /**
+     * Sets the package's default file
+     */
+    public function setDefaultFile(string $defaultFile): Setup
+    {
+        $this->defaultFile = $defaultFile;
+        return $this;
+    }
+
+    /**
+     * Gets the package's default file
+     */
+    public function getDefaultFile(): ?string
+    {
+        return $this->defaultFile;
     }
 }

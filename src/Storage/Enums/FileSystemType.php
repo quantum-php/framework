@@ -11,19 +11,14 @@ declare(strict_types=1);
 namespace Quantum\Storage\Enums;
 
 /**
- * Class FileSystemType
+ * Enum FileSystemType
  * @package Quantum\Storage
- * @codeCoverageIgnore
  */
-final class FileSystemType
+enum FileSystemType: string
 {
-    public const LOCAL = 'local';
+    case LOCAL = 'local';
 
-    public const DROPBOX = 'dropbox';
+    case DROPBOX = 'dropbox';
 
-    public const GDRIVE = 'gdrive';
-
-    private function __construct()
-    {
-    }
+    case GDRIVE = 'gdrive';
 }

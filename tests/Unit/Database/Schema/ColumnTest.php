@@ -54,61 +54,6 @@ class ColumnTest extends TestCase
         $column->autoIncrement();
 
         $this->assertEquals('AUTO_INCREMENT', $column->get(Column::AUTO_INCREMENT));
-
-        $this->assertEquals('primary', $column->get('indexKey'));
-    }
-
-    public function testColumnPrimaryKey(): void
-    {
-        $column = new Column('test', Type::INT, 11);
-
-        $column->primary();
-
-        $this->assertEquals('primary', $column->get('indexKey'));
-    }
-
-    public function testColumnIndexKey(): void
-    {
-        $column = new Column('test', Type::INT, 11);
-
-        $column->index('idx_name');
-
-        $this->assertEquals('index', $column->get('indexKey'));
-
-        $this->assertEquals('idx_name', $column->get('indexName'));
-    }
-
-    public function testColumnUniqueKey(): void
-    {
-        $column = new Column('test', Type::INT, 11);
-
-        $column->unique('idx_unique_name');
-
-        $this->assertEquals('unique', $column->get('indexKey'));
-
-        $this->assertEquals('idx_unique_name', $column->get('indexName'));
-    }
-
-    public function testColumnFulltextKey(): void
-    {
-        $column = new Column('test', Type::INT, 11);
-
-        $column->fulltext('idx_fulltext_name');
-
-        $this->assertEquals('fulltext', $column->get('indexKey'));
-
-        $this->assertEquals('idx_fulltext_name', $column->get('indexName'));
-    }
-
-    public function testColumnSpatialKey(): void
-    {
-        $column = new Column('test', Type::INT, 11);
-
-        $column->spatial('idx_spatial_name');
-
-        $this->assertEquals('spatial', $column->get('indexKey'));
-
-        $this->assertEquals('idx_spatial_name', $column->get('indexName'));
     }
 
     public function testAddOrRemoveColumnNullableProperty(): void

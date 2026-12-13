@@ -11,38 +11,33 @@ declare(strict_types=1);
 namespace Quantum\Environment\Enums;
 
 /**
- * Class Env
+ * Enum Env
  * @package Quantum\Environment
- * @codeCoverageIgnore
  */
-final class Env
+enum Env: string
 {
     /**
      * Production environment - live system used by end users.
      */
-    public const PRODUCTION = 'production';
+    case PRODUCTION = 'production';
 
     /**
      * Staging environment - pre-production environment for final testing.
      */
-    public const STAGING = 'staging';
+    case STAGING = 'staging';
 
     /**
      * Development environment - used by developers for active development.
      */
-    public const DEVELOPMENT = 'development';
+    case DEVELOPMENT = 'development';
 
     /**
      * Testing environment - used for automated tests and quality assurance.
      */
-    public const TESTING = 'testing';
+    case TESTING = 'testing';
 
     /**
      * Local environment - developer's local machine environment.
      */
-    public const LOCAL = 'local';
-
-    private function __construct()
-    {
-    }
+    case LOCAL = 'local';
 }

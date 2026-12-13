@@ -48,6 +48,22 @@ class CsrfHelperFunctionsTest extends AppTestCase
         $this->assertTrue(session()->has(Csrf::TOKEN_KEY));
     }
 
+    public function testCsrfTokenHelperAcceptsAnAppKeyThatIsANumber(): void
+    {
+        $envContent = $this->getPrivateProperty(environment(), 'envContent');
+
+        try {
+            $this->setPrivateProperty(environment(), 'envContent', array_merge($envContent, ['APP_KEY' => 1234567890]));
+
+            $token = csrf_token();
+
+            $this->assertIsString($token);
+            $this->assertNotEmpty($token);
+        } finally {
+            $this->setPrivateProperty(environment(), 'envContent', $envContent);
+        }
+    }
+
     public function testCsrfTokenHelperReturnsSameTokenOnSubsequentCalls(): void
     {
         $token1 = csrf_token();

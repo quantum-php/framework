@@ -176,7 +176,7 @@ class ServeCommand extends CliCommand
 
         $descriptors = $this->serverProcessDescriptors();
 
-        $process = proc_open($cmd, $descriptors, $pipes);
+        $process = proc_open($cmd, $descriptors, $pipes, null, $this->serverProcessEnvironment());
 
         if (!is_resource($process)) {
             throw new RuntimeException('Unable to start PHP development server.');
@@ -196,6 +196,20 @@ class ServeCommand extends CliCommand
             1 => STDOUT,
             2 => STDERR,
         ];
+    }
+
+    /**
+     * Environment variables of the PHP built-in server process: the current ones,
+     * with APP_ENV set to the chosen environment, so the served requests use it too
+     * @return array<string, string>
+     */
+    protected function serverProcessEnvironment(): array
+    {
+        $variables = getenv();
+
+        $variables['APP_ENV'] = environment()->getAppEnv();
+
+        return $variables;
     }
 
     /**
