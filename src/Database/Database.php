@@ -87,6 +87,15 @@ class Database
     }
 
     /**
+     * Makes a raw SQL expression to use as a criteria value, such as db()->expression('NOW()')
+     * The SQL is added to the query as written, so it must never contain user input
+     */
+    public function expression(string $sql): Expression
+    {
+        return new Expression($sql);
+    }
+
+    /**
      * @throws BaseException
      */
     private function getAdapterClass(string $adapter): string
