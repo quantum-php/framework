@@ -205,7 +205,7 @@ class Request
         $uri = '/' . ltrim($this->getUri() ?? '', '/');
         $query = $this->getQuery();
 
-        if ($query && !str_contains($uri, '?')) {
+        if (!in_array($query, [null, ''], true) && !str_contains($uri, '?')) {
             $uri .= '?' . $query;
         }
 

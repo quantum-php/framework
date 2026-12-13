@@ -122,6 +122,23 @@ class HttpRequestUrlTest extends AppTestCase
         $this->assertEquals('http://test.com/en/posts?q=php', $request->getCurrentUrl());
     }
 
+    public function testCurrentUrlKeepsAQueryStringOfZero(): void
+    {
+        $request = request();
+
+        $request->create('GET', 'http://test.com/en/posts?0');
+
+        $this->assertEquals('http://test.com/en/posts?0', $request->getCurrentUrl());
+
+        $request->setUri('/en/posts');
+
+        $this->assertEquals('http://test.com/en/posts?0', $request->getCurrentUrl());
+
+        $request->setQuery('');
+
+        $this->assertEquals('http://test.com/en/posts', $request->getCurrentUrl());
+    }
+
     public function testGetSegments(): void
     {
         $request = request();
