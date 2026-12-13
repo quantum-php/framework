@@ -76,13 +76,13 @@ class ConsoleContextTest extends AppTestCase
 
     public function testConsoleContextDefaultsExitCodeToSuccess(): void
     {
-        $this->assertSame(ExitCode::SUCCESS, $this->consoleContext->getExitCode());
+        $this->assertSame(ExitCode::SUCCESS->value, $this->consoleContext->getExitCode());
     }
 
     public function testConsoleContextStoresExitCode(): void
     {
-        $this->consoleContext->setExitCode(ExitCode::INVALID);
+        $this->consoleContext->setExitCode(ExitCode::INVALID->value);
 
-        $this->assertSame(ExitCode::INVALID, $this->consoleContext->getExitCode());
+        $this->assertSame(ExitCode::INVALID->value, $this->consoleContext->getExitCode());
     }
 }

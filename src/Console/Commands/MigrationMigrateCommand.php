@@ -70,7 +70,13 @@ class MigrationMigrateCommand extends CliCommand
             $migrated = $migrationManager->applyMigrations($direction, $step);
             $this->info($migrated . ' migration' . ($migrated > 1 ? 's were' : ' was') . ' applied');
         } catch (MigrationException $e) {
-            $this->info($e->getMessage());
+            // "Nothing to migrate" is the only notice, every other migration exception is a failure
+            if ($e->getCode() === E_NOTICE) {
+                $this->info($e->getMessage());
+                return;
+            }
+
+            $this->error($e->getMessage());
         }
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * Quantum PHP Framework
  * An open-source software development framework for PHP
@@ -99,6 +101,27 @@ function route_params(): array
 function route_param(string $name)
 {
     return request()->getRouteParam($name);
+}
+
+/**
+ * Gets current route token values, such as ['lang' => 'en']
+ * @return array<string, string|null>
+ * @throws DiException|ReflectionException
+ */
+function route_tokens(): array
+{
+    return request()->getRouteTokens();
+}
+
+/**
+ * Gets route token value by name, such as 'lang'
+ * @param string $name
+ * @return string|null
+ * @throws DiException|ReflectionException
+ */
+function route_token(string $name): ?string
+{
+    return request()->getRouteToken($name);
 }
 
 /**
