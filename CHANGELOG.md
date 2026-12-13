@@ -26,6 +26,7 @@
 - **Security:** CSRF verification was off for every controller that did not declare `$csrfVerification = true`: the routing rewrite in 3.0.0 removed the base controller that switched it on by default, so a wrong or missing token was accepted on web forms (GHSA-m6hv-x52f-vp2m)
 - **Security:** Closure routes were never checked for a CSRF token, and there was no way to switch the check on for them (GHSA-m6hv-x52f-vp2m)
 - A CSRF token sent only in the `X-csrf-token` header is accepted, as `request()->getCsrfToken()` reads it; the check failed with "CSRF Token is missing" unless the request also had a `csrf-token` field (GHSA-m6hv-x52f-vp2m)
+- **Security:** `response()->jsonp()` accepts only a JavaScript function name as the callback, such as `handleData` or `app.handlers.done`, and throws `HttpException::invalidJsonpCallback()` for anything else. The callback was written into the response as given, so a callback taken from the request, such as `?callback=...`, could run any script on the site (GHSA-xj95-vqxx-66qw)
 
 ## [3.0.3] - 2026-07-10
 
