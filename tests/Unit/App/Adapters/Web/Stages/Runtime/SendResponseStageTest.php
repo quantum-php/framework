@@ -51,7 +51,7 @@ class SendResponseStageTest extends AppTestCase
 
         $this->assertTrue(config()->has('cors'));
         $this->assertSame('*', response()->getHeader('Access-Control-Allow-Origin'));
-        $this->assertSame('*', response()->getHeader('Access-Control-Allow-Methods'));
+        $this->assertFalse(response()->hasHeader('Access-Control-Allow-Methods'));
     }
 
     public function testSendResponseStageCleansUpRequestAfterSending(): void
@@ -120,7 +120,7 @@ class SendResponseStageTest extends AppTestCase
         $request->setMatchedRoute(new MatchedRoute(new Route(['GET'], '/context/route', 'TestController', 'tests'), []));
 
         $config = new Config();
-        $config->set('cors', ['X-Context-Cors' => 'yes']);
+        $config->set('cors', ['allowed_origins' => ['*'], 'exposed_headers' => ['X-Context-Cors']]);
 
         $container = new DiContainer();
         $container->set(Request::class, $request);
@@ -133,12 +133,37 @@ class SendResponseStageTest extends AppTestCase
         (new SendResponseStage())->process($webContext);
         ob_end_clean();
 
-        $this->assertSame('yes', response()->getHeader('X-Context-Cors'));
+        $this->assertSame('X-Context-Cors', response()->getHeader('Access-Control-Expose-Headers'));
         $this->assertFalse(config()->has('cors'));
         $this->assertNull($request->getMatchedRoute());
         $this->assertNull($request->getUri());
         $this->assertNotNull(request()->getMatchedRoute());
         $this->assertNotNull(request()->getUri());
+    }
+
+    public function testSendResponseStageAppliesCorsOptionsWithTheRequestOfTheContext(): void
+    {
+        $request = new Request();
+        $request->create('GET', '/context/route');
+        $request->setHeader('Origin', 'https://a.test');
+
+        $config = new Config();
+        $config->set('cors', ['allowed_origins' => ['https://a.test']]);
+
+        $container = new DiContainer();
+        $container->set(Request::class, $request);
+        $container->set(Config::class, $config);
+
+        $webContext = new WebContext(new AppContext(PROJECT_ROOT, $container, AppType::WEB));
+        $webContext->setResponse(response()->html(''));
+
+        ob_start();
+        (new SendResponseStage())->process($webContext);
+        ob_end_clean();
+
+        $this->assertSame('https://a.test', response()->getHeader('Access-Control-Allow-Origin'));
+        $this->assertSame('Origin', response()->getHeader('Vary'));
+        $this->assertFalse(response()->hasHeader('allowed_origins'));
     }
 
     private function prepareMatchedRequest(): void

@@ -4,10 +4,12 @@ namespace Quantum\Tests\Unit;
 
 use Quantum\Storage\Factories\FileSystemFactory;
 use Quantum\App\Factories\AppFactory;
+use Quantum\Router\PatternCompiler;
 use Quantum\Router\MatchedRoute;
 use Quantum\Tracer\ErrorHandler;
 use Quantum\Storage\FileSystem;
 use PHPUnit\Framework\TestCase;
+use Quantum\Router\RouteToken;
 use Quantum\Debugger\Debugger;
 use Quantum\App\Enums\AppType;
 use Quantum\Di\DiContainer;
@@ -97,7 +99,7 @@ abstract class AppTestCase extends TestCase
         return PROJECT_ROOT;
     }
 
-    protected function createContext(string $type = AppType::WEB): AppContext
+    protected function createContext(AppType $type = AppType::WEB): AppContext
     {
         $context = new AppContext($this->appBaseDir(), new DiContainer(), $type);
         App::setContext($context);
@@ -108,7 +110,7 @@ abstract class AppTestCase extends TestCase
     /**
      * Replaces the app context with one of the given type that keeps the current container
      */
-    protected function useAppType(string $type): void
+    protected function useAppType(AppType $type): void
     {
         App::setContext(new AppContext(PROJECT_ROOT, App::getContext()->getContainer(), $type));
     }
@@ -179,5 +181,12 @@ abstract class AppTestCase extends TestCase
 
         $matchedRoute = new MatchedRoute($route, []);
         request()->setMatchedRoute($matchedRoute);
+    }
+
+    protected function compileRoute(Route $route, RouteToken ...$tokens): Route
+    {
+        [$pattern, $paramNames] = (new PatternCompiler(...$tokens))->compile($route);
+
+        return $route->setCompiled($pattern, $paramNames);
     }
 }

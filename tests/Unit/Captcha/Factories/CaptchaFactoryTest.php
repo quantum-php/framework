@@ -66,6 +66,11 @@ class CaptchaFactoryTest extends AppTestCase
         $this->assertSame($captcha1, $captcha2);
     }
 
+    public function testCaptchaFactoryTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(CaptchaFactory::get(CaptchaType::RECAPTCHA), CaptchaFactory::get('recaptcha'));
+    }
+
     public function testCaptchaFactoryKeepsAMissingTypeAsNull(): void
     {
         if (!config()->has('captcha')) {

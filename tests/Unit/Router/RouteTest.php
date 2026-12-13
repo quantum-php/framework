@@ -121,7 +121,7 @@ class RouteTest extends AppTestCase
             'listAction'
         );
 
-        $route->setCompiledPattern('^users$');
+        $route->setCompiled('^users$', []);
 
         $this->assertSame('^users$', $route->getCompiledPattern());
     }
@@ -233,5 +233,23 @@ class RouteTest extends AppTestCase
         $this->expectExceptionMessage('Invalid parameter $interval: must be greater than 0.');
 
         $route->rateLimit(100, 0);
+    }
+
+    public function testRouteParamNamesAreStoredWithCompiledPattern(): void
+    {
+        $route = new Route(
+            ['GET'],
+            'users/[id=:num]',
+            'UserController',
+            'showAction'
+        );
+
+        $this->assertNull($route->getCompiledPattern());
+        $this->assertSame([], $route->getParamNames());
+
+        $route->setCompiled('(\/)?users(\/)(?<id>[0-9]+)', ['id']);
+
+        $this->assertSame('(\/)?users(\/)(?<id>[0-9]+)', $route->getCompiledPattern());
+        $this->assertSame(['id'], $route->getParamNames());
     }
 }

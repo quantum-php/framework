@@ -108,6 +108,21 @@ class SetupTest extends AppTestCase
         $this->assertSame('App config is missing', $setup->getExceptionMessage());
     }
 
+    public function testFifthArgumentIsTheDefaultFile(): void
+    {
+        $setup = new Setup('config', 'cache', defaultFile: '/package/config/cache.php');
+
+        $this->assertSame('/package/config/cache.php', $setup->getDefaultFile());
+        $this->assertNull((new Setup('config', 'cache'))->getDefaultFile());
+    }
+
+    public function testSetGetDefaultFile(): void
+    {
+        $this->setup->setDefaultFile('/package/config/cache.php');
+
+        $this->assertSame('/package/config/cache.php', $this->setup->getDefaultFile());
+    }
+
     public function testHierarchyMethodsAreRemoved(): void
     {
         $this->assertFalse(method_exists(Setup::class, 'setHierarchy'));

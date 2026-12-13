@@ -27,16 +27,16 @@ class PaginatorFactory
      * Supported adapters
      */
     public const ADAPTERS = [
-        PaginatorType::ARRAY => ArrayPaginator::class,
-        PaginatorType::MODEL => ModelPaginator::class,
+        PaginatorType::ARRAY->value => ArrayPaginator::class,
+        PaginatorType::MODEL->value => ModelPaginator::class,
     ];
 
     /**
      * Required parameters for each adapter type.
      */
     public const REQUIRED_PARAMS = [
-        PaginatorType::ARRAY => ['items'],
-        PaginatorType::MODEL => ['model'],
+        PaginatorType::ARRAY->value => ['items'],
+        PaginatorType::MODEL->value => ['model'],
     ];
 
     /**
@@ -53,15 +53,11 @@ class PaginatorFactory
      * @throws BaseException
      * @throws PaginatorException
      */
-    public static function create(string $type, array $params): Paginator
+    public static function create(PaginatorType $type, array $params): Paginator
     {
-        if (!isset(self::ADAPTERS[$type])) {
-            throw PaginatorException::adapterNotSupported($type);
-        }
-
         self::validateRequiredParams($type, $params);
 
-        $adapterClass = self::ADAPTERS[$type];
+        $adapterClass = self::ADAPTERS[$type->value];
 
         $constructorArgs = self::buildConstructorArgs($type, $params);
 
@@ -72,16 +68,15 @@ class PaginatorFactory
 
     /**
      * Validates that all required parameters are present.
-     * @param string $type
      * @param array<string, mixed> $params
      * @throws PaginatorException
      */
-    private static function validateRequiredParams(string $type, array $params): void
+    private static function validateRequiredParams(PaginatorType $type, array $params): void
     {
-        $missing = array_diff(self::REQUIRED_PARAMS[$type], array_keys($params));
+        $missing = array_diff(self::REQUIRED_PARAMS[$type->value], array_keys($params));
 
         if ($missing !== []) {
-            throw PaginatorException::missingRequiredParams($type, $missing[0]);
+            throw PaginatorException::missingRequiredParams($type->value, $missing[0]);
         }
     }
 
@@ -90,13 +85,13 @@ class PaginatorFactory
      * @param array<string, mixed> $params
      * @return array<mixed>
      */
-    private static function buildConstructorArgs(string $type, array $params): array
+    private static function buildConstructorArgs(PaginatorType $type, array $params): array
     {
         $params = array_merge(self::DEFAULT_PARAMS, $params);
 
         $args = [];
 
-        foreach (self::REQUIRED_PARAMS[$type] as $key) {
+        foreach (self::REQUIRED_PARAMS[$type->value] as $key) {
             $args[] = $params[$key];
         }
 

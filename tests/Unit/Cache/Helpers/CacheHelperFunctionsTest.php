@@ -26,6 +26,11 @@ class CacheHelperFunctionsTest extends AppTestCase
         $this->assertInstanceOf(FileAdapter::class, cache(CacheType::FILE)->getAdapter());
     }
 
+    public function testCacheHelperTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(cache(CacheType::FILE), cache('file'));
+    }
+
     public function testCacheHelperGetDatabaseCache(): void
     {
         $this->assertInstanceOf(Cache::class, cache(CacheType::DATABASE));

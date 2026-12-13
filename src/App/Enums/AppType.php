@@ -11,17 +11,12 @@ declare(strict_types=1);
 namespace Quantum\App\Enums;
 
 /**
- * Class AppType
+ * Enum AppType
  * @package Quantum\App
- * @codeCoverageIgnore
  */
-final class AppType
+enum AppType: string
 {
-    public const WEB = 'web';
+    case WEB = 'web';
 
-    public const CONSOLE = 'console';
-
-    private function __construct()
-    {
-    }
+    case CONSOLE = 'console';
 }
