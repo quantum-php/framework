@@ -106,10 +106,16 @@ trait Body
 
     /**
      * Prepares the JSONP response
+     * The callback must be a JavaScript function name, such as `handleData` or `app.handlers.done`
      * @param array<string, mixed>|null $data
+     * @throws HttpException
      */
     public function jsonp(string $callback, ?array $data = null, ?int $code = null): self
     {
+        if (!preg_match('/^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*\z/', $callback)) {
+            throw HttpException::invalidJsonpCallback();
+        }
+
         $this->setContentType(ContentType::JSONP);
 
         $this->callbackFunction = $callback;

