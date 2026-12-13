@@ -3,7 +3,9 @@
 namespace Quantum\Tests\Unit\Database\Adapters\Sleekdb\Statements;
 
 use Quantum\Tests\Unit\Database\Adapters\Sleekdb\SleekDbalTestCase;
+use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Adapters\Sleekdb\SleekDbal;
+use Quantum\Database\Expression;
 
 class CriteriaSleekTest extends SleekDbalTestCase
 {
@@ -125,6 +127,17 @@ class CriteriaSleekTest extends SleekDbalTestCase
         $this->assertCount(1, $users);
 
         $this->assertEquals('John', $users[0]->firstname);
+    }
+
+    public function testSleekCriteriaRejectsExpression(): void
+    {
+        $eventsModel = new SleekDbal('events');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('Expressions are not supported by the SleekDB adapter');
+
+        $eventsModel->criteria('started_at', '>=', new Expression('date("now")'));
     }
 
     public function testSleekMultipleAndCriterias(): void

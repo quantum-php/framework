@@ -23,16 +23,24 @@ function crypto_encode($data, string $type = CryptorType::SYMMETRIC): string
 }
 
 /**
+ * Decodes the data cryptographically
+ * A value that is not base64 is not encrypted: it is returned as it is, never unserialized.
+ * Objects are rebuilt only for symmetric data with $allowObjects; data that may come from outside,
+ * such as cookies, must pass false. Asymmetric data never rebuilds objects: anyone with the public key can encrypt it.
  * @return mixed|string
  * @throws BaseException|ReflectionException
  */
-function crypto_decode(string $encryptedData, string $type = CryptorType::SYMMETRIC)
+function crypto_decode(string $encryptedData, string $type = CryptorType::SYMMETRIC, bool $allowObjects = true)
 {
+    if (!valid_base64($encryptedData)) {
+        return $encryptedData;
+    }
+
     $cryptor = CryptorFactory::get($type);
 
     $decryptedData = $cryptor->decrypt($encryptedData);
 
-    $unSerializedData = @unserialize($decryptedData);
+    $unSerializedData = @unserialize($decryptedData, ['allowed_classes' => $allowObjects && $type === CryptorType::SYMMETRIC]);
 
     if ($unSerializedData !== false) {
         return $unSerializedData;

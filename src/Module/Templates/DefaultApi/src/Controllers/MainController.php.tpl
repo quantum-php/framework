@@ -27,11 +27,6 @@ class MainController
     const STATUS_SUCCESS = 'success';
 
     /**
-     * CSRF verification
-     */
-    public bool $csrfVerification = false;
-
-    /**
      * Action - success response
      */
     public function index(): Response

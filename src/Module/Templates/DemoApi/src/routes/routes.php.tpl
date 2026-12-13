@@ -11,13 +11,13 @@ return function ($route) {
         $route->get('[:alpha:2]?/resend/[code=:any]', 'AuthController', 'resend')->middlewares(['Resend']);
         $route->post('[:alpha:2]?/verify', 'AuthController', 'verify')->middlewares(['Verify']);
         $route->get('[:alpha:2]?/activate/[token=:any]', 'AuthController', 'activate')->middlewares(['Activate']);
-    })->rateLimit(10, 60);
+    })->rateLimit(10, 60)->csrf(false);
 
     $route->group('auth-signup-recovery', function ($route) {
         $route->post('[:alpha:2]?/signup', 'AuthController', 'signup')->middlewares(['Signup']);
         $route->post('[:alpha:2]?/forget', 'AuthController', 'forget')->middlewares(['Forget']);
         $route->post('[:alpha:2]?/reset/[token=:any]', 'AuthController', 'reset')->middlewares(['Reset']);
-    })->rateLimit(5, 60);
+    })->rateLimit(5, 60)->csrf(false);
 
     $route->group('auth', function ($route) {
         $route->get('[:alpha:2]?/my-posts', 'PostManagementController', 'myPosts')->middlewares(['Editor']);
@@ -33,5 +33,5 @@ return function ($route) {
         $route->put('[:alpha:2]?/account-settings/update-password', 'AccountController', 'updatePassword')->middlewares(['Password']);
         $route->get('[:alpha:2]?/signout', 'AuthController', 'signout')->middlewares(['Signout']);
         $route->get('[:alpha:2]?/me', 'AuthController', 'me');
-    })->middlewares(['Auth'])->rateLimit(60, 60);
+    })->middlewares(['Auth'])->rateLimit(60, 60)->csrf(false);
 };
