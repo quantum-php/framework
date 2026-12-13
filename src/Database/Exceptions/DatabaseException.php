@@ -35,6 +35,30 @@ class DatabaseException extends BaseException
         );
     }
 
+    public static function arrayValueNotSupported(string $operator): self
+    {
+        return new self(
+            _message(ExceptionMessages::ARRAY_VALUE_NOT_SUPPORTED, [$operator]),
+            E_WARNING
+        );
+    }
+
+    public static function expressionNotSupported(string $adapter): self
+    {
+        return new self(
+            _message(ExceptionMessages::EXPRESSION_NOT_SUPPORTED, [$adapter]),
+            E_WARNING
+        );
+    }
+
+    public static function invalidColumnName(string $name): self
+    {
+        return new self(
+            _message(ExceptionMessages::INVALID_COLUMN_NAME, [$name]),
+            E_WARNING
+        );
+    }
+
     public static function tableAlreadyExists(string $name): self
     {
         return new self(
