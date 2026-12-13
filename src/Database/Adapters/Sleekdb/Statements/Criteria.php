@@ -12,6 +12,7 @@ namespace Quantum\Database\Adapters\Sleekdb\Statements;
 
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Contracts\DbalInterface;
+use Quantum\Database\Expression;
 
 /**
  * Trait Criteria
@@ -27,6 +28,10 @@ trait Criteria
     {
         if (!in_array($operator, $this->operators)) {
             throw DatabaseException::operatorNotSupported($operator);
+        }
+
+        if ($value instanceof Expression) {
+            throw DatabaseException::expressionNotSupported('SleekDB');
         }
 
         $this->criterias[] = [$column, $operator, $this->sanitizeValue($value)];

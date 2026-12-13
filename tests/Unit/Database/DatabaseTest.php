@@ -4,6 +4,7 @@ namespace Quantum\Tests\Unit\Database;
 
 use Quantum\Database\Adapters\Idiorm\IdiormDbal;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Database\Expression;
 use Quantum\Database\Database;
 use Quantum\Config\Setup;
 use Quantum\Di\Di;
@@ -58,6 +59,15 @@ class DatabaseTest extends AppTestCase
     public function testDatabaseGetOrmClass(): void
     {
         $this->assertEquals(IdiormDbal::class, Di::get(Database::class)->getOrmClass());
+    }
+
+    public function testDatabaseExpression(): void
+    {
+        $expression = db()->expression('NOW()');
+
+        $this->assertInstanceOf(Expression::class, $expression);
+
+        $this->assertSame('NOW()', $expression->getExpression());
     }
 
     public function testDatabaseRawQueries(): void
