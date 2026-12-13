@@ -13,6 +13,7 @@ namespace Quantum\Database\Adapters\Idiorm\Statements;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Contracts\DbalInterface;
 use Quantum\App\Exceptions\BaseException;
+use Quantum\Database\Expression;
 
 /**
  * Trait Criteria
@@ -95,11 +96,39 @@ trait Criteria
     protected function addCriteria(string $column, string $operator, $value, ?string $func = null)
     {
         if ($operator === '#=#') {
+            $this->validateColumnName($column);
+            $this->validateColumnName($value);
             $this->getOrmModel()->where_raw($column . ' = ' . $value);
-        } elseif (is_array($value) && count($value) === 1 && key($value) == 'fn') {
-            $this->getOrmModel()->where_raw($column . ' ' . $operator . ' ' . $value['fn']);
+        } elseif ($value instanceof Expression) {
+            $this->validateColumnName($column);
+            $this->getOrmModel()->where_raw($column . ' ' . $operator . ' ' . $value->getExpression());
         } else {
+            $this->validateArrayValue($operator, $value);
             $this->getOrmModel()->$func($column, $value);
+        }
+    }
+
+    /**
+     * Checks that an array value is used only with the IN and NOT IN operators
+     * @param mixed $value
+     * @throws DatabaseException
+     */
+    private function validateArrayValue(string $operator, $value): void
+    {
+        if (is_array($value) && !in_array($operator, ['IN', 'NOT IN'], true)) {
+            throw DatabaseException::arrayValueNotSupported($operator);
+        }
+    }
+
+    /**
+     * Checks that a value written into the SQL is a column name: `column` or `table.column`
+     * @param mixed $name
+     * @throws DatabaseException
+     */
+    private function validateColumnName($name): void
+    {
+        if (!is_string($name) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?\z/', $name)) {
+            throw DatabaseException::invalidColumnName(is_string($name) ? $name : get_debug_type($name));
         }
     }
 
@@ -119,15 +148,27 @@ trait Criteria
                 $clause .= '(';
             }
 
-            $clause .= '`' . $criteria[0] . '` ' . $criteria[1] . ' ?';
+            if (!array_key_exists($criteria[1], $this->operators)) {
+                throw DatabaseException::operatorNotSupported($criteria[1]);
+            }
+
+            $this->validateColumnName($criteria[0]);
+
+            $clause .= '`' . str_replace('.', '`.`', $criteria[0]) . '` ' . $criteria[1] . ' ';
+
+            if ($criteria[2] instanceof Expression) {
+                $clause .= $criteria[2]->getExpression();
+            } else {
+                $this->validateArrayValue($criteria[1], $criteria[2]);
+                $clause .= '?';
+                $params[] = $criteria[2];
+            }
 
             if ($index === array_key_last($orCriterias)) {
                 $clause .= ')';
             } else {
                 $clause .= ' OR ';
             }
-
-            $params[] = $criteria[2];
         }
 
         $this->getOrmModel()->where_raw($clause, $params);
