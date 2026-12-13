@@ -171,6 +171,40 @@ class ArrayPaginatorTest extends AppTestCase
         $this->assertEquals('/en/posts?per_page=2&page=2', $this->paginator->nextPageLink());
     }
 
+    public function testArrayPaginatorLinksKeepAQuestionMarkInAQueryParam(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?page=1&q=why?');
+
+        $this->assertEquals('/en/posts?q=why?&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        $this->assertEquals('http://localhost/en/posts?q=why?&per_page=2&page=2', $this->paginator->nextPageLink(true));
+    }
+
+    public function testArrayPaginatorLinksKeepAnAmpersandInThePath(): void
+    {
+        request()->create('GET', 'http://localhost/a&b?page=1&q=php');
+
+        $this->assertEquals('/a&b?q=php&per_page=2&page=2', $this->paginator->nextPageLink());
+
+        request()->create('GET', 'http://localhost/a&b');
+
+        $this->assertEquals('/a&b?per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testArrayPaginatorLinksReplaceAPageThatIsNotANumber(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?q=php&page=1abc&per_page=');
+
+        $this->assertEquals('/en/posts?q=php&per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
+    public function testArrayPaginatorLinksKeepParamsWithASimilarName(): void
+    {
+        request()->create('GET', 'http://localhost/en/posts?homepage=3&page=1&page_size=5&tags[]=a%26b');
+
+        $this->assertEquals('/en/posts?homepage=3&page_size=5&tags[]=a%26b&per_page=2&page=2', $this->paginator->nextPageLink());
+    }
+
     public function testArrayPaginatorLastPageLink(): void
     {
         $this->assertEquals('?per_page=2&page=3', $this->paginator->lastPageLink());

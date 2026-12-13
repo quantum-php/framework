@@ -209,21 +209,13 @@ trait PaginatorTrait
 
     protected function getUri(bool $withBaseUrl = false): string
     {
-        $routeUrl = preg_replace('/([?&](page|per_page)=\d+)/', '', request()->getUri() ?? '') ?? '';
+        [$path, $query] = array_pad(explode('?', request()->getUri() ?? '', 2), 2, '');
 
-        if (!str_contains($routeUrl, '?')) {
-            $routeUrl = preg_replace('/&/', '?', $routeUrl, 1);
-        }
+        $query = ltrim(preg_replace('/(^|&)(page|per_page)=[^&]*/', '', $query) ?? '', '&');
 
-        $url = $routeUrl;
+        $url = $withBaseUrl ? $this->baseUrl . $path : $path;
 
-        if ($withBaseUrl) {
-            $url = $this->baseUrl . $routeUrl;
-        }
-
-        $delimiter = str_contains($url ?? '', '?') ? '&' : '?';
-
-        return $url . $delimiter;
+        return $url . '?' . ($query === '' ? '' : $query . '&');
     }
 
     protected function getPageLink(?int $pageNumber, bool $withBaseUrl = false): ?string
