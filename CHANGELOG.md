@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog.
 
-## [Unreleased]
+## [3.1.3] - 2026-12-13
 
 ### Added
 - `csrf(bool $enabled = true)` on routes and route groups: `->csrf(false)` switches CSRF verification off for a route or group, `->csrf()` switches it on, also for a controller that switches it off. The route's setting decides before the controller's `$csrfVerification` (GHSA-m6hv-x52f-vp2m)
