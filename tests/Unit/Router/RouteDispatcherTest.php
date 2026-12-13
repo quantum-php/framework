@@ -332,7 +332,7 @@ class RouteDispatcherTest extends AppTestCase
 
         $request = Mockery::mock(Request::class);
         $request->shouldReceive('getMethod')->andReturn('POST');
-        $request->shouldReceive('has')->with(Csrf::TOKEN_KEY)->andReturn(false);
+        $request->shouldReceive('getCsrfToken')->andReturn(null);
 
         $this->expectException(CsrfException::class);
 
