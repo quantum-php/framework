@@ -3,7 +3,9 @@
 namespace Quantum\Tests\Unit\Database\Adapters\Idiorm\Statements;
 
 use Quantum\Tests\Unit\Database\Adapters\Idiorm\IdiormDbalTestCase;
+use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Adapters\Idiorm\IdiormDbal;
+use Quantum\Database\Expression;
 
 class CriteriaIdiormTest extends IdiormDbalTestCase
 {
@@ -124,17 +126,28 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $this->assertEquals('Jane', $users[1]->prop('firstname'));
     }
 
-    public function testIdiormCriteriaWithFunction(): void
+    public function testIdiormCriteriaWithExpression(): void
     {
         $now = '2035-01-01 00:00:00';
 
         $eventModel = new IdiormDbal('events');
 
-        $events = $eventModel->criteria('started_at', '>=', ['fn' => "'$now'"])->get();
+        $events = $eventModel->criteria('started_at', '>=', new Expression("'$now'"))->get();
 
         $this->assertCount(1, $events);
 
         $this->assertEquals('2040-02-14 10:15:12', $events[0]->prop('started_at'));
+    }
+
+    public function testIdiormCriteriaArrayValueIsNotRawSql(): void
+    {
+        $eventModel = new IdiormDbal('events');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('An array value is supported only with the `IN` and `NOT IN` operators, not with `>=`');
+
+        $eventModel->criteria('started_at', '>=', ['fn' => "'' OR 1=1"]);
     }
 
     public function testIdiormCriteriaColumnsEqual(): void
@@ -151,6 +164,48 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
     }
 
+    public function testIdiormCriteriaColumnsEqualRejectsInvalidValue(): void
+    {
+        $userProfileModel = new IdiormDbal('profiles');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The column name `events.country OR 1=1` is not valid');
+
+        $userProfileModel->criteria('profiles.country', '#=#', 'events.country OR 1=1');
+    }
+
+    public function testIdiormCriteriaColumnsEqualRejectsInvalidColumn(): void
+    {
+        $userProfileModel = new IdiormDbal('profiles');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The column name `profiles.country = 1 OR 1` is not valid');
+
+        $userProfileModel->criteria('profiles.country = 1 OR 1', '#=#', 'events.country');
+    }
+
+    public function testIdiormCriteriaColumnsEqualRejectsTrailingNewline(): void
+    {
+        $userProfileModel = new IdiormDbal('profiles');
+
+        $this->expectException(DatabaseException::class);
+
+        $userProfileModel->criteria('profiles.country', '#=#', "events.country\n");
+    }
+
+    public function testIdiormCriteriaWithExpressionRejectsInvalidColumn(): void
+    {
+        $eventModel = new IdiormDbal('events');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The column name `started_at = 1 OR 1` is not valid');
+
+        $eventModel->criteria('started_at = 1 OR 1', '>=', new Expression('date("now")'));
+    }
+
     public function testIdiormMultipleAndCriterias(): void
     {
         $eventsModel = new IdiormDbal('events');
@@ -158,7 +213,7 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $eventsModel->criterias(
             ['title', '=', 'Music'],
             ['country', '=', 'Island'],
-            ['started_at', '>=', ['fn' => 'date("now")']]
+            ['started_at', '>=', new Expression('date("now")')]
         )->get();
 
         $expectedQuery = "SELECT * FROM `events` WHERE `title` = 'Music' AND `country` = 'Island' AND started_at >= date(\"now\")";
@@ -193,6 +248,76 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $expectedQuery = "SELECT * FROM `events` WHERE (`title` = 'Music' OR `title` = 'Design') AND `country` = 'Ireland'";
 
         $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
+    }
+
+    public function testIdiormOrCriteriasWithTableColumn(): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $eventsModel->criterias([
+            ['events.title', '=', 'Music'],
+            ['events.title', '=', 'Dance'],
+        ])->get();
+
+        $expectedQuery = "SELECT * FROM `events` WHERE (`events`.`title` = 'Music' OR `events`.`title` = 'Dance')";
+
+        $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
+    }
+
+    public function testIdiormOrCriteriasWithExpression(): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $eventsModel->criterias([
+            ['started_at', '>=', new Expression('date("now")')],
+            ['title', '=', 'Music'],
+        ])->get();
+
+        $expectedQuery = "SELECT * FROM `events` WHERE (`started_at` >= date(\"now\") OR `title` = 'Music')";
+
+        $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
+    }
+
+    public function testIdiormOrCriteriasRejectsArrayValue(): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('An array value is supported only with the `IN` and `NOT IN` operators, not with `=`');
+
+        $eventsModel->criterias([
+            ['title', '=', ['fn' => "'' OR 1=1"]],
+            ['title', '=', 'Music'],
+        ]);
+    }
+
+    public function testIdiormOrCriteriasRejectsInvalidOperator(): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The operator `= 1 OR 1=1 OR title =` is not supported');
+
+        $eventsModel->criterias([
+            ['title', '=', 'Music'],
+            ['title', '= 1 OR 1=1 OR title =', 'Dance'],
+        ]);
+    }
+
+    public function testIdiormOrCriteriasRejectsInvalidColumn(): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The column name `title` = 1 OR 1=1 -- ` is not valid');
+
+        $eventsModel->criterias([
+            ['title', '=', 'Music'],
+            ['title` = 1 OR 1=1 -- ', '=', 'Dance'],
+        ]);
     }
 
     public function testIdiormHaving(): void
