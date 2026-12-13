@@ -11,7 +11,9 @@ declare(strict_types=1);
 namespace Quantum\Cookie;
 
 use Quantum\Cookie\Contracts\CookieStorageInterface;
+use Quantum\Encryption\Enums\CryptorType;
 use Quantum\App\Exceptions\BaseException;
+use Quantum\App\Exceptions\AppException;
 
 /**
  * Class Cookie
@@ -19,6 +21,8 @@ use Quantum\App\Exceptions\BaseException;
  */
 class Cookie implements CookieStorageInterface
 {
+    private const SIGNATURE_SEPARATOR = '.';
+
     /**
      * Cookie storage
      * @var array<string, mixed>
@@ -43,7 +47,7 @@ class Cookie implements CookieStorageInterface
         $allCookies = [];
 
         foreach ($this->storage as $key => $value) {
-            $allCookies[$key] = crypto_decode($value);
+            $allCookies[$key] = $this->decode($value);
         }
 
         return $allCookies;
@@ -63,7 +67,7 @@ class Cookie implements CookieStorageInterface
      */
     public function get(string $key)
     {
-        return $this->has($key) ? crypto_decode($this->storage[$key]) : null;
+        return $this->has($key) ? $this->decode($this->storage[$key]) : null;
     }
 
     /**
@@ -72,8 +76,11 @@ class Cookie implements CookieStorageInterface
      */
     public function set(string $key, $value = '', int $time = 0, string $path = '/', string $domain = '', bool $secure = false, bool $httponly = false): void
     {
-        $this->storage[$key] = crypto_encode($value);
-        setcookie($key, crypto_encode($value), ['expires' => $time !== 0 ? time() + $time : $time, 'path' => $path, 'domain' => $domain, 'secure' => $secure, 'httponly' => $httponly]);
+        $encrypted = crypto_encode($value);
+        $signedValue = $encrypted . self::SIGNATURE_SEPARATOR . $this->signature($encrypted);
+
+        $this->storage[$key] = $signedValue;
+        setcookie($key, $signedValue, ['expires' => $time !== 0 ? time() + $time : $time, 'path' => $path, 'domain' => $domain, 'secure' => $secure, 'httponly' => $httponly]);
     }
 
     /**
@@ -97,5 +104,49 @@ class Cookie implements CookieStorageInterface
                 $this->delete($key, '/');
             }
         }
+    }
+
+    /**
+     * Decrypts a value only when its signature is valid;
+     * any other value is returned as the text the browser sent
+     * @param mixed $value
+     * @return mixed
+     * @throws BaseException
+     */
+    private function decode($value)
+    {
+        if (!is_string($value)) {
+            return $value;
+        }
+
+        $separatorPosition = strrpos($value, self::SIGNATURE_SEPARATOR);
+
+        if ($separatorPosition === false) {
+            return $value;
+        }
+
+        $encrypted = substr($value, 0, $separatorPosition);
+        $signature = substr($value, $separatorPosition + 1);
+
+        if (!hash_equals($this->signature($encrypted), $signature)) {
+            return $value;
+        }
+
+        return crypto_decode($encrypted, CryptorType::SYMMETRIC, false);
+    }
+
+    /**
+     * Signs an encrypted value with a key derived from the app key
+     * @throws BaseException
+     */
+    private function signature(string $encrypted): string
+    {
+        $appKey = config()->get('app.key');
+
+        if (!$appKey) {
+            throw AppException::missingAppKey();
+        }
+
+        return hash_hmac('sha256', $encrypted, hash_hmac('sha256', 'cookie-signature', (string) $appKey));
     }
 }

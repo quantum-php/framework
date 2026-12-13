@@ -617,6 +617,82 @@ class RouteBuilderTest extends AppTestCase
         $this->assertSame(['Direct'], $routes->all()[0]->getMiddlewares());
     }
 
+    public function testRouteBuilderCsrfAppliesToSingleRoute(): void
+    {
+        $routes = (new RouteBuilder())->build([
+            'Web' => function (RouteBuilder $route): void {
+                $route->post('hook', 'HookController', 'receive')->csrf(false);
+                $route->post('form', 'FormController', 'submit');
+            },
+        ], []);
+
+        $this->assertFalse($routes->all()[0]->getCsrf());
+        $this->assertNull($routes->all()[1]->getCsrf());
+    }
+
+    public function testRouteBuilderCsrfAppliesToGroupRoutes(): void
+    {
+        $routes = (new RouteBuilder())->build([
+            'Web' => function (RouteBuilder $route): void {
+                $route->group('api', function (RouteBuilder $route): void {
+                    $route->post('a', 'AController', 'a');
+                    $route->post('b', 'BController', 'b');
+                })->csrf(false);
+            },
+        ], []);
+
+        foreach ($routes->all() as $route) {
+            $this->assertFalse($route->getCsrf());
+        }
+    }
+
+    public function testRouteBuilderCsrfOnARouteInAGroupAppliesToThatRouteOnly(): void
+    {
+        $routes = (new RouteBuilder())->build([
+            'Web' => function (RouteBuilder $route): void {
+                $route->group('auth', function (RouteBuilder $route): void {
+                    $route->post('profile', 'ProfileController', 'save');
+                    $route->post('webhook', 'WebhookController', 'receive')->csrf(false);
+                });
+            },
+        ], []);
+
+        $this->assertNull($routes->all()[0]->getCsrf());
+        $this->assertFalse($routes->all()[1]->getCsrf());
+    }
+
+    public function testRouteBuilderCsrfAtTheStartOfAGroupAppliesToAllItsRoutes(): void
+    {
+        $routes = (new RouteBuilder())->build([
+            'Web' => function (RouteBuilder $route): void {
+                $route->post('form', 'FormController', 'submit');
+
+                $route->group('api', function (RouteBuilder $route): void {
+                    $route->csrf(false);
+                    $route->post('a', 'AController', 'a');
+                    $route->post('b', 'BController', 'b')->csrf();
+                });
+            },
+        ], []);
+
+        $this->assertNull($routes->all()[0]->getCsrf());
+        $this->assertFalse($routes->all()[1]->getCsrf());
+        $this->assertTrue($routes->all()[2]->getCsrf());
+    }
+
+    public function testRouteBuilderCsrfMustFollowRouteOrGroup(): void
+    {
+        $this->expectException(RouteException::class);
+
+        $this->expectExceptionMessage('csrf() must be called inside a group or after a route definition');
+
+        (new RouteBuilder())->build([
+            'Web' => function (RouteBuilder $route): void {
+                $route->csrf(false);
+            },
+        ], []);
+    }
+
     public function testRouteBuilderCacheableMustFollowRouteOrGroup(): void
     {
         $this->expectException(RouteException::class);
