@@ -30,6 +30,11 @@ class SessionHelperFunctionsTest extends AppTestCase
         $this->assertInstanceOf(NativeSessionAdapter::class, $session->getAdapter());
     }
 
+    public function testSessionHelperTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(session(SessionType::NATIVE), session('native'));
+    }
+
     public function testSessionHelperGetDatabaseSessionAdapter(): void
     {
         $session = session(SessionType::DATABASE);

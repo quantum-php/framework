@@ -52,6 +52,13 @@ class LoggerHelperFunctionsTest extends AppTestCase
         $this->assertInstanceOf(DailyAdapter::class, $logger->getAdapter());
     }
 
+    public function testLoggerHelperTakesTheAdapterAsCaseOrText(): void
+    {
+        config()->set('app.debug', false);
+
+        $this->assertSame(logger(LoggerType::DAILY), logger('daily'));
+    }
+
     public function testLoggerHelperGetMessageLoggerAdapter(): void
     {
         $logger = logger();

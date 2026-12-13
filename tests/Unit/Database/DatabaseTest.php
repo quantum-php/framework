@@ -124,6 +124,19 @@ class DatabaseTest extends AppTestCase
         $this->assertEquals('Marley', $result[0]['lastname']);
     }
 
+    public function testDatabaseInTransaction(): void
+    {
+        $this->assertFalse(Database::inTransaction());
+
+        Database::beginTransaction();
+
+        $this->assertTrue(Database::inTransaction());
+
+        Database::commit();
+
+        $this->assertFalse(Database::inTransaction());
+    }
+
     public function testDatabaseTransactionClosureSuccess(): void
     {
         $result = Database::transaction(function (): string {
@@ -168,5 +181,18 @@ class DatabaseTest extends AppTestCase
         $rows = Database::query('SELECT * FROM profiles WHERE firstname = :firstname', ['firstname' => 'Eve']);
 
         $this->assertEmpty($rows);
+    }
+
+    public function testDatabaseTransactionClosureFailureAfterTheTransactionEnded(): void
+    {
+        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('Something went wrong!');
+
+        Database::transaction(function (): void {
+            // as when the database ends the transaction itself on an error
+            Database::rollback();
+
+            throw new \Exception('Something went wrong!');
+        });
     }
 }

@@ -30,7 +30,7 @@ class RunCommandStageTest extends ConsoleStageTestCase
 
         (new RunCommandStage())->process($context);
 
-        $this->assertSame(ExitCode::SUCCESS, $context->getExitCode());
+        $this->assertSame(ExitCode::SUCCESS->value, $context->getExitCode());
     }
 
     public function testRunCommandStageStoresNonZeroExitCode(): void
@@ -81,7 +81,7 @@ class RunCommandStageTest extends ConsoleStageTestCase
             // expected, the command name is missing
         }
 
-        $this->assertSame(ExitCode::SUCCESS, $context->getExitCode());
+        $this->assertSame(ExitCode::SUCCESS->value, $context->getExitCode());
         $this->assertSame('', $context->getOutput()->fetch());
     }
 
@@ -91,7 +91,7 @@ class RunCommandStageTest extends ConsoleStageTestCase
 
         (new RunCommandStage())->process($context);
 
-        $this->assertSame(ExitCode::SUCCESS, $context->getExitCode());
+        $this->assertSame(ExitCode::SUCCESS->value, $context->getExitCode());
         $this->assertStringContainsString('ran cli:ok', $context->getOutput()->fetch());
     }
 

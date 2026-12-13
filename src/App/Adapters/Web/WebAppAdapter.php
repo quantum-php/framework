@@ -66,6 +66,6 @@ class WebAppAdapter implements AppInterface
 
         $pipeline->run(new WebContext($this->context));
 
-        return ExitCode::SUCCESS;
+        return ExitCode::SUCCESS->value;
     }
 }

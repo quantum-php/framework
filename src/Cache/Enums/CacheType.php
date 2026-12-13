@@ -11,21 +11,16 @@ declare(strict_types=1);
 namespace Quantum\Cache\Enums;
 
 /**
- * Class CacheType
+ * Enum CacheType
  * @package Quantum\Cache
- * @codeCoverageIgnore
  */
-final class CacheType
+enum CacheType: string
 {
-    public const FILE = 'file';
+    case FILE = 'file';
 
-    public const DATABASE = 'database';
+    case DATABASE = 'database';
 
-    public const MEMCACHED = 'memcached';
+    case MEMCACHED = 'memcached';
 
-    public const REDIS = 'redis';
-
-    private function __construct()
-    {
-    }
+    case REDIS = 'redis';
 }

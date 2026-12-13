@@ -11,6 +11,11 @@ use Quantum\Storage\FileSystem;
 
 class FileSystemHelperFunctionsTest extends AppTestCase
 {
+    public function testFileSystemHelperTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(fs(FileSystemType::LOCAL), fs('local'));
+    }
+
     public function testFileSystemHelperGetDefaultFileSystem(): void
     {
         $this->assertInstanceOf(FileSystem::class, fs());

@@ -26,8 +26,8 @@ use Quantum\Di\Di;
 class ArchiveFactory
 {
     public const ADAPTERS = [
-        ArchiveType::PHAR => PharAdapter::class,
-        ArchiveType::ZIP => ZipAdapter::class,
+        ArchiveType::PHAR->value => PharAdapter::class,
+        ArchiveType::ZIP->value => ZipAdapter::class,
     ];
 
     /**
@@ -38,7 +38,7 @@ class ArchiveFactory
     /**
      * @throws BaseException|ReflectionException
      */
-    public static function get(string $type = ArchiveType::PHAR): Archive
+    public static function get(ArchiveType|string $type = ArchiveType::PHAR): Archive
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -50,8 +50,10 @@ class ArchiveFactory
     /**
      * @throws BaseException
      */
-    public function resolve(string $type = ArchiveType::PHAR): Archive
+    public function resolve(ArchiveType|string $type = ArchiveType::PHAR): Archive
     {
+        $type = $type instanceof ArchiveType ? $type->value : $type;
+
         return $this->instances[$type] ??= $this->createInstance($type);
     }
 

@@ -11,17 +11,12 @@ declare(strict_types=1);
 namespace Quantum\Archive\Enums;
 
 /**
- * Class ArchiveType
+ * Enum ArchiveType
  * @package Quantum\Archive
- * @codeCoverageIgnore
  */
-final class ArchiveType
+enum ArchiveType: string
 {
-    public const PHAR = 'phar';
+    case PHAR = 'phar';
 
-    public const ZIP = 'zip';
-
-    private function __construct()
-    {
-    }
+    case ZIP = 'zip';
 }

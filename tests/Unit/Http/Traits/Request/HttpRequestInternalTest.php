@@ -20,7 +20,7 @@ class HttpRequestInternalTest extends AppTestCase
         $server = server();
 
         $this->assertEquals('GET', $server->get('REQUEST_METHOD'));
-        $this->assertEquals('test/path', $server->get('REQUEST_URI'));
+        $this->assertEquals('/test/path?foo=bar', $server->get('REQUEST_URI'));
         $this->assertEquals('https', $server->get('REQUEST_SCHEME'));
         $this->assertEquals('on', $server->get('HTTPS'));
         $this->assertEquals('example.com', $server->get('HTTP_HOST'));

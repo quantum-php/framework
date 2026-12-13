@@ -11,17 +11,12 @@ declare(strict_types=1);
 namespace Quantum\Auth\Enums;
 
 /**
- * Class AuthType
+ * Enum AuthType
  * @package Quantum\Auth
- * @codeCoverageIgnore
  */
-final class AuthType
+enum AuthType: string
 {
-    public const SESSION = 'session';
+    case SESSION = 'session';
 
-    public const JWT = 'jwt';
-
-    private function __construct()
-    {
-    }
+    case JWT = 'jwt';
 }

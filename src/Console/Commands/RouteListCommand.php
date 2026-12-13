@@ -85,6 +85,13 @@ class RouteListCommand extends CliCommand
                 );
 
                 if ($routes === []) {
+                    $configuredModules = array_change_key_case($moduleLoader->getModuleConfigs());
+
+                    if (isset($configuredModules[strtolower($module)])) {
+                        $this->comment('The module has no routes');
+                        return;
+                    }
+
                     $this->error('The module is not found');
                     return;
                 }

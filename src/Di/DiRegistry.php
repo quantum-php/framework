@@ -65,6 +65,10 @@ class DiRegistry
             throw DiException::invalidAbstractDependency($abstract);
         }
 
+        if ($abstract !== null && !is_a($concrete, $abstract, true)) {
+            throw DiException::notInstanceOf($concrete, $abstract);
+        }
+
         $this->dependencies[$key] = $concrete;
     }
 

@@ -65,6 +65,11 @@ abstract class CliCommand extends Command implements CommandInterface
     protected ?OutputInterface $output = null;
 
     /**
+     * Whether the running command has reported an error
+     */
+    private bool $failed = false;
+
+    /**
      * CliCommand constructor.
      */
     public function __construct()
@@ -152,11 +157,12 @@ abstract class CliCommand extends Command implements CommandInterface
     }
 
     /**
-     * Outputs the string to the console as an error
+     * Outputs the string to the console as an error and marks the command as failed
      */
     public function error(string $message): void
     {
         $this->resolveOutput()->writeln("<error>$message</error>");
+        $this->failed = true;
     }
 
     protected function resolveInput(): InputInterface
@@ -194,9 +200,15 @@ abstract class CliCommand extends Command implements CommandInterface
     {
         $this->input = $input;
         $this->output = $output;
+        $this->failed = false;
         $this->exec();
 
-        return Command::SUCCESS;
+        return $this->resolveExitCode();
+    }
+
+    private function resolveExitCode(): int
+    {
+        return $this->failed ? Command::FAILURE : Command::SUCCESS;
     }
 
     /**

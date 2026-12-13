@@ -54,9 +54,12 @@ final class RouteBuilder
      */
     private ?array $lastGroupRoutes = null;
 
-    public function __construct()
+    /**
+     * @throws RouteException
+     */
+    public function __construct(RouteToken ...$routeTokens)
     {
-        $this->patternCompiler = new PatternCompiler();
+        $this->patternCompiler = new PatternCompiler(...$routeTokens);
 
         $this->collection = new RouteCollection();
     }
@@ -413,13 +416,13 @@ final class RouteBuilder
             );
         }
 
-        [$compiled, $params] = $this->patternCompiler->compile($route);
+        [$compiled, $paramNames] = $this->patternCompiler->compile($route);
 
         $route
             ->module($this->currentModule)
             ->prefix($this->currentPrefix)
             ->group($this->currentGroupName)
-            ->setCompiledPattern($compiled);
+            ->setCompiled($compiled, $paramNames);
 
         $this->collection->add($route);
         $this->currentRoute = $route;
