@@ -91,6 +91,14 @@ class RouteException extends BaseException
         );
     }
 
+    public static function csrfOutsideRoute(): self
+    {
+        return new self(
+            ExceptionMessages::CSRF_OUTSIDE_ROUTE,
+            E_WARNING
+        );
+    }
+
     public static function rateLimitOutsideRoute(): self
     {
         return new self(

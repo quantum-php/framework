@@ -42,6 +42,8 @@ final class RouteDispatcher
                 throw RouteException::closureHandlerMissing();
             }
 
+            $this->verifyCsrf($route, $request);
+
             return $this->requireResponse(
                 $this->invoke($closure, $params),
                 'closure route'
@@ -51,7 +53,7 @@ final class RouteDispatcher
         $callable = $this->resolveControllerCallable($route);
         [$controller] = $callable;
 
-        $this->verifyCsrf($controller, $request);
+        $this->verifyCsrf($route, $request);
 
         $this->callHook($controller, '__before', $params);
 
@@ -133,17 +135,17 @@ final class RouteDispatcher
     }
 
     /**
-     * Verify CSRF token if controller requires it and request method applies.
+     * Verify the CSRF token of a request that changes data.
+     * It is checked by default; a route or route group switches it off with csrf(false).
      * @throws CsrfException
      */
-    private function verifyCsrf(?object $controller, Request $request): void
+    private function verifyCsrf(Route $route, Request $request): void
     {
-        if (
-            $controller !== null &&
-            property_exists($controller, 'csrfVerification') &&
-            $controller->csrfVerification === true &&
-            in_array($request->getMethod(), Csrf::METHODS, true)
-        ) {
+        if (!in_array($request->getMethod(), Csrf::METHODS, true)) {
+            return;
+        }
+
+        if ($route->getCsrf() !== false) {
             csrf()->checkToken($request);
         }
     }
