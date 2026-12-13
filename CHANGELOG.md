@@ -20,6 +20,7 @@ The format is based on Keep a Changelog.
 ### Fixed
 - **Security:** CSRF verification was off for every controller that did not declare `$csrfVerification = true`: the routing rewrite in 3.0.0 removed the base controller that switched it on by default, so a wrong or missing token was accepted on web forms (GHSA-m6hv-x52f-vp2m)
 - **Security:** Closure routes were never checked for a CSRF token, and there was no way to switch the check on for them (GHSA-m6hv-x52f-vp2m)
+- A CSRF token sent only in the `X-csrf-token` header is accepted, as `request()->getCsrfToken()` reads it; the check failed with "CSRF Token is missing" unless the request also had a `csrf-token` field (GHSA-m6hv-x52f-vp2m)
 
 ## [3.1.2] - 2026-11-19
 
