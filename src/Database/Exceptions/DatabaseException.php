@@ -43,6 +43,14 @@ class DatabaseException extends BaseException
         );
     }
 
+    public static function listItemNotSupported(string $operator, string $type): self
+    {
+        return new self(
+            _message(ExceptionMessages::LIST_ITEM_NOT_SUPPORTED, [$operator, $type]),
+            E_WARNING
+        );
+    }
+
     public static function expressionNotSupported(string $adapter): self
     {
         return new self(
