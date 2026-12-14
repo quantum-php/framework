@@ -15,12 +15,14 @@ use Quantum\Config\Exceptions\ConfigException;
 use Quantum\Module\Exceptions\ModuleException;
 use Quantum\Router\Exceptions\RouteException;
 use Quantum\App\Exceptions\BaseException;
+use Quantum\Lang\Factories\LangFactory;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\Router\RouteCollection;
 use Quantum\Module\ModuleLoader;
 use Quantum\Router\RouteBuilder;
 use Quantum\Storage\FileSystem;
 use Quantum\Console\CliCommand;
+use Quantum\Router\RouteToken;
 use ReflectionException;
 use OpenApi\Generator;
 use Quantum\Di\Di;
@@ -85,7 +87,11 @@ class OpenApiCommand extends CliCommand
         $moduleLoader = Di::get(ModuleLoader::class);
 
         if (!Di::has(RouteCollection::class)) {
-            $builder = new RouteBuilder();
+            LangFactory::loadConfig();
+
+            $langToken = new RouteToken('@lang', (array) config()->get('lang.supported'));
+
+            $builder = new RouteBuilder($langToken);
 
             $routeCollection = $builder->build(
                 $moduleLoader->loadModulesRoutes(),

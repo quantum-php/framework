@@ -7,6 +7,9 @@ use Symfony\Component\Console\Command\Command;
 use Quantum\Console\Commands\RouteListCommand;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Router\RouteCollection;
+use Quantum\Module\ModuleLoader;
+use Quantum\Router\RouteFinder;
+use Quantum\App\Enums\AppType;
 use Quantum\Di\Di;
 
 class RouteListCommandTest extends AppTestCase
@@ -66,6 +69,31 @@ class RouteListCommandTest extends AppTestCase
         $this->assertStringContainsString('The module has no routes', $tester->getDisplay());
         $this->assertStringNotContainsString('The module is not found', $tester->getDisplay());
         $this->assertSame(Command::SUCCESS, $tester->getStatusCode());
+    }
+
+    public function testExecBuildsTheRoutesWithTheLangToken(): void
+    {
+        $this->createContext(AppType::CONSOLE);
+
+        Di::register(ModuleLoader::class);
+
+        $this->setPrivateProperty(Di::get(ModuleLoader::class), 'moduleRouteClosures', [
+            'Test' => function ($route): void {
+                $route->get('@lang?/posts', 'PostController', 'posts');
+            },
+        ]);
+
+        $tester = new CommandTester($this->command);
+        $tester->execute([]);
+
+        $this->assertStringContainsString('@lang?/posts', $tester->getDisplay());
+
+        request()->create('GET', '/test/es/posts');
+
+        $matchedRoute = (new RouteFinder(Di::get(RouteCollection::class)))->find(request());
+
+        $this->assertNotNull($matchedRoute);
+        $this->assertSame(['lang' => 'es'], $matchedRoute->getTokens());
     }
 
     public function testExecUsesPreBoundRouteCollection(): void
