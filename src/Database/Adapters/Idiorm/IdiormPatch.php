@@ -85,4 +85,21 @@ class IdiormPatch extends ORM
 
         return $this->ormModel->_quote_identifier($name);
     }
+
+    /**
+     * Add the conditions of another query as one condition in brackets, joined with OR
+     */
+    public function whereAnyOf(ORM $group): void
+    {
+        if ($this->ormModel === null) {
+            throw new RuntimeException('ORM model is not set. Call use() method first.');
+        }
+
+        $conditions = $group->_where_conditions;
+
+        $this->ormModel->where_raw(
+            '(' . implode(' OR ', array_column($conditions, self::CONDITION_FRAGMENT)) . ')',
+            array_merge(...array_column($conditions, self::CONDITION_VALUES))
+        );
+    }
 }

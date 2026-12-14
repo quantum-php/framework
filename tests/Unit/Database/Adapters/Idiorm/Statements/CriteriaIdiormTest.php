@@ -441,6 +441,21 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $this->assertEquals('Film', $events[0]->prop('title'));
     }
 
+    public function testIdiormOrCriteriasInQueryWithJoin(): void
+    {
+        $events = (new IdiormDbal('events'))
+            ->join('user_events', ['user_events.event_id', '=', 'events.id'])
+            ->criterias([['user_id', 'IN', [1]], ['events.title', '=', 'Music']], ['title', '!=', 'Film'])
+            ->get();
+
+        $this->assertNotEmpty($events);
+
+        $this->assertStringEndsWith(
+            "WHERE (`user_id` IN ('1') OR `events`.`title` = 'Music') AND `events`.`title` != 'Film'",
+            IdiormDbal::lastQuery()
+        );
+    }
+
     public function testIdiormOrCriteriasColumnsEqualRejectsInvalidValue(): void
     {
         $this->expectException(DatabaseException::class);

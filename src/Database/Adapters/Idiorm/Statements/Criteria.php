@@ -131,74 +131,45 @@ trait Criteria
     }
 
     /**
-     * Quotes a name written into the SQL, which must be a column name: `column` or `table.column`
+     * Checks that a value is a column name: `column` or `table.column`
+     * @param mixed $name
+     * @throws DatabaseException
+     */
+    private function validateColumnName($name): void
+    {
+        if (!is_string($name) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?\z/', $name)) {
+            throw DatabaseException::invalidColumnName(is_string($name) ? $name : get_debug_type($name));
+        }
+    }
+
+    /**
+     * Checks and quotes a column name that is written into the SQL
      * @param mixed $name
      * @throws DatabaseException|BaseException
      */
     private function quoteColumnName($name): string
     {
-        if (!is_string($name) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?\z/', $name)) {
-            throw DatabaseException::invalidColumnName(is_string($name) ? $name : get_debug_type($name));
-        }
+        $this->validateColumnName($name);
 
         return IdiormPatch::getInstance()->use($this->getOrmModel())->quoteIdentifier($name);
     }
 
     /**
-     * Adds one or more OR criteria in brackets
+     * Adds one or more OR criteria in brackets: criteria() builds each of them in a query of their own
      * @param array<array{0: string, 1: string, 2?: mixed}> $orCriterias
      * @return void
      * @throws DatabaseException|BaseException
      */
     protected function orCriteria(array $orCriterias)
     {
-        $clauses = [];
-        $params = [];
+        $group = new self($this->table);
 
         foreach ($orCriterias as $criteria) {
-            if (!array_key_exists($criteria[1], $this->operators)) {
-                throw DatabaseException::operatorNotSupported($criteria[1]);
-            }
+            $this->validateColumnName($criteria[0] ?? null);
 
-            $clauses[] = $this->orCondition($criteria[0], $criteria[1], $criteria[2] ?? null, $params);
+            $group->criteria(...$criteria);
         }
 
-        $this->getOrmModel()->where_raw('(' . implode(' OR ', $clauses) . ')', $params);
-    }
-
-    /**
-     * Builds one condition of an OR group and adds the values it binds
-     * @param mixed $column
-     * @param mixed $value
-     * @param array<int, mixed> $params
-     * @throws DatabaseException|BaseException
-     */
-    private function orCondition($column, string $operator, $value, array &$params): string
-    {
-        $columnName = $this->quoteColumnName($column);
-
-        if ($operator === '#=#') {
-            return $columnName . ' = ' . $this->quoteColumnName($value);
-        }
-
-        if ($operator === 'NULL' || $operator === 'NOT NULL') {
-            return $columnName . ' IS ' . $operator;
-        }
-
-        if ($value instanceof Expression) {
-            return $columnName . ' ' . $operator . ' ' . $value->getExpression();
-        }
-
-        $this->validateArrayValue($operator, $value);
-
-        if (is_array($value)) {
-            array_push($params, ...array_values($value));
-
-            return $columnName . ' ' . $operator . ' (' . implode(', ', array_fill(0, count($value), '?')) . ')';
-        }
-
-        $params[] = $value;
-
-        return $columnName . ' ' . $operator . ' ?';
+        IdiormPatch::getInstance()->use($this->getOrmModel())->whereAnyOf($group->getOrmModel());
     }
 }
