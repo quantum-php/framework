@@ -101,7 +101,11 @@ trait Criteria
             throw DatabaseException::expressionNotSupported('SleekDB');
         }
 
-        return [$column, $operator, $this->sanitizeValue($value)];
+        if (in_array($operator, ['LIKE', 'NOT LIKE'], true)) {
+            $value = $this->escapeLikeValue($value);
+        }
+
+        return [$column, $operator, $value];
     }
 
     /**
@@ -126,32 +130,12 @@ trait Criteria
     }
 
     /**
+     * Escapes the characters of a LIKE value that SleekDB reads as wildcards and SQL does not; it escapes the others itself
      * @param mixed $value
-     * @return mixed|string|null
+     * @return mixed
      */
-    protected function sanitizeValue($value)
+    private function escapeLikeValue($value)
     {
-        $escapeMap = [
-            '\\' => '\\\\',
-            '.' => '\.',
-            '^' => '\^',
-            '$' => '\$',
-            '*' => '\*',
-            '+' => '\+',
-            '?' => '\?',
-            '(' => '\(',
-            ')' => '\)',
-            '[' => '\[',
-            ']' => '\]',
-            '{' => '\{',
-            '}' => '\}',
-            '|' => '\|',
-        ];
-
-        if (is_array($value)) {
-            return array_map(fn ($v): mixed => is_string($v) ? strtr($v, $escapeMap) : $v, $value);
-        }
-
-        return is_string($value) ? strtr($value, $escapeMap) : $value;
+        return is_string($value) ? strtr($value, ['[' => '\[', ']' => '\]', '^' => '\^']) : $value;
     }
 }
