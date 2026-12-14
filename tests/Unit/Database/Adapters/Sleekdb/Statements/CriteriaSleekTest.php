@@ -182,9 +182,44 @@ class CriteriaSleekTest extends SleekDbalTestCase
             ['title', '=', 'Art'],
         ], ['country', '=', 'Ireland'])->get();
 
-        $this->assertIsArray($events);
+        $this->assertSame([], $events);
+    }
 
-        $this->assertCount(1, $events);
+    #[DataProvider('orGroupsWithOtherConditions')]
+    public function testSleekOrGroupIsKeptTogether(array $criterias, array $expectedIds): void
+    {
+        $events = (new SleekDbal('events'))->criterias(...$criterias)->get();
+
+        $this->assertSame($expectedIds, array_map(fn (SleekDbal $event): int => $event->prop('id'), $events));
+    }
+
+    public static function orGroupsWithOtherConditions(): array
+    {
+        $music = ['title', '=', 'Music'];
+        $design = ['title', '=', 'Design'];
+        $ireland = ['country', '=', 'Ireland'];
+        $island = ['country', '=', 'Island'];
+
+        return [
+            'group alone' => [[[$music, $design]], [2, 3, 4, 7]],
+            'group first' => [[[$music, $design], $ireland], [3, 4]],
+            'group last' => [[$ireland, [$music, $design]], [3, 4]],
+            'group between' => [[['id', '>', 2], [$music, $design], ['id', '<', 7]], [3, 4]],
+            'two groups' => [[[$music, $design], [$ireland, $island]], [3, 4, 7]],
+            'group with one condition' => [[[$music], $ireland], [4]],
+        ];
+    }
+
+    public function testSleekInvalidOrGroupLeavesTheQueryUnchanged(): void
+    {
+        $eventsModel = (new SleekDbal('events'))->criteria('country', '=', 'Ireland');
+
+        try {
+            $eventsModel->criterias([['title', '=', 'Film'], ['title', '~', 'Music']]);
+            $this->fail('The operator is not supported');
+        } catch (DatabaseException) {
+            $this->assertCount(3, $eventsModel->get());
+        }
     }
 
     #[DataProvider('orGroupKeys')]

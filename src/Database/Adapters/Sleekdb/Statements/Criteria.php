@@ -105,20 +105,24 @@ trait Criteria
     }
 
     /**
-     * Adds one or more OR criteria in brackets
+     * Adds one or more OR criteria as one nested list, which SleekDB reads as a condition in brackets
      * @param array<array{0: string, 1: string, 2: mixed}> $orCriterias
      * @return void
      * @throws DatabaseException
      */
     protected function orCriteria(array $orCriterias)
     {
-        foreach ($orCriterias as $index => $criteria) {
-            $this->criteria(...$criteria);
+        $group = [];
 
-            if ($index !== array_key_last($orCriterias)) {
-                $this->criterias[] = 'OR';
+        foreach ($orCriterias as $criteria) {
+            if ($group !== []) {
+                $group[] = 'OR';
             }
+
+            $group[] = $this->buildCondition(...$criteria);
         }
+
+        $this->criterias[] = count($group) === 1 ? $group[0] : $group;
     }
 
     /**

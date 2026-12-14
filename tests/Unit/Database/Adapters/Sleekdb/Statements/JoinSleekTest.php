@@ -383,6 +383,27 @@ class JoinSleekTest extends SleekDbalTestCase
             ->get();
     }
 
+    public function testSleekRelatedCriteriaRejectsRelatedColumnInOrGroup(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('SleekDB related-model criterias do not support OR combinations');
+
+        ModelFactory::get(TestUserModel::class)
+            ->joinTo(ModelFactory::get(TestProfileModel::class))
+            ->criterias([['email', 'LIKE', '%john%'], ['profiles.firstname', '=', 'Jane']])
+            ->get();
+    }
+
+    public function testSleekRelatedCriteriaAcceptsOrGroupWithOneCondition(): void
+    {
+        $users = ModelFactory::get(TestUserModel::class)
+            ->joinTo(ModelFactory::get(TestProfileModel::class))
+            ->criterias([['profiles.firstname', '=', 'Jane']])
+            ->get();
+
+        $this->assertCount(1, $users);
+    }
+
     public function testSleekInvalidRelatedCriteriaPathReturnsNoMatches(): void
     {
         $userModel = ModelFactory::get(TestUserModel::class);
