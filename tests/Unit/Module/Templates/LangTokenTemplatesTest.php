@@ -63,7 +63,8 @@ class LangTokenTemplatesTest extends AppTestCase
 
             preg_match_all('/\??string (\$\w+)/', $signature[1], $arguments);
 
-            if ($arguments[1] === []) {
+            // Some actions read their token or code with route_param() instead
+            if ($arguments[1] === [] && !in_array('uuid', $route->getParamNames(), true)) {
                 continue;
             }
 
