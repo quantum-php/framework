@@ -11,8 +11,10 @@ use Quantum\ResourceCache\ViewCache;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Http\Enums\ContentType;
 use Quantum\Http\Enums\StatusCode;
+use Quantum\Module\ModuleLoader;
 use Quantum\Router\MatchedRoute;
 use Quantum\Debugger\Debugger;
+use Quantum\Http\Response;
 use Quantum\Router\Route;
 use Quantum\Di\Di;
 use ArrayObject;
@@ -72,6 +74,29 @@ class WebAppAdapterTest extends AppTestCase
         $this->assertTrue(Di::isRegistered(LangFactory::class));
         $this->assertNull(request()->getMatchedRoute());
         $this->assertNull(request()->getUri());
+    }
+
+    public function testWebAppAdapterStartRunsTheActionInTheLanguageOfTheLangToken(): void
+    {
+        $context = $this->createContext();
+
+        Di::register(ModuleLoader::class);
+
+        $this->setPrivateProperty(Di::get(ModuleLoader::class), 'moduleRouteClosures', [
+            'Test' => function ($route): void {
+                $route->get('@lang?/current-language', fn (Response $response): Response => $response->html('language: ' . current_lang()));
+            },
+        ]);
+
+        $webAppAdapter = new WebAppAdapter($context);
+        $webAppAdapter->boot();
+
+        request()->create('GET', '/test/es/current-language');
+
+        ob_start();
+        $webAppAdapter->start();
+
+        $this->assertStringContainsString('language: es', (string) ob_get_clean());
     }
 
     public function testWebAppAdapterStartFails(): void

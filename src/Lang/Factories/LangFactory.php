@@ -133,7 +133,7 @@ class LangFactory
         $lang = $this->getLangFromQuery($supported);
 
         if (in_array($lang, [null, '', '0'], true)) {
-            $lang = $this->getLangFromUrlSegment($supported);
+            $lang = $this->getLangFromRouteToken();
         }
 
         if (in_array($lang, [null, '', '0'], true)) {
@@ -162,20 +162,11 @@ class LangFactory
     }
 
     /**
-     * @param array<string> $supported
-     * @throws DiException|ReflectionException
+     * The `@lang` token matches only supported languages, so its value needs no check
      */
-    private function getLangFromUrlSegment(array $supported): ?string
+    private function getLangFromRouteToken(): ?string
     {
-        $segmentIndex = config()->getInt('lang.url_segment', 0);
-
-        if (!in_array(request()->getRoutePrefix(), [null, '', '0'], true) && $segmentIndex === 1) {
-            $segmentIndex++;
-        }
-
-        $segmentLang = request()->getSegment($segmentIndex);
-
-        return $segmentLang && in_array($segmentLang, $supported) ? $segmentLang : null;
+        return request()->getRouteToken('lang');
     }
 
     /**
