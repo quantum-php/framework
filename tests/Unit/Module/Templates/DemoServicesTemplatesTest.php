@@ -42,7 +42,8 @@ class DemoServicesTemplatesTest extends AppTestCase
     public static function tearDownAfterClass(): void
     {
         foreach (self::$modules as $module) {
-            deleteDirectoryWithFiles(PROJECT_ROOT . DS . 'modules' . DS . $module);
+            // No warning if Windows keeps a folder: printed here, it would stop later tests from starting a session
+            @deleteDirectoryWithFiles(PROJECT_ROOT . DS . 'modules' . DS . $module);
         }
 
         self::$modules = [];

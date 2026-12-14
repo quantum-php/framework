@@ -23,6 +23,7 @@ use Quantum\Database\Contracts\DbalInterface;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
 use InvalidArgumentException;
+use Quantum\Model\DbModel;
 use ReflectionException;
 use ORM;
 use PDO;
@@ -63,27 +64,24 @@ class IdiormDbal implements DbalInterface, RelationalInterface
 
     /**
      * Associated model name
-     * @var string|null
      */
-    private $modelName;
+    private ?string $modelName;
 
     /**
      * The database table associated with model
-     * @var string
      */
-    private $table;
+    private string $table;
 
     /**
      * Id column of table
-     * @var string
      */
-    private $idColumn;
+    private string $idColumn;
 
     /**
      * Foreign keys
      * @var array<string, array<string, mixed>>
      */
-    private $foreignKeys;
+    private array $foreignKeys;
 
     /**
      * Hidden fields
@@ -100,6 +98,11 @@ class IdiormDbal implements DbalInterface, RelationalInterface
      * ORM Model
      */
     private ?ORM $ormModel = null;
+
+    /**
+     * The joined model the next joinTo() continues from
+     */
+    private ?DbModel $joinedModel = null;
 
     /**
      * Active connection
@@ -248,6 +251,7 @@ class IdiormDbal implements DbalInterface, RelationalInterface
     protected function updateOrmModel(ORM $ormModel)
     {
         $this->ormModel = $ormModel;
+        $this->joinedModel = null;
     }
 
     /**
