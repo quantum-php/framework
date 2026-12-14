@@ -11,9 +11,11 @@ declare(strict_types=1);
 namespace Quantum\Database\Adapters\Idiorm\Statements;
 
 use Quantum\Database\Exceptions\DatabaseException;
+use Quantum\Database\Adapters\Idiorm\IdiormPatch;
 use Quantum\Database\Contracts\DbalInterface;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Database\Expression;
+use Stringable;
 
 /**
  * Trait Criteria
@@ -42,7 +44,11 @@ trait Criteria
     public function criterias(...$criterias): DbalInterface
     {
         foreach ($criterias as $criteria) {
-            if (isset($criteria[0]) && is_array($criteria[0])) {
+            // a condition may also be a traversable object, such as ArrayObject
+            $criteria = [...$criteria];
+
+            // a condition may be given with named arguments in any order, so its column decides, not its first item
+            if (is_array($criteria['column'] ?? reset($criteria))) {
                 $this->orCriteria($criteria);
             } else {
                 $this->criteria(...$criteria);
@@ -96,32 +102,39 @@ trait Criteria
     protected function addCriteria(string $column, string $operator, $value, ?string $func = null)
     {
         if ($operator === '#=#') {
-            $this->validateColumnName($column);
-            $this->validateColumnName($value);
-            $this->getOrmModel()->where_raw($column . ' = ' . $value);
+            $this->getOrmModel()->where_raw($this->quoteColumnName($column) . ' = ' . $this->quoteColumnName($value));
         } elseif ($value instanceof Expression) {
-            $this->validateColumnName($column);
-            $this->getOrmModel()->where_raw($column . ' ' . $operator . ' ' . $value->getExpression());
+            $this->getOrmModel()->where_raw($this->quoteColumnName($column) . ' ' . $operator . ' ' . $value->getExpression());
         } else {
             $this->validateArrayValue($operator, $value);
-            $this->getOrmModel()->$func($column, $value);
+            $this->getOrmModel()->$func($column, is_array($value) ? array_values($value) : $value);
         }
     }
 
     /**
-     * Checks that an array value is used only with the IN and NOT IN operators
+     * Checks that an array value is used only with the IN and NOT IN operators, and that each item is a single value
      * @param mixed $value
      * @throws DatabaseException
      */
     private function validateArrayValue(string $operator, $value): void
     {
-        if (is_array($value) && !in_array($operator, ['IN', 'NOT IN'], true)) {
+        if (!is_array($value)) {
+            return;
+        }
+
+        if (!in_array($operator, ['IN', 'NOT IN'], true)) {
             throw DatabaseException::arrayValueNotSupported($operator);
+        }
+
+        foreach ($value as $item) {
+            if ($item !== null && !is_scalar($item) && !$item instanceof Stringable) {
+                throw DatabaseException::listItemNotSupported($operator, get_debug_type($item));
+            }
         }
     }
 
     /**
-     * Checks that a value written into the SQL is a column name: `column` or `table.column`
+     * Checks that a value is a column name: `column` or `table.column`
      * @param mixed $name
      * @throws DatabaseException
      */
@@ -133,44 +146,35 @@ trait Criteria
     }
 
     /**
-     * Adds one or more OR criteria in brackets
-     * @param array<int, array{0: string, 1: string, 2: mixed}> $orCriterias
+     * Checks and quotes a column name that is written into the SQL
+     * @param mixed $name
+     * @throws DatabaseException|BaseException
+     */
+    private function quoteColumnName($name): string
+    {
+        $this->validateColumnName($name);
+
+        return IdiormPatch::getInstance()->use($this->getOrmModel())->quoteIdentifier($name);
+    }
+
+    /**
+     * Adds one or more OR criteria in brackets: criteria() builds each of them in a copy of the query
+     * @param array<array{0: string, 1: string, 2?: mixed}> $orCriterias
      * @return void
      * @throws DatabaseException|BaseException
      */
     protected function orCriteria(array $orCriterias)
     {
-        $clause = '';
-        $params = [];
+        // a copy of this query, so a column gets the same table name in a join as outside the group
+        $group = clone $this;
+        $group->ormModel = IdiormPatch::getInstance()->use($this->getOrmModel())->withoutConditions();
 
-        foreach ($orCriterias as $index => $criteria) {
-            if ($index == 0) {
-                $clause .= '(';
-            }
+        foreach ($orCriterias as $criteria) {
+            $this->validateColumnName($criteria['column'] ?? $criteria[0] ?? null);
 
-            if (!array_key_exists($criteria[1], $this->operators)) {
-                throw DatabaseException::operatorNotSupported($criteria[1]);
-            }
-
-            $this->validateColumnName($criteria[0]);
-
-            $clause .= '`' . str_replace('.', '`.`', $criteria[0]) . '` ' . $criteria[1] . ' ';
-
-            if ($criteria[2] instanceof Expression) {
-                $clause .= $criteria[2]->getExpression();
-            } else {
-                $this->validateArrayValue($criteria[1], $criteria[2]);
-                $clause .= '?';
-                $params[] = $criteria[2];
-            }
-
-            if ($index === array_key_last($orCriterias)) {
-                $clause .= ')';
-            } else {
-                $clause .= ' OR ';
-            }
+            $group->criteria(...$criteria);
         }
 
-        $this->getOrmModel()->where_raw($clause, $params);
+        IdiormPatch::getInstance()->use($this->getOrmModel())->whereAnyOf($group->getOrmModel());
     }
 }

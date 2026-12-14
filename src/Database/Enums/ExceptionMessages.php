@@ -24,6 +24,8 @@ final class ExceptionMessages extends BaseExceptionMessages
 
     public const ARRAY_VALUE_NOT_SUPPORTED = 'An array value is supported only with the `IN` and `NOT IN` operators, not with `{%1}`';
 
+    public const LIST_ITEM_NOT_SUPPORTED = 'Each item of an `{%1}` list must be a single value, `{%2}` given';
+
     public const EXPRESSION_NOT_SUPPORTED = 'Expressions are not supported by the {%1} adapter';
 
     public const INVALID_COLUMN_NAME = 'The column name `{%1}` is not valid';

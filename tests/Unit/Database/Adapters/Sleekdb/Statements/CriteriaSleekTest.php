@@ -5,6 +5,7 @@ namespace Quantum\Tests\Unit\Database\Adapters\Sleekdb\Statements;
 use Quantum\Tests\Unit\Database\Adapters\Sleekdb\SleekDbalTestCase;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Adapters\Sleekdb\SleekDbal;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Database\Expression;
 
 class CriteriaSleekTest extends SleekDbalTestCase
@@ -184,6 +185,83 @@ class CriteriaSleekTest extends SleekDbalTestCase
         $this->assertIsArray($events);
 
         $this->assertCount(1, $events);
+    }
+
+    #[DataProvider('orGroupKeys')]
+    public function testSleekOrCriteriasWithAnyKeys(array $group): void
+    {
+        $expected = (new SleekDbal('events'))->criterias([
+            ['title', '=', 'Music'],
+            ['title', '=', 'Art'],
+        ])->get();
+
+        $events = (new SleekDbal('events'))->criterias($group)->get();
+
+        $this->assertNotEmpty($events);
+
+        $this->assertCount(count($expected), $events);
+    }
+
+    public static function orGroupKeys(): array
+    {
+        return [
+            'string keys' => [['first' => ['title', '=', 'Music'], 'second' => ['title', '=', 'Art']]],
+            'no key 0' => [[1 => ['title', '=', 'Music'], 2 => ['title', '=', 'Art']]],
+            'a gap' => [[0 => ['title', '=', 'Music'], 2 => ['title', '=', 'Art']]],
+            'key 0 last' => [[1 => ['title', '=', 'Music'], 0 => ['title', '=', 'Art']]],
+        ];
+    }
+
+    public function testSleekCriteriasWithNamedConditionAndArrayValueFirst(): void
+    {
+        $events = (new SleekDbal('events'))->criterias(['value' => ['Dance', 'Art'], 'column' => 'title', 'operator' => 'IN'])->get();
+
+        $this->assertNotEmpty($events);
+
+        foreach ($events as $event) {
+            $this->assertContains($event->prop('title'), ['Dance', 'Art']);
+        }
+    }
+
+    public function testSleekOrCriteriasWithNamedConditions(): void
+    {
+        $events = (new SleekDbal('events'))->criterias([
+            ['value' => 'Film', 'column' => 'title', 'operator' => '='],
+            ['title', '=', 'Art'],
+        ])->get();
+
+        $this->assertCount(2, $events);
+    }
+
+    public function testSleekCriteriasWithArrayObjectGivesNoDeprecation(): void
+    {
+        $deprecations = [];
+
+        set_error_handler(function (int $severity, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+            return true;
+        }, E_DEPRECATED);
+
+        try {
+            $events = (new SleekDbal('events'))->criterias(new \ArrayObject(['title', '=', 'Film']))->get();
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertCount(1, $events);
+
+        $this->assertSame([], $deprecations);
+    }
+
+    public function testSleekCriteriasWithNamedCondition(): void
+    {
+        $events = (new SleekDbal('events'))->criterias(['column' => 'title', 'operator' => '=', 'value' => 'Dance'])->get();
+
+        $this->assertNotEmpty($events);
+
+        foreach ($events as $event) {
+            $this->assertEquals('Dance', $event->prop('title'));
+        }
     }
 
     public function testSleekHaving(): void

@@ -73,4 +73,48 @@ class IdiormPatch extends ORM
         }
         return $this->ormModel->_add_join_source($operator, $table, $constraint, $table_alias);
     }
+
+    /**
+     * Quote a `column` or `table.column` name with the quote character of the connection
+     */
+    public function quoteIdentifier(string $name): string
+    {
+        if ($this->ormModel === null) {
+            throw new RuntimeException('ORM model is not set. Call use() method first.');
+        }
+
+        return $this->ormModel->_quote_identifier($name);
+    }
+
+    /**
+     * Copy the query without its conditions
+     */
+    public function withoutConditions(): ORM
+    {
+        if ($this->ormModel === null) {
+            throw new RuntimeException('ORM model is not set. Call use() method first.');
+        }
+
+        $copy = clone $this->ormModel;
+        $copy->_where_conditions = [];
+
+        return $copy;
+    }
+
+    /**
+     * Add the conditions of another query as one condition in brackets, joined with OR
+     */
+    public function whereAnyOf(ORM $group): void
+    {
+        if ($this->ormModel === null) {
+            throw new RuntimeException('ORM model is not set. Call use() method first.');
+        }
+
+        $conditions = $group->_where_conditions;
+
+        $this->ormModel->where_raw(
+            '(' . implode(' OR ', array_column($conditions, self::CONDITION_FRAGMENT)) . ')',
+            array_merge(...array_column($conditions, self::CONDITION_VALUES))
+        );
+    }
 }
