@@ -183,7 +183,7 @@ class CriteriaSleekTest extends SleekDbalTestCase
 
     public static function titlesWithSpecialCharacters(): array
     {
-        $titles = ['john.doe@example.com', 'What?', 'C++ * 2', '(draft)', '[draft]', 'a[b', 'a]b', 'x^y', '{id}', 'a|b', '$5', 'a\\b', 'a\\[b', 'a/b', 'a-b', '#1: <b>!='];
+        $titles = ['john.doe@example.com', 'What?', 'C++ * 2', '(draft)', '[draft]', 'a[b', 'a]b', 'x^y', '{id}', 'a|b', '$5', 'a\\b', 'a\\[b', 'a\\-b', 'a/b', 'a-b', '#1: <b>!='];
 
         return array_combine($titles, array_map(fn (string $title): array => [$title], $titles));
     }

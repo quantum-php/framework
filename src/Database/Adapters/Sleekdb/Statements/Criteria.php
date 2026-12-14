@@ -136,6 +136,6 @@ trait Criteria
      */
     private function escapeLikeValue($value)
     {
-        return is_string($value) ? strtr($value, ['[' => '\[', ']' => '\]', '^' => '\^']) : $value;
+        return is_string($value) ? strtr($value, ['[' => '\[', ']' => '\]', '^' => '\^', '-' => '\-']) : $value;
     }
 }

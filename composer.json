@@ -42,7 +42,7 @@
         "php-debugbar/php-debugbar": "^3.8",
         "phpmailer/phpmailer": "^7.1",
         "psr/log": "^3.0",
-        "rakibtg/sleekdb": "^2.13",
+        "rakibtg/sleekdb": "^2.14",
         "swagger-api/swagger-ui": "^5.32",
         "zircote/swagger-php": "^7.8",
         "psr/simple-cache": "^3.0",
