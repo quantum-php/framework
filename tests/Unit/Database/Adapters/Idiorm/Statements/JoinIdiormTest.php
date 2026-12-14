@@ -34,6 +34,20 @@ class BrokenProfileMissingTypeModel extends DbModel
     }
 }
 
+class BrokenProfileMissingKeysModel extends DbModel
+{
+    public string $table = 'profiles';
+
+    public function relations(): array
+    {
+        return [
+            TestUserModel::class => [
+                'type' => Relation::BELONGS_TO,
+            ],
+        ];
+    }
+}
+
 class BrokenProfileUnsupportedRelationModel extends DbModel
 {
     public string $table = 'profiles';
@@ -473,6 +487,16 @@ class JoinIdiormTest extends IdiormDbalTestCase
         $this->expectExceptionMessage('Relation type is missing for model `' . BrokenProfileMissingTypeModel::class . '`');
 
         ModelFactory::get(BrokenProfileMissingTypeModel::class)
+            ->joinTo(ModelFactory::get(TestUserModel::class))
+            ->get();
+    }
+
+    public function testIdiormJoinThrowsExceptionWhenForeignAndLocalKeysMissing(): void
+    {
+        $this->expectException(ModelException::class);
+        $this->expectExceptionMessage('Relation keys `foreign_key` or `local_key` are missing for model `' . BrokenProfileMissingKeysModel::class . '`');
+
+        ModelFactory::get(BrokenProfileMissingKeysModel::class)
             ->joinTo(ModelFactory::get(TestUserModel::class))
             ->get();
     }
