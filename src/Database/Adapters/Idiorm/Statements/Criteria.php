@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace Quantum\Database\Adapters\Idiorm\Statements;
 
 use Quantum\Database\Exceptions\DatabaseException;
+use Quantum\Database\Adapters\Idiorm\IdiormPatch;
 use Quantum\Database\Contracts\DbalInterface;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Database\Expression;
@@ -96,12 +97,9 @@ trait Criteria
     protected function addCriteria(string $column, string $operator, $value, ?string $func = null)
     {
         if ($operator === '#=#') {
-            $this->validateColumnName($column);
-            $this->validateColumnName($value);
-            $this->getOrmModel()->where_raw($column . ' = ' . $value);
+            $this->getOrmModel()->where_raw($this->quoteColumnName($column) . ' = ' . $this->quoteColumnName($value));
         } elseif ($value instanceof Expression) {
-            $this->validateColumnName($column);
-            $this->getOrmModel()->where_raw($column . ' ' . $operator . ' ' . $value->getExpression());
+            $this->getOrmModel()->where_raw($this->quoteColumnName($column) . ' ' . $operator . ' ' . $value->getExpression());
         } else {
             $this->validateArrayValue($operator, $value);
             $this->getOrmModel()->$func($column, $value);
@@ -121,15 +119,17 @@ trait Criteria
     }
 
     /**
-     * Checks that a value written into the SQL is a column name: `column` or `table.column`
+     * Quotes a name written into the SQL, which must be a column name: `column` or `table.column`
      * @param mixed $name
-     * @throws DatabaseException
+     * @throws DatabaseException|BaseException
      */
-    private function validateColumnName($name): void
+    private function quoteColumnName($name): string
     {
         if (!is_string($name) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?\z/', $name)) {
             throw DatabaseException::invalidColumnName(is_string($name) ? $name : get_debug_type($name));
         }
+
+        return IdiormPatch::getInstance()->use($this->getOrmModel())->quoteIdentifier($name);
     }
 
     /**
@@ -152,9 +152,7 @@ trait Criteria
                 throw DatabaseException::operatorNotSupported($criteria[1]);
             }
 
-            $this->validateColumnName($criteria[0]);
-
-            $clause .= '`' . str_replace('.', '`.`', $criteria[0]) . '` ' . $criteria[1] . ' ';
+            $clause .= $this->quoteColumnName($criteria[0]) . ' ' . $criteria[1] . ' ';
 
             if ($criteria[2] instanceof Expression) {
                 $clause .= $criteria[2]->getExpression();

@@ -73,4 +73,16 @@ class IdiormPatch extends ORM
         }
         return $this->ormModel->_add_join_source($operator, $table, $constraint, $table_alias);
     }
+
+    /**
+     * Quote a `column` or `table.column` name with the quote character of the connection
+     */
+    public function quoteIdentifier(string $name): string
+    {
+        if ($this->ormModel === null) {
+            throw new RuntimeException('ORM model is not set. Call use() method first.');
+        }
+
+        return $this->ormModel->_quote_identifier($name);
+    }
 }

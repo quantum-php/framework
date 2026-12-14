@@ -6,6 +6,7 @@ use Quantum\Tests\Unit\Database\Adapters\Idiorm\IdiormDbalTestCase;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Adapters\Idiorm\IdiormDbal;
 use Quantum\Database\Expression;
+use ORM;
 
 class CriteriaIdiormTest extends IdiormDbalTestCase
 {
@@ -159,7 +160,50 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
             ->criteria('profiles.country', '#=#', 'events.country')
             ->get();
 
-        $expectedQuery = 'SELECT * FROM `profiles` JOIN `user_events` ON `user_events`.`user_id` = `profiles`.`user_id` JOIN `events` ON `user_events`.`event_id` = `events`.`id` WHERE profiles.country = events.country';
+        $expectedQuery = 'SELECT * FROM `profiles` JOIN `user_events` ON `user_events`.`user_id` = `profiles`.`user_id` JOIN `events` ON `user_events`.`event_id` = `events`.`id` WHERE `profiles`.`country` = `events`.`country`';
+
+        $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
+    }
+
+    public function testIdiormCriteriaColumnsEqualWithReservedWord(): void
+    {
+        IdiormDbal::execute('CREATE TABLE reserved (`order` INTEGER, `position` INTEGER)');
+        IdiormDbal::execute('INSERT INTO reserved VALUES (1, 1), (1, 2)');
+
+        $rows = (new IdiormDbal('reserved'))->criteria('order', '#=#', 'position')->get();
+
+        IdiormDbal::execute('DROP TABLE reserved');
+
+        $this->assertCount(1, $rows);
+    }
+
+    public function testIdiormCriteriaWithExpressionOnReservedWord(): void
+    {
+        IdiormDbal::execute('CREATE TABLE reserved (`order` INTEGER, `position` INTEGER)');
+        IdiormDbal::execute('INSERT INTO reserved VALUES (1, 1), (3, 2)');
+
+        $rows = (new IdiormDbal('reserved'))->criteria('order', '>', new Expression('1 + 1'))->get();
+
+        IdiormDbal::execute('DROP TABLE reserved');
+
+        $this->assertCount(1, $rows);
+    }
+
+    public function testIdiormCriteriaQuotesColumnsWithTheQuoteCharacterOfTheConnection(): void
+    {
+        ORM::configure('identifier_quote_character', '"');
+
+        try {
+            (new IdiormDbal('events'))
+                ->criteria('events.title', '#=#', 'country')
+                ->criteria('started_at', '>=', new Expression("date('now')"))
+                ->criterias([['events.title', '=', 'Music'], ['started_at', '>=', new Expression("date('now')")]])
+                ->get();
+        } finally {
+            ORM::configure('identifier_quote_character', '`');
+        }
+
+        $expectedQuery = 'SELECT * FROM "events" WHERE "events"."title" = "country" AND "started_at" >= date(\'now\') AND ("events"."title" = \'Music\' OR "started_at" >= date(\'now\'))';
 
         $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
     }
@@ -216,7 +260,7 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
             ['started_at', '>=', new Expression('date("now")')]
         )->get();
 
-        $expectedQuery = "SELECT * FROM `events` WHERE `title` = 'Music' AND `country` = 'Island' AND started_at >= date(\"now\")";
+        $expectedQuery = "SELECT * FROM `events` WHERE `title` = 'Music' AND `country` = 'Island' AND `started_at` >= date(\"now\")";
 
         $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
     }
