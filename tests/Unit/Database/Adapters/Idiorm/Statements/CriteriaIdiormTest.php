@@ -378,6 +378,48 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         }
     }
 
+    public function testIdiormOrCriteriasWithNamedConditions(): void
+    {
+        $events = (new IdiormDbal('events'))->criterias([
+            ['value' => 'Film', 'column' => 'title', 'operator' => '='],
+            ['title', '=', 'Art'],
+        ])->get();
+
+        $this->assertCount(2, $events);
+    }
+
+    public function testIdiormCriteriasWithArrayObjectGivesNoDeprecation(): void
+    {
+        $deprecations = [];
+
+        set_error_handler(function (int $severity, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+            return true;
+        }, E_DEPRECATED);
+
+        try {
+            $events = (new IdiormDbal('events'))->criterias(new \ArrayObject(['title', '=', 'Film']))->get();
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertCount(1, $events);
+
+        $this->assertSame([], $deprecations);
+    }
+
+    public function testIdiormOrCriteriasRejectsInvalidNamedColumn(): void
+    {
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The column name `title OR 1=1` is not valid');
+
+        (new IdiormDbal('events'))->criterias([
+            ['column' => 'title OR 1=1', 'operator' => '=', 'value' => 'Film'],
+            ['title', '=', 'Art'],
+        ]);
+    }
+
     public function testIdiormCriteriasWithNamedCondition(): void
     {
         $eventsModel = new IdiormDbal('events');

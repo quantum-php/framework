@@ -223,6 +223,36 @@ class CriteriaSleekTest extends SleekDbalTestCase
         }
     }
 
+    public function testSleekOrCriteriasWithNamedConditions(): void
+    {
+        $events = (new SleekDbal('events'))->criterias([
+            ['value' => 'Film', 'column' => 'title', 'operator' => '='],
+            ['title', '=', 'Art'],
+        ])->get();
+
+        $this->assertCount(2, $events);
+    }
+
+    public function testSleekCriteriasWithArrayObjectGivesNoDeprecation(): void
+    {
+        $deprecations = [];
+
+        set_error_handler(function (int $severity, string $message) use (&$deprecations): bool {
+            $deprecations[] = $message;
+            return true;
+        }, E_DEPRECATED);
+
+        try {
+            $events = (new SleekDbal('events'))->criterias(new \ArrayObject(['title', '=', 'Film']))->get();
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertCount(1, $events);
+
+        $this->assertSame([], $deprecations);
+    }
+
     public function testSleekCriteriasWithNamedCondition(): void
     {
         $events = (new SleekDbal('events'))->criterias(['column' => 'title', 'operator' => '=', 'value' => 'Dance'])->get();

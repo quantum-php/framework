@@ -44,6 +44,9 @@ trait Criteria
     public function criterias(...$criterias): DbalInterface
     {
         foreach ($criterias as $criteria) {
+            // a condition may also be a traversable object, such as ArrayObject
+            $criteria = [...$criteria];
+
             // a condition may be given with named arguments in any order, so its column decides, not its first item
             if (is_array($criteria['column'] ?? reset($criteria))) {
                 $this->orCriteria($criteria);
@@ -165,7 +168,7 @@ trait Criteria
         $group = new self($this->table);
 
         foreach ($orCriterias as $criteria) {
-            $this->validateColumnName($criteria[0] ?? null);
+            $this->validateColumnName($criteria['column'] ?? $criteria[0] ?? null);
 
             $group->criteria(...$criteria);
         }
