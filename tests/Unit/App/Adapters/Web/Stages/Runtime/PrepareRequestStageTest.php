@@ -3,6 +3,7 @@
 namespace Quantum\Tests\Unit\App\Adapters\Web\Stages\Runtime;
 
 use Quantum\App\Adapters\Web\Stages\Runtime\PrepareRequestStage;
+use Quantum\Lang\Factories\LangFactory;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\ResourceCache\ViewCache;
 use Quantum\App\Adapters\Web\WebContext;
@@ -34,11 +35,11 @@ class PrepareRequestStageTest extends AppTestCase
 
     public function testPrepareRequestStageLoadsLanguage(): void
     {
-        $this->assertFalse(config()->has('lang'));
+        $this->assertFalse(Di::isRegistered(LangFactory::class));
 
         (new PrepareRequestStage())->process($this->webContext);
 
-        $this->assertTrue(config()->has('lang'));
+        $this->assertTrue(Di::isRegistered(LangFactory::class));
     }
 
     public function testPrepareRequestStageRegistersViewCache(): void

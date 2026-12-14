@@ -19,6 +19,9 @@ use Quantum\App\Exceptions\BaseException;
  */
 class LangException extends BaseException
 {
+    /**
+     * @deprecated Will be removed in 3.3.0; a language without translation files gives the keys, so nothing throws it
+     */
     public static function translationsNotFound(): self
     {
         return new self(

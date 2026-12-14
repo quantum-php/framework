@@ -10,13 +10,16 @@ declare(strict_types=1);
 
 namespace Quantum\App\Adapters\Web\Stages\Boot;
 
+use Quantum\Config\Exceptions\ConfigException;
 use Quantum\Module\Exceptions\ModuleException;
 use Quantum\Router\Exceptions\RouteException;
 use Quantum\App\Contracts\StageInterface;
+use Quantum\Lang\Factories\LangFactory;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\Router\RouteCollection;
 use Quantum\Router\RouteBuilder;
 use Quantum\Module\ModuleLoader;
+use Quantum\Router\RouteToken;
 use Quantum\App\AppContext;
 use ReflectionException;
 use Quantum\Di\Di;
@@ -29,7 +32,7 @@ use Quantum\Di\Di;
 class LoadModulesStage implements StageInterface
 {
     /**
-     * @throws ModuleException|RouteException|DiException|ReflectionException
+     * @throws ModuleException|RouteException|ConfigException|DiException|ReflectionException
      */
     public function process(AppContext $context): void
     {
@@ -39,7 +42,11 @@ class LoadModulesStage implements StageInterface
 
         $moduleLoader = Di::get(ModuleLoader::class);
 
-        $collection = (new RouteBuilder())->build(
+        LangFactory::loadConfig();
+
+        $langToken = new RouteToken('@lang', (array) config()->get('lang.supported'));
+
+        $collection = (new RouteBuilder($langToken))->build(
             $moduleLoader->loadModulesRoutes(),
             $moduleLoader->getModuleConfigs()
         );

@@ -18,10 +18,10 @@ class ConfigExceptionTest extends AppTestCase
 
     public function testInvalidValue(): void
     {
-        $exception = ConfigException::invalidValue('lang.url_segment', 'abc');
+        $exception = ConfigException::invalidValue('rate_limit.redis.port', 'abc');
 
         $this->assertInstanceOf(ConfigException::class, $exception);
-        $this->assertSame('The config key `lang.url_segment` has the value `abc`, which is not a whole number.', $exception->getMessage());
+        $this->assertSame('The config key `rate_limit.redis.port` has the value `abc`, which is not a whole number.', $exception->getMessage());
         $this->assertSame(E_ERROR, $exception->getCode());
     }
 }

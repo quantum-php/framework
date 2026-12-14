@@ -55,6 +55,18 @@ class LangFactory
     }
 
     /**
+     * Loads the lang config, unless it is loaded already
+     * @internal The routes are built before the language is detected and need `lang.supported`.
+     * @throws ConfigException|DiException|ReflectionException
+     */
+    public static function loadConfig(): void
+    {
+        if (!config()->has('lang')) {
+            config()->import(new Setup('config', 'lang', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'lang.php'));
+        }
+    }
+
+    /**
      * The language is detected only when the adapter is first created and stays fixed
      * for the cached instance; it changes with `Lang::setLang()`.
      * @throws LangException|ConfigException|DiException|ReflectionException|BaseException
@@ -63,9 +75,7 @@ class LangFactory
     {
         $adapter = $adapter instanceof LangType ? $adapter->value : $adapter;
 
-        if (!config()->has('lang')) {
-            config()->import(new Setup('config', 'lang', defaultFile: dirname(__DIR__) . DS . 'config' . DS . 'lang.php'));
-        }
+        self::loadConfig();
 
         $supported = (array) config()->get('lang.supported');
         $default = config()->get('lang.default_locale');
@@ -123,7 +133,7 @@ class LangFactory
         $lang = $this->getLangFromQuery($supported);
 
         if (in_array($lang, [null, '', '0'], true)) {
-            $lang = $this->getLangFromUrlSegment($supported);
+            $lang = $this->getLangFromRouteToken();
         }
 
         if (in_array($lang, [null, '', '0'], true)) {
@@ -152,20 +162,11 @@ class LangFactory
     }
 
     /**
-     * @param array<string> $supported
-     * @throws DiException|ReflectionException
+     * The `@lang` token matches only supported languages, so its value needs no check
      */
-    private function getLangFromUrlSegment(array $supported): ?string
+    private function getLangFromRouteToken(): ?string
     {
-        $segmentIndex = config()->getInt('lang.url_segment', 0);
-
-        if (!in_array(request()->getRoutePrefix(), [null, '', '0'], true) && $segmentIndex === 1) {
-            $segmentIndex++;
-        }
-
-        $segmentLang = request()->getSegment($segmentIndex);
-
-        return $segmentLang && in_array($segmentLang, $supported) ? $segmentLang : null;
+        return request()->getRouteToken('lang');
     }
 
     /**

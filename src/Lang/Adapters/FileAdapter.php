@@ -12,7 +12,6 @@ namespace Quantum\Lang\Adapters;
 
 use Quantum\Lang\Contracts\LangAdapterInterface;
 use Quantum\Config\Exceptions\ConfigException;
-use Quantum\Lang\Exceptions\LangException;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\Config\ConfigSection;
@@ -44,7 +43,7 @@ class FileAdapter implements LangAdapterInterface
     }
 
     /**
-     * @throws LangException|ConfigException|DiException|BaseException|ReflectionException
+     * @throws ConfigException|DiException|BaseException|ReflectionException
      */
     public function loadTranslations(): void
     {
@@ -53,14 +52,12 @@ class FileAdapter implements LangAdapterInterface
         }
 
         $this->translations = new Data();
-        $loaded = false;
 
         $sharedDir = base_dir() . DS . 'shared' . DS . 'resources' . DS . 'lang' . DS . $this->lang;
         $sharedFiles = fs()->glob($sharedDir . DS . '*.php');
 
         if (is_array($sharedFiles) && count($sharedFiles)) {
             $this->loadFiles($sharedFiles);
-            $loaded = true;
         }
 
         $moduleDir = modules_dir() . DS . request()->getCurrentModule() . DS . 'resources' . DS . 'lang' . DS . $this->lang;
@@ -68,17 +65,12 @@ class FileAdapter implements LangAdapterInterface
 
         if (is_array($moduleFiles) && count($moduleFiles)) {
             $this->loadFiles($moduleFiles);
-            $loaded = true;
-        }
-
-        if (!$loaded) {
-            throw LangException::translationsNotFound();
         }
     }
 
     /**
      * @param array<int|string, mixed>|string|null $params
-     * @throws LangException|ConfigException|DiException|BaseException|ReflectionException
+     * @throws ConfigException|DiException|BaseException|ReflectionException
      */
     public function get(string $key, array|string $params = null): string
     {

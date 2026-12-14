@@ -3,13 +3,16 @@
 namespace Quantum\Tests\Unit\Lang\Factories;
 
 use Quantum\Lang\Adapters\GoogleTranslateAdapter;
-use Quantum\Config\Exceptions\ConfigException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Lang\Exceptions\LangException;
 use Quantum\Lang\Factories\LangFactory;
 use Quantum\Lang\Adapters\DeepLAdapter;
 use Quantum\Lang\Adapters\FileAdapter;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Router\RouteBuilder;
 use Quantum\Lang\Enums\LangType;
+use Quantum\Router\RouteFinder;
+use Quantum\Router\RouteToken;
 use Quantum\Lang\Lang;
 use Quantum\Di\Di;
 
@@ -65,7 +68,6 @@ class LangFactoryTest extends AppTestCase
                 'api_key' => 'test-api-key',
             ],
             'supported' => ['en', 'es'],
-            'url_segment' => 1,
         ]);
 
         $this->testRequest('http://127.0.0.1/api/rest');
@@ -88,7 +90,6 @@ class LangFactoryTest extends AppTestCase
                 'api_key' => 'test-api-key',
             ],
             'supported' => ['en', 'es'],
-            'url_segment' => 1,
         ]);
 
         $this->testRequest('http://127.0.0.1/api/rest');
@@ -98,13 +99,47 @@ class LangFactoryTest extends AppTestCase
         $this->assertInstanceOf(GoogleTranslateAdapter::class, $lang->getAdapter());
     }
 
-    public function testLangFactoryDetectedFromRouteParameter(): void
+    #[DataProvider('langTokenRoutes')]
+    public function testLangFactoryDetectsTheLanguageFromTheLangToken(string $pattern, string $prefix, string $uri, string $lang): void
     {
-        $this->testRequest('http://127.0.0.1/es/api/rest');
+        $this->matchRoute($pattern, $uri, $prefix);
 
-        $lang = LangFactory::get();
+        $this->assertSame($lang, LangFactory::get()->getLang());
+    }
 
-        $this->assertEquals('es', $lang->getLang());
+    public static function langTokenRoutes(): array
+    {
+        return [
+            'no prefix' => ['@lang?/posts', '', '/es/posts', 'es'],
+            'module prefix' => ['@lang?/posts', 'blog', '/blog/es/posts', 'es'],
+            'module prefix that is a language' => ['@lang?/posts', 'es', '/es/en/posts', 'en'],
+            'module prefix of two segments' => ['@lang?/posts', 'admin/blog', '/admin/blog/es/posts', 'es'],
+            'token after another segment' => ['archive/@lang/posts', '', '/archive/es/posts', 'es'],
+            'token left out' => ['@lang?/posts', 'blog', '/blog/posts', 'en'],
+        ];
+    }
+
+    public function testLangFactoryTakesTheQueryLanguageBeforeTheLangToken(): void
+    {
+        $this->matchRoute('@lang?/posts', '/es/posts?lang=en');
+
+        $this->assertSame('en', LangFactory::get()->getLang());
+    }
+
+    public function testLangFactoryTakesTheLangTokenBeforeTheAcceptedLanguage(): void
+    {
+        $this->matchRoute('@lang?/posts', '/en/posts', '', ['Accept-Language' => 'es']);
+
+        $this->assertSame('en', LangFactory::get()->getLang());
+    }
+
+    public function testLangFactoryIgnoresAUrlSegmentThatIsNotTheLangToken(): void
+    {
+        config()->set('lang.url_segment', 1);
+
+        $this->matchRoute('[:alpha:2]?/posts', '/es/posts');
+
+        $this->assertSame('en', LangFactory::get()->getLang());
     }
 
     public function testLangFactoryDetectedFromQueryParameter(): void
@@ -141,7 +176,6 @@ class LangFactoryTest extends AppTestCase
             'default_locale' => 'en',
             'file' => [],
             'supported' => ['en', 'es'],
-            'url_segment' => 1,
         ]);
 
         $this->testRequest('http://127.0.0.1/fr/api/rest');
@@ -202,7 +236,6 @@ class LangFactoryTest extends AppTestCase
             'default_locale' => null,
             'file' => [],
             'supported' => ['en', 'es'],
-            'url_segment' => 1,
         ]);
 
         $this->testRequest('http://127.0.0.1/fr/api/rest');
@@ -221,7 +254,6 @@ class LangFactoryTest extends AppTestCase
             'default_locale' => 'en',
             'file' => [],
             'supported' => ['en', 'es'],
-            'url_segment' => 1,
         ]);
 
         $this->expectException(LangException::class);
@@ -237,7 +269,6 @@ class LangFactoryTest extends AppTestCase
             'default_locale' => 'en',
             'file' => [],
             'supported' => ['en', 'es'],
-            'url_segment' => 1,
         ]);
 
         $this->expectException(LangException::class);
@@ -246,22 +277,54 @@ class LangFactoryTest extends AppTestCase
         LangFactory::get();
     }
 
-    public function testLangFactoryThrowsForUrlSegmentThatIsNotAWholeNumber(): void
+    public function testLangFactoryLoadConfigImportsTheLangConfig(): void
     {
-        config()->set('lang', [
-            'default' => 'file',
-            'default_locale' => 'en',
-            'file' => [],
-            'supported' => ['en', 'es'],
-            'url_segment' => 'abc',
-        ]);
+        config()->flush();
 
-        $this->testRequest('http://127.0.0.1/es/api/rest');
+        $this->assertFalse(config()->has('lang'));
 
-        $this->expectException(ConfigException::class);
-        $this->expectExceptionMessage('The config key `lang.url_segment` has the value `abc`, which is not a whole number.');
+        LangFactory::loadConfig();
 
-        LangFactory::get();
+        $this->assertSame(['en', 'es'], config()->get('lang.supported'));
+    }
+
+    public function testLangFactoryLoadConfigKeepsTheLoadedConfig(): void
+    {
+        config()->set('lang.supported', ['fr']);
+
+        LangFactory::loadConfig();
+
+        $this->assertSame(['fr'], config()->get('lang.supported'));
+    }
+
+    public function testLangFactoryLoadConfigDoesNotDetectTheLanguage(): void
+    {
+        LangFactory::loadConfig();
+
+        $this->testRequest('http://127.0.0.1/api/rest?lang=es');
+
+        $this->assertSame('es', LangFactory::get()->getLang());
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private function matchRoute(string $pattern, string $uri, string $prefix = '', array $headers = []): void
+    {
+        $routes = (new RouteBuilder(new RouteToken('@lang', ['en', 'es'])))->build(
+            ['Test' => function ($route) use ($pattern): void {
+                $route->get($pattern, 'PostController', 'posts');
+            }],
+            ['Test' => ['prefix' => $prefix]]
+        );
+
+        request()->create('GET', 'http://127.0.0.1' . $uri, [], $headers);
+
+        $matchedRoute = (new RouteFinder($routes))->find(request());
+
+        $this->assertNotNull($matchedRoute);
+
+        request()->setMatchedRoute($matchedRoute);
     }
 
     private function resetLangFactory(): void

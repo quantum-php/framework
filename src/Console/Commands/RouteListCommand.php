@@ -10,14 +10,17 @@ declare(strict_types=1);
 
 namespace Quantum\Console\Commands;
 
+use Quantum\Config\Exceptions\ConfigException;
 use Quantum\Module\Exceptions\ModuleException;
 use Quantum\Router\Exceptions\RouteException;
 use Symfony\Component\Console\Helper\Table;
+use Quantum\Lang\Factories\LangFactory;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\Router\RouteCollection;
 use Quantum\Router\RouteBuilder;
 use Quantum\Module\ModuleLoader;
 use Quantum\Console\CliCommand;
+use Quantum\Router\RouteToken;
 use Quantum\Router\Route;
 use ReflectionException;
 use Quantum\Di\Di;
@@ -48,7 +51,7 @@ class RouteListCommand extends CliCommand
 
     /**
      * Executes the command
-     * @throws DiException|ReflectionException
+     * @throws ConfigException|DiException|ReflectionException
      */
     public function exec(): void
     {
@@ -60,7 +63,11 @@ class RouteListCommand extends CliCommand
             $moduleLoader = Di::get(ModuleLoader::class);
 
             if (!Di::has(RouteCollection::class)) {
-                $builder = new RouteBuilder();
+                LangFactory::loadConfig();
+
+                $langToken = new RouteToken('@lang', (array) config()->get('lang.supported'));
+
+                $builder = new RouteBuilder($langToken);
                 $routeCollection = $builder->build(
                     $moduleLoader->loadModulesRoutes(),
                     $moduleLoader->getModuleConfigs()
