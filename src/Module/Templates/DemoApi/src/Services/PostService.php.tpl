@@ -58,13 +58,13 @@ class PostService extends Service
                 'posts.uuid',
                 'title',
                 'content',
-                'image',
-                'updated_at',
+                'posts.image',
+                'posts.updated_at',
                 ['users.firstname' => 'firstname'],
                 ['users.lastname' => 'lastname'],
                 ['users.uuid' => 'user_directory']
             )
-            ->orderBy('updated_at', 'desc');
+            ->orderBy('posts.updated_at', 'desc');
 
         if ($search) {
             $searchTerm = '%' . $search . '%';
@@ -95,8 +95,8 @@ class PostService extends Service
                 'user_uuid',
                 'title',
                 'content',
-                'image',
-                'updated_at',
+                'posts.image',
+                'posts.updated_at',
                 ['users.firstname' => 'firstname'],
                 ['users.lastname' => 'lastname'],
                 ['users.uuid' => 'user_directory']
@@ -118,8 +118,8 @@ class PostService extends Service
                 'posts.uuid',
                 'title',
                 'content',
-                'image',
-                'updated_at',
+                'posts.image',
+                'posts.updated_at',
                 ['users.firstname' => 'firstname'],
                 ['users.lastname' => 'lastname'],
                 ['users.uuid' => 'user_directory']
