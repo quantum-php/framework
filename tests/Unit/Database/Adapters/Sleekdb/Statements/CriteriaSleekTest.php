@@ -158,6 +158,41 @@ class CriteriaSleekTest extends SleekDbalTestCase
 
     }
 
+    #[DataProvider('titlesWithSpecialCharacters')]
+    public function testSleekCriteriaFindsValueWithSpecialCharacters(string $title): void
+    {
+        foreach ([$title, 'Other title'] as $value) {
+            $event = new SleekDbal('events');
+            $event->create();
+            $event->prop('title', $value);
+            $event->save();
+        }
+
+        foreach ([['=', $title], ['IN', [$title]], ['LIKE', $title], ['LIKE', '%' . $title . '%']] as [$operator, $value]) {
+            $events = (new SleekDbal('events'))->criteria('title', $operator, $value)->get();
+
+            $this->assertCount(1, $events, $operator);
+
+            $this->assertSame($title, $events[0]->prop('title'));
+        }
+
+        foreach ([['!=', $title], ['NOT IN', [$title]], ['NOT LIKE', $title]] as [$operator, $value]) {
+            $this->assertCount(8, (new SleekDbal('events'))->criteria('title', $operator, $value)->get(), $operator);
+        }
+    }
+
+    public static function titlesWithSpecialCharacters(): array
+    {
+        $titles = ['john.doe@example.com', 'What?', 'C++ * 2', '(draft)', '[draft]', 'a[b', 'a]b', 'x^y', '{id}', 'a|b', '$5', 'a\\b', 'a\\[b', 'a\\-b', 'a/b', 'a-b', '#1: <b>!='];
+
+        return array_combine($titles, array_map(fn (string $title): array => [$title], $titles));
+    }
+
+    public function testSleekCriteriaLikeKeepsItsWildcards(): void
+    {
+        $this->assertCount(3, (new SleekDbal('events'))->criteria('title', 'LIKE', 'M_s%')->get());
+    }
+
     public function testSleekMultipleOrCriterias(): void
     {
         $eventsModel = new SleekDbal('events');
@@ -182,9 +217,44 @@ class CriteriaSleekTest extends SleekDbalTestCase
             ['title', '=', 'Art'],
         ], ['country', '=', 'Ireland'])->get();
 
-        $this->assertIsArray($events);
+        $this->assertSame([], $events);
+    }
 
-        $this->assertCount(1, $events);
+    #[DataProvider('orGroupsWithOtherConditions')]
+    public function testSleekOrGroupIsKeptTogether(array $criterias, array $expectedIds): void
+    {
+        $events = (new SleekDbal('events'))->criterias(...$criterias)->get();
+
+        $this->assertEqualsCanonicalizing($expectedIds, array_map(fn (SleekDbal $event): int => $event->prop('id'), $events));
+    }
+
+    public static function orGroupsWithOtherConditions(): array
+    {
+        $music = ['title', '=', 'Music'];
+        $design = ['title', '=', 'Design'];
+        $ireland = ['country', '=', 'Ireland'];
+        $island = ['country', '=', 'Island'];
+
+        return [
+            'group alone' => [[[$music, $design]], [2, 3, 4, 7]],
+            'group first' => [[[$music, $design], $ireland], [3, 4]],
+            'group last' => [[$ireland, [$music, $design]], [3, 4]],
+            'group between' => [[['id', '>', 2], [$music, $design], ['id', '<', 7]], [3, 4]],
+            'two groups' => [[[$music, $design], [$ireland, $island]], [3, 4, 7]],
+            'group with one condition' => [[[$music], $ireland], [4]],
+        ];
+    }
+
+    public function testSleekInvalidOrGroupLeavesTheQueryUnchanged(): void
+    {
+        $eventsModel = (new SleekDbal('events'))->criteria('country', '=', 'Ireland');
+
+        try {
+            $eventsModel->criterias([['title', '=', 'Film'], ['title', '~', 'Music']]);
+            $this->fail('The operator is not supported');
+        } catch (DatabaseException) {
+            $this->assertCount(3, $eventsModel->get());
+        }
     }
 
     #[DataProvider('orGroupKeys')]

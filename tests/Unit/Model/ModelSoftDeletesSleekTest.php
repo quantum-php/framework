@@ -117,6 +117,15 @@ class ModelSoftDeletesSleekTest extends AppTestCase
         $this->assertCount(2, $result);
     }
 
+    public function testSleekOrGroupExcludesDeleted(): void
+    {
+        $products = $this->model->criterias([['title', '=', 'Product B'], ['title', '=', 'Product C']])->get();
+
+        $this->assertCount(1, $products);
+
+        $this->assertEquals('Product C', $products->first()->prop('title'));
+    }
+
     public function testSleekPaginateExcludesDeleted(): void
     {
         $paginator = $this->model->paginate(3);

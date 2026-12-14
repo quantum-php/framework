@@ -26,15 +26,7 @@ trait Criteria
      */
     public function criteria(string $column, string $operator, $value = null): DbalInterface
     {
-        if (!in_array($operator, $this->operators)) {
-            throw DatabaseException::operatorNotSupported($operator);
-        }
-
-        if ($value instanceof Expression) {
-            throw DatabaseException::expressionNotSupported('SleekDB');
-        }
-
-        $this->criterias[] = [$column, $operator, $this->sanitizeValue($value)];
+        $this->criterias[] = $this->buildCondition($column, $operator, $value);
 
         return $this;
     }
@@ -94,49 +86,56 @@ trait Criteria
     }
 
     /**
-     * Adds one or more OR criteria in brackets
+     * Checks a condition and builds it the way SleekDB takes it
+     * @param mixed $value
+     * @return array{0: string, 1: string, 2: mixed}
+     * @throws DatabaseException
+     */
+    private function buildCondition(string $column, string $operator, $value = null): array
+    {
+        if (!in_array($operator, $this->operators)) {
+            throw DatabaseException::operatorNotSupported($operator);
+        }
+
+        if ($value instanceof Expression) {
+            throw DatabaseException::expressionNotSupported('SleekDB');
+        }
+
+        if (in_array($operator, ['LIKE', 'NOT LIKE'], true)) {
+            $value = $this->escapeLikeValue($value);
+        }
+
+        return [$column, $operator, $value];
+    }
+
+    /**
+     * Adds one or more OR criteria as one nested list, which SleekDB reads as a condition in brackets
      * @param array<array{0: string, 1: string, 2: mixed}> $orCriterias
      * @return void
      * @throws DatabaseException
      */
     protected function orCriteria(array $orCriterias)
     {
-        foreach ($orCriterias as $index => $criteria) {
-            $this->criteria(...$criteria);
+        $group = [];
 
-            if ($index !== array_key_last($orCriterias)) {
-                $this->criterias[] = 'OR';
+        foreach ($orCriterias as $criteria) {
+            if ($group !== []) {
+                $group[] = 'OR';
             }
+
+            $group[] = $this->buildCondition(...$criteria);
         }
+
+        $this->criterias[] = count($group) === 1 ? $group[0] : $group;
     }
 
     /**
+     * Escapes the characters of a LIKE value that SleekDB reads as wildcards and SQL does not; it escapes the others itself
      * @param mixed $value
-     * @return mixed|string|null
+     * @return mixed
      */
-    protected function sanitizeValue($value)
+    private function escapeLikeValue($value)
     {
-        $escapeMap = [
-            '\\' => '\\\\',
-            '.' => '\.',
-            '^' => '\^',
-            '$' => '\$',
-            '*' => '\*',
-            '+' => '\+',
-            '?' => '\?',
-            '(' => '\(',
-            ')' => '\)',
-            '[' => '\[',
-            ']' => '\]',
-            '{' => '\{',
-            '}' => '\}',
-            '|' => '\|',
-        ];
-
-        if (is_array($value)) {
-            return array_map(fn ($v): mixed => is_string($v) ? strtr($v, $escapeMap) : $v, $value);
-        }
-
-        return is_string($value) ? strtr($value, $escapeMap) : $value;
+        return is_string($value) ? strtr($value, ['[' => '\[', ']' => '\]', '^' => '\^', '-' => '\-']) : $value;
     }
 }

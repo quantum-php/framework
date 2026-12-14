@@ -48,13 +48,9 @@ trait RelatedCriteria
         $hasOr = false;
 
         foreach ($this->criterias as $criteria) {
-            if (is_string($criteria)) {
-                $hasOr = $hasOr || strtoupper($criteria) === 'OR';
-                $rootCriterias[] = $criteria;
-                continue;
-            }
-
-            if (!is_array($criteria) || !isset($criteria[0]) || !is_string($criteria[0])) {
+            if (is_array($criteria[0])) {
+                $hasOr = true;
+                $foundRelated = $foundRelated || $this->hasRelatedColumn($criteria, $joinPaths);
                 $rootCriterias[] = $criteria;
                 continue;
             }
@@ -84,6 +80,22 @@ trait RelatedCriteria
         $this->requiredRelatedPaths = array_values(array_unique($this->requiredRelatedPaths));
         $this->rootCriterias = $rootCriterias;
         $this->criteriaPrepared = true;
+    }
+
+    /**
+     * Checks if a condition of an OR group has a column of a related model
+     * @param array<int, mixed> $group
+     * @param array<int, string> $joinPaths
+     */
+    private function hasRelatedColumn(array $group, array $joinPaths): bool
+    {
+        foreach ($group as $criteria) {
+            if (is_array($criteria) && $this->matchRelatedPath($criteria[0], $joinPaths) !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
