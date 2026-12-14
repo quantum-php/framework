@@ -5,6 +5,7 @@ namespace Quantum\Tests\Unit\App\Adapters\Web;
 use Quantum\Router\Exceptions\RouteException;
 use Quantum\App\Adapters\Web\WebAppAdapter;
 use Quantum\App\Adapters\Web\WebContext;
+use Quantum\Lang\Factories\LangFactory;
 use Quantum\Environment\Environment;
 use Quantum\ResourceCache\ViewCache;
 use Quantum\Tests\Unit\AppTestCase;
@@ -61,14 +62,14 @@ class WebAppAdapterTest extends AppTestCase
     public function testWebAppAdapterStartSuccessfully(): void
     {
         request()->create('GET', '/test/am/tests');
-        $this->assertFalse(config()->has('lang'));
+        $this->assertFalse(Di::isRegistered(LangFactory::class));
 
         ob_start();
         $result = $this->webAppAdapter->start();
         ob_end_clean();
 
         $this->assertEquals(0, $result);
-        $this->assertTrue(config()->has('lang'));
+        $this->assertTrue(Di::isRegistered(LangFactory::class));
         $this->assertNull(request()->getMatchedRoute());
         $this->assertNull(request()->getUri());
     }
@@ -122,26 +123,26 @@ class WebAppAdapterTest extends AppTestCase
     {
         request()->create('OPTIONS', '/test/am/tests');
 
-        $this->assertFalse(config()->has('lang'));
+        $this->assertFalse(Di::isRegistered(LangFactory::class));
 
         ob_start();
         $this->webAppAdapter->start();
         ob_end_clean();
 
-        $this->assertFalse(config()->has('lang'));
+        $this->assertFalse(Di::isRegistered(LangFactory::class));
     }
 
     public function testWebAppAdapterStartSkipsLanguageLoadingForNotFound(): void
     {
         request()->create('GET', '/non-existing-uri');
 
-        $this->assertFalse(config()->has('lang'));
+        $this->assertFalse(Di::isRegistered(LangFactory::class));
 
         ob_start();
         $this->webAppAdapter->start();
         ob_end_clean();
 
-        $this->assertFalse(config()->has('lang'));
+        $this->assertFalse(Di::isRegistered(LangFactory::class));
     }
 
     public function testWebAppAdapterStartRespondsWithJsonNotFoundForJsonRequests(): void
