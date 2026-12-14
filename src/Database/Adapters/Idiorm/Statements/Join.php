@@ -84,10 +84,7 @@ trait Join
         };
 
         if ($switch) {
-            $this->modelName = $relatedModel::class;
-            $this->table = $relatedModel->table;
-            $this->idColumn = $relatedModel->idColumn;
-            $this->foreignKeys = $relatedModel->relations();
+            $this->joinedModel = $relatedModel;
         }
 
         return $this;
@@ -104,7 +101,7 @@ trait Join
             [
                 $relatedModel->table . '.' . $relation['foreign_key'],
                 '=',
-                $this->table . '.' . $relation['local_key'],
+                ($this->joinedModel->table ?? $this->table) . '.' . $relation['local_key'],
             ]
         );
     }
@@ -120,7 +117,7 @@ trait Join
             [
                 $relatedModel->table . '.' . $relation['local_key'],
                 '=',
-                $this->table . '.' . $relation['foreign_key'],
+                ($this->joinedModel->table ?? $this->table) . '.' . $relation['foreign_key'],
             ]
         );
     }
@@ -131,21 +128,22 @@ trait Join
      */
     private function getValidatedRelation(DbModel $modelToJoin): array
     {
-        $relations = $this->getForeignKeys();
+        $relations = $this->joinedModel?->relations() ?? $this->getForeignKeys();
+        $modelName = $this->joinedModel !== null ? $this->joinedModel::class : $this->getModelName();
         $relatedModelName = $modelToJoin::class;
 
         if (!isset($relations[$relatedModelName])) {
-            throw ModelException::wrongRelation($this->getModelName(), $relatedModelName);
+            throw ModelException::wrongRelation($modelName, $relatedModelName);
         }
 
         $relation = $relations[$relatedModelName];
 
         if (empty($relation['type'])) {
-            throw ModelException::relationTypeMissing($this->getModelName(), $relatedModelName);
+            throw ModelException::relationTypeMissing($modelName, $relatedModelName);
         }
 
         if (empty($relation['foreign_key']) || empty($relation['local_key'])) {
-            throw ModelException::missingRelationKeys($this->getModelName(), $relatedModelName);
+            throw ModelException::missingRelationKeys($modelName, $relatedModelName);
         }
 
         return $relation;

@@ -53,6 +53,12 @@ trait Reducer
      */
     public function orderBy(string $column, string $direction): DbalInterface
     {
+        $tablePrefix = $this->getTable() . '.';
+
+        if (str_starts_with($column, $tablePrefix)) {
+            $column = substr($column, strlen($tablePrefix));
+        }
+
         $this->ordered[$column] = $direction;
         return $this;
     }
