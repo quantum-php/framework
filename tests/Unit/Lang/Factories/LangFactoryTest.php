@@ -264,6 +264,35 @@ class LangFactoryTest extends AppTestCase
         LangFactory::get();
     }
 
+    public function testLangFactoryLoadConfigImportsTheLangConfig(): void
+    {
+        config()->flush();
+
+        $this->assertFalse(config()->has('lang'));
+
+        LangFactory::loadConfig();
+
+        $this->assertSame(['en', 'es'], config()->get('lang.supported'));
+    }
+
+    public function testLangFactoryLoadConfigKeepsTheLoadedConfig(): void
+    {
+        config()->set('lang.supported', ['fr']);
+
+        LangFactory::loadConfig();
+
+        $this->assertSame(['fr'], config()->get('lang.supported'));
+    }
+
+    public function testLangFactoryLoadConfigDoesNotDetectTheLanguage(): void
+    {
+        LangFactory::loadConfig();
+
+        $this->testRequest('http://127.0.0.1/api/rest?lang=es');
+
+        $this->assertSame('es', LangFactory::get()->getLang());
+    }
+
     private function resetLangFactory(): void
     {
         if (!Di::isRegistered(LangFactory::class)) {
