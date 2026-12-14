@@ -43,7 +43,8 @@ trait Criteria
     public function criterias(...$criterias): DbalInterface
     {
         foreach ($criterias as $criteria) {
-            if (isset($criteria[0]) && is_array($criteria[0])) {
+            // a condition may be given with named arguments in any order, so its column decides, not its first item
+            if (is_array($criteria['column'] ?? reset($criteria))) {
                 $this->orCriteria($criteria);
             } else {
                 $this->criteria(...$criteria);
@@ -134,25 +135,21 @@ trait Criteria
 
     /**
      * Adds one or more OR criteria in brackets
-     * @param array<int, array{0: string, 1: string, 2: mixed}> $orCriterias
+     * @param array<array{0: string, 1: string, 2: mixed}> $orCriterias
      * @return void
      * @throws DatabaseException|BaseException
      */
     protected function orCriteria(array $orCriterias)
     {
-        $clause = '';
+        $clauses = [];
         $params = [];
 
-        foreach ($orCriterias as $index => $criteria) {
-            if ($index == 0) {
-                $clause .= '(';
-            }
-
+        foreach ($orCriterias as $criteria) {
             if (!array_key_exists($criteria[1], $this->operators)) {
                 throw DatabaseException::operatorNotSupported($criteria[1]);
             }
 
-            $clause .= $this->quoteColumnName($criteria[0]) . ' ' . $criteria[1] . ' ';
+            $clause = $this->quoteColumnName($criteria[0]) . ' ' . $criteria[1] . ' ';
 
             if ($criteria[2] instanceof Expression) {
                 $clause .= $criteria[2]->getExpression();
@@ -162,13 +159,9 @@ trait Criteria
                 $params[] = $criteria[2];
             }
 
-            if ($index === array_key_last($orCriterias)) {
-                $clause .= ')';
-            } else {
-                $clause .= ' OR ';
-            }
+            $clauses[] = $clause;
         }
 
-        $this->getOrmModel()->where_raw($clause, $params);
+        $this->getOrmModel()->where_raw('(' . implode(' OR ', $clauses) . ')', $params);
     }
 }

@@ -5,6 +5,7 @@ namespace Quantum\Tests\Unit\Database\Adapters\Idiorm\Statements;
 use Quantum\Tests\Unit\Database\Adapters\Idiorm\IdiormDbalTestCase;
 use Quantum\Database\Exceptions\DatabaseException;
 use Quantum\Database\Adapters\Idiorm\IdiormDbal;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Database\Expression;
 use ORM;
 
@@ -292,6 +293,48 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $expectedQuery = "SELECT * FROM `events` WHERE (`title` = 'Music' OR `title` = 'Design') AND `country` = 'Ireland'";
 
         $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
+    }
+
+    #[DataProvider('orGroupKeys')]
+    public function testIdiormOrCriteriasWithAnyKeys(array $group): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $eventsModel->criterias($group, ['country', '=', 'Ireland'])->get();
+
+        $expectedQuery = "SELECT * FROM `events` WHERE (`title` = 'Music' OR `title` = 'Art') AND `country` = 'Ireland'";
+
+        $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
+    }
+
+    public static function orGroupKeys(): array
+    {
+        return [
+            'string keys' => [['first' => ['title', '=', 'Music'], 'second' => ['title', '=', 'Art']]],
+            'no key 0' => [[1 => ['title', '=', 'Music'], 2 => ['title', '=', 'Art']]],
+            'a gap' => [[0 => ['title', '=', 'Music'], 2 => ['title', '=', 'Art']]],
+            'key 0 last' => [[1 => ['title', '=', 'Music'], 0 => ['title', '=', 'Art']]],
+        ];
+    }
+
+    public function testIdiormCriteriasWithNamedConditionAndArrayValueFirst(): void
+    {
+        $events = (new IdiormDbal('events'))->criterias(['value' => ['Dance', 'Art'], 'column' => 'title', 'operator' => 'IN'])->get();
+
+        $this->assertNotEmpty($events);
+
+        foreach ($events as $event) {
+            $this->assertContains($event->prop('title'), ['Dance', 'Art']);
+        }
+    }
+
+    public function testIdiormCriteriasWithNamedCondition(): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $eventsModel->criterias(['column' => 'title', 'operator' => '=', 'value' => 'Music'])->get();
+
+        $this->assertEquals("SELECT * FROM `events` WHERE `title` = 'Music'", IdiormDbal::lastQuery());
     }
 
     public function testIdiormOrCriteriasWithTableColumn(): void
