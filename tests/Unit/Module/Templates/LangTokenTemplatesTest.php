@@ -76,12 +76,33 @@ class LangTokenTemplatesTest extends AppTestCase
     }
 
     /**
+     * Covers the OpenApi controllers too: no route uses them, they only document the actions
+     */
+    #[DataProvider('templateProvider')]
+    public function testTemplateControllersTakeNoLangArgument(string $template): void
+    {
+        $controllers = $this->templateDir($template) . '/src/Controllers';
+
+        $files = array_merge(
+            glob($controllers . '/*.php.tpl') ?: [],
+            glob($controllers . '/OpenApi/*.php.tpl') ?: []
+        );
+
+        $this->assertNotEmpty($files);
+
+        foreach ($files as $file) {
+            $this->assertDoesNotMatchRegularExpression('/function \w+\([^)]*\$lang\b/', (string) file_get_contents($file), $file);
+        }
+    }
+
+    /**
      * @return array<string, array{0: string}>
      */
     public static function templateProvider(): array
     {
         return [
             'demo-web' => ['DemoWeb'],
+            'demo-api' => ['DemoApi'],
         ];
     }
 
