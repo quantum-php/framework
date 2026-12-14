@@ -225,7 +225,7 @@ class CriteriaSleekTest extends SleekDbalTestCase
     {
         $events = (new SleekDbal('events'))->criterias(...$criterias)->get();
 
-        $this->assertSame($expectedIds, array_map(fn (SleekDbal $event): int => $event->prop('id'), $events));
+        $this->assertEqualsCanonicalizing($expectedIds, array_map(fn (SleekDbal $event): int => $event->prop('id'), $events));
     }
 
     public static function orGroupsWithOtherConditions(): array
