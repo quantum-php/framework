@@ -183,6 +183,19 @@ class DeepLAdapterTest extends AppTestCase
         $this->assertSame('custom.missing', $adapter->get('custom.missing'));
     }
 
+    public function testDeepLAdapterReturnsKeyWithoutProviderCallWhenTheSourceLocaleHasNoTranslationFiles(): void
+    {
+        $httpClientMock = Mockery::mock(HttpClient::class);
+        $httpClientMock->shouldNotReceive('createRequest');
+
+        $adapter = new DeepLAdapter('es', new ConfigSection($this->getConfig([
+            'use_source_catalog' => true,
+            'source_locale' => 'am',
+        ])), $httpClientMock);
+
+        $this->assertSame('custom.test', $adapter->get('custom.test'));
+    }
+
     public function testDeepLAdapterThrowsIfSourceCatalogLocaleIsMissing(): void
     {
         $adapter = new DeepLAdapter('es', new ConfigSection($this->getConfig([

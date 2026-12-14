@@ -45,4 +45,24 @@ class FileAdapterTest extends AppTestCase
 
         $this->assertEquals('Testing', $adapter->get('custom.test'));
     }
+
+    public function testFileAdapterReturnsTheKeyForALanguageWithoutTranslationFiles(): void
+    {
+        $adapter = new FileAdapter('am');
+
+        $this->assertSame('custom.test', $adapter->get('custom.test'));
+
+        $this->assertSame('custom.info', $adapter->get('custom.info', ['new']));
+    }
+
+    public function testFileAdapterTranslatesAfterSwitchingFromALanguageWithoutTranslationFiles(): void
+    {
+        $adapter = new FileAdapter('am');
+
+        $this->assertSame('custom.test', $adapter->get('custom.test'));
+
+        $adapter->setLang('en');
+
+        $this->assertSame('Testing', $adapter->get('custom.test'));
+    }
 }
