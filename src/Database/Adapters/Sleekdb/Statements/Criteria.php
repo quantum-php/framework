@@ -26,15 +26,7 @@ trait Criteria
      */
     public function criteria(string $column, string $operator, $value = null): DbalInterface
     {
-        if (!in_array($operator, $this->operators)) {
-            throw DatabaseException::operatorNotSupported($operator);
-        }
-
-        if ($value instanceof Expression) {
-            throw DatabaseException::expressionNotSupported('SleekDB');
-        }
-
-        $this->criterias[] = [$column, $operator, $this->sanitizeValue($value)];
+        $this->criterias[] = $this->buildCondition($column, $operator, $value);
 
         return $this;
     }
@@ -91,6 +83,25 @@ trait Criteria
     public function isNotNull(string $column): DbalInterface
     {
         return $this->criteria($column, '!=', null);
+    }
+
+    /**
+     * Checks a condition and builds it the way SleekDB takes it
+     * @param mixed $value
+     * @return array{0: string, 1: string, 2: mixed}
+     * @throws DatabaseException
+     */
+    private function buildCondition(string $column, string $operator, $value = null): array
+    {
+        if (!in_array($operator, $this->operators)) {
+            throw DatabaseException::operatorNotSupported($operator);
+        }
+
+        if ($value instanceof Expression) {
+            throw DatabaseException::expressionNotSupported('SleekDB');
+        }
+
+        return [$column, $operator, $this->sanitizeValue($value)];
     }
 
     /**
