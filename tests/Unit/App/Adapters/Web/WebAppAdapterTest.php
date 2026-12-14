@@ -5,13 +5,16 @@ namespace Quantum\Tests\Unit\App\Adapters\Web;
 use Quantum\Router\Exceptions\RouteException;
 use Quantum\App\Adapters\Web\WebAppAdapter;
 use Quantum\App\Adapters\Web\WebContext;
+use Quantum\Lang\Factories\LangFactory;
 use Quantum\Environment\Environment;
 use Quantum\ResourceCache\ViewCache;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Http\Enums\ContentType;
 use Quantum\Http\Enums\StatusCode;
+use Quantum\Module\ModuleLoader;
 use Quantum\Router\MatchedRoute;
 use Quantum\Debugger\Debugger;
+use Quantum\Http\Response;
 use Quantum\Router\Route;
 use Quantum\Di\Di;
 use ArrayObject;
@@ -61,16 +64,39 @@ class WebAppAdapterTest extends AppTestCase
     public function testWebAppAdapterStartSuccessfully(): void
     {
         request()->create('GET', '/test/am/tests');
-        $this->assertFalse(config()->has('lang'));
+        $this->assertFalse(Di::isRegistered(LangFactory::class));
 
         ob_start();
         $result = $this->webAppAdapter->start();
         ob_end_clean();
 
         $this->assertEquals(0, $result);
-        $this->assertTrue(config()->has('lang'));
+        $this->assertTrue(Di::isRegistered(LangFactory::class));
         $this->assertNull(request()->getMatchedRoute());
         $this->assertNull(request()->getUri());
+    }
+
+    public function testWebAppAdapterStartRunsTheActionInTheLanguageOfTheLangToken(): void
+    {
+        $context = $this->createContext();
+
+        Di::register(ModuleLoader::class);
+
+        $this->setPrivateProperty(Di::get(ModuleLoader::class), 'moduleRouteClosures', [
+            'Test' => function ($route): void {
+                $route->get('@lang?/current-language', fn (Response $response): Response => $response->html('language: ' . current_lang()));
+            },
+        ]);
+
+        $webAppAdapter = new WebAppAdapter($context);
+        $webAppAdapter->boot();
+
+        request()->create('GET', '/test/es/current-language');
+
+        ob_start();
+        $webAppAdapter->start();
+
+        $this->assertStringContainsString('language: es', (string) ob_get_clean());
     }
 
     public function testWebAppAdapterStartFails(): void
@@ -122,26 +148,26 @@ class WebAppAdapterTest extends AppTestCase
     {
         request()->create('OPTIONS', '/test/am/tests');
 
-        $this->assertFalse(config()->has('lang'));
+        $this->assertFalse(Di::isRegistered(LangFactory::class));
 
         ob_start();
         $this->webAppAdapter->start();
         ob_end_clean();
 
-        $this->assertFalse(config()->has('lang'));
+        $this->assertFalse(Di::isRegistered(LangFactory::class));
     }
 
     public function testWebAppAdapterStartSkipsLanguageLoadingForNotFound(): void
     {
         request()->create('GET', '/non-existing-uri');
 
-        $this->assertFalse(config()->has('lang'));
+        $this->assertFalse(Di::isRegistered(LangFactory::class));
 
         ob_start();
         $this->webAppAdapter->start();
         ob_end_clean();
 
-        $this->assertFalse(config()->has('lang'));
+        $this->assertFalse(Di::isRegistered(LangFactory::class));
     }
 
     public function testWebAppAdapterStartRespondsWithJsonNotFoundForJsonRequests(): void

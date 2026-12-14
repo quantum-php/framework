@@ -32,5 +32,4 @@ return [
             'prefix' => 'lang_google_translate:',
         ],
     ],
-    'url_segment' => 1,
 ];

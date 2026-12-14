@@ -7,6 +7,9 @@ use Symfony\Component\Console\Command\Command;
 use Quantum\Console\Commands\OpenApiCommand;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Router\RouteCollection;
+use Quantum\Module\ModuleLoader;
+use Quantum\Router\RouteFinder;
+use Quantum\App\Enums\AppType;
 use ReflectionMethod;
 use Quantum\Di\Di;
 
@@ -119,6 +122,51 @@ class OpenApiCommandTest extends AppTestCase
                 @rmdir($openApiAssets);
             }
         }
+    }
+
+    public function testExecBuildsTheRoutesWithTheLangToken(): void
+    {
+        $this->createContext(AppType::CONSOLE);
+
+        Di::register(ModuleLoader::class);
+
+        $this->setPrivateProperty(Di::get(ModuleLoader::class), 'moduleRouteClosures', [
+            'Test' => function ($route): void {
+                $route->get('@lang?/posts', 'PostController', 'posts');
+            },
+        ]);
+
+        $targetDir = assets_dir() . DS . 'OpenApiUi';
+        $indexCssPath = $targetDir . DS . 'index.css';
+        $targetDirExisted = is_dir($targetDir);
+        $indexCssExisted = is_file($indexCssPath);
+
+        if (!$targetDirExisted) {
+            mkdir($targetDir, 0777, true);
+        }
+
+        if (!$indexCssExisted) {
+            file_put_contents($indexCssPath, '/* stub */');
+        }
+
+        try {
+            (new CommandTester($this->command))->execute(['module' => 'MissingModule']);
+        } finally {
+            if (!$indexCssExisted) {
+                unlink($indexCssPath);
+            }
+
+            if (!$targetDirExisted) {
+                rmdir($targetDir);
+            }
+        }
+
+        request()->create('GET', '/test/es/posts');
+
+        $matchedRoute = (new RouteFinder(Di::get(RouteCollection::class)))->find(request());
+
+        $this->assertNotNull($matchedRoute);
+        $this->assertSame(['lang' => 'es'], $matchedRoute->getTokens());
     }
 
     public function testOpenapiRoutesContainsModuleSpecPath(): void
