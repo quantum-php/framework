@@ -3,7 +3,10 @@
 namespace Quantum\Tests\Unit\Database\Adapters\Sleekdb\Statements;
 
 use Quantum\Tests\Unit\Database\Adapters\Sleekdb\SleekDbalTestCase;
+use Quantum\Tests\_root\shared\Models\TestProfileModel;
+use Quantum\Tests\_root\shared\Models\TestUserModel;
 use Quantum\Database\Adapters\Sleekdb\SleekDbal;
+use Quantum\Model\Factories\ModelFactory;
 
 class ReducerSleekTest extends SleekDbalTestCase
 {
@@ -51,6 +54,36 @@ class ReducerSleekTest extends SleekDbalTestCase
         $this->assertEquals('Music', $events[0]->title);
 
         $this->assertEquals('Art', $events[count($events) - 1]->title);
+    }
+
+    public function testSleekOrderByColumnWithTableName(): void
+    {
+        $ids = fn (string $direction): array => array_map(
+            fn (SleekDbal $event): int => $event->prop('id'),
+            (new SleekDbal('events'))->orderBy('events.id', $direction)->get()
+        );
+
+        $this->assertSame([1, 2, 3, 4, 5, 6, 7], $ids('asc'));
+
+        $this->assertSame([7, 6, 5, 4, 3, 2, 1], $ids('desc'));
+    }
+
+    public function testSleekOrderByColumnWithTableNameInJoin(): void
+    {
+        $emails = fn (string $direction): array => array_map(
+            fn ($user): string => $user->prop('email'),
+            iterator_to_array(
+                ModelFactory::get(TestUserModel::class)
+                    ->joinTo(ModelFactory::get(TestProfileModel::class))
+                    ->select('users.email', ['profiles.firstname' => 'firstname'])
+                    ->orderBy('users.email', $direction)
+                    ->get()
+            )
+        );
+
+        $this->assertSame(['jane@test.com', 'john@test.com'], $emails('asc'));
+
+        $this->assertSame(['john@test.com', 'jane@test.com'], $emails('desc'));
     }
 
     public function testSleekLimitAndOffset(): void
