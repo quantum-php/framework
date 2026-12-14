@@ -135,7 +135,7 @@ trait Criteria
 
     /**
      * Adds one or more OR criteria in brackets
-     * @param array<array{0: string, 1: string, 2: mixed}> $orCriterias
+     * @param array<array{0: string, 1: string, 2?: mixed}> $orCriterias
      * @return void
      * @throws DatabaseException|BaseException
      */
@@ -149,19 +149,45 @@ trait Criteria
                 throw DatabaseException::operatorNotSupported($criteria[1]);
             }
 
-            $clause = $this->quoteColumnName($criteria[0]) . ' ' . $criteria[1] . ' ';
-
-            if ($criteria[2] instanceof Expression) {
-                $clause .= $criteria[2]->getExpression();
-            } else {
-                $this->validateArrayValue($criteria[1], $criteria[2]);
-                $clause .= '?';
-                $params[] = $criteria[2];
-            }
-
-            $clauses[] = $clause;
+            $clauses[] = $this->orCondition($criteria[0], $criteria[1], $criteria[2] ?? null, $params);
         }
 
         $this->getOrmModel()->where_raw('(' . implode(' OR ', $clauses) . ')', $params);
+    }
+
+    /**
+     * Builds one condition of an OR group and adds the values it binds
+     * @param mixed $column
+     * @param mixed $value
+     * @param array<int, mixed> $params
+     * @throws DatabaseException|BaseException
+     */
+    private function orCondition($column, string $operator, $value, array &$params): string
+    {
+        $columnName = $this->quoteColumnName($column);
+
+        if ($operator === '#=#') {
+            return $columnName . ' = ' . $this->quoteColumnName($value);
+        }
+
+        if ($operator === 'NULL' || $operator === 'NOT NULL') {
+            return $columnName . ' IS ' . $operator;
+        }
+
+        if ($value instanceof Expression) {
+            return $columnName . ' ' . $operator . ' ' . $value->getExpression();
+        }
+
+        $this->validateArrayValue($operator, $value);
+
+        if (is_array($value)) {
+            array_push($params, ...array_values($value));
+
+            return $columnName . ' ' . $operator . ' (' . implode(', ', array_fill(0, count($value), '?')) . ')';
+        }
+
+        $params[] = $value;
+
+        return $columnName . ' ' . $operator . ' ?';
     }
 }

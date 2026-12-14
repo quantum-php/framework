@@ -337,6 +337,69 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $this->assertEquals("SELECT * FROM `events` WHERE `title` = 'Music'", IdiormDbal::lastQuery());
     }
 
+    #[DataProvider('orGroupOperators')]
+    public function testIdiormOrCriteriasSupportTheOperatorsOfCriteria(array $condition, string $expectedSql): void
+    {
+        $eventsModel = new IdiormDbal('events');
+
+        $eventsModel->criterias([$condition, ['title', '=', 'Music']])->get();
+
+        $this->assertEquals("SELECT * FROM `events` WHERE ({$expectedSql} OR `title` = 'Music')", IdiormDbal::lastQuery());
+    }
+
+    public static function orGroupOperators(): array
+    {
+        return [
+            'IN' => [['id', 'IN', [1, 2]], "`id` IN ('1', '2')"],
+            'IN with named keys' => [['id', 'IN', ['first' => 1, 'second' => 2]], "`id` IN ('1', '2')"],
+            'NOT IN' => [['events.id', 'NOT IN', [1, 2]], "`events`.`id` NOT IN ('1', '2')"],
+            'NULL' => [['started_at', 'NULL'], '`started_at` IS NULL'],
+            'NULL with a value' => [['started_at', 'NULL', ''], '`started_at` IS NULL'],
+            'NOT NULL' => [['started_at', 'NOT NULL'], '`started_at` IS NOT NULL'],
+            '#=#' => [['events.title', '#=#', 'country'], '`events`.`title` = `country`'],
+            'LIKE' => [['title', 'LIKE', '%Da%'], "`title` LIKE '%Da%'"],
+            'NOT LIKE' => [['title', 'NOT LIKE', '%Da%'], "`title` NOT LIKE '%Da%'"],
+            '!=' => [['title', '!=', 'Art'], "`title` != 'Art'"],
+            '>' => [['id', '>', 2], "`id` > '2'"],
+            '<' => [['id', '<', 3], "`id` < '3'"],
+            '<=' => [['id', '<=', 3], "`id` <= '3'"],
+        ];
+    }
+
+    public function testIdiormOrCriteriasBindTheValuesInOrder(): void
+    {
+        $events = (new IdiormDbal('events'))->criterias(
+            [
+                ['id', 'IN', [1, 4]],
+                ['started_at', 'NULL'],
+                ['title', '=', 'Film'],
+            ],
+            ['country', '=', 'Ireland'],
+            [
+                ['title', '=', 'Film'],
+                ['id', 'NOT IN', [4, 5]],
+            ]
+        )->get();
+
+        $expectedQuery = "SELECT * FROM `events` WHERE (`id` IN ('1', '4') OR `started_at` IS NULL OR `title` = 'Film')"
+            . " AND `country` = 'Ireland' AND (`title` = 'Film' OR `id` NOT IN ('4', '5'))";
+
+        $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
+
+        $this->assertCount(1, $events);
+
+        $this->assertEquals('Film', $events[0]->prop('title'));
+    }
+
+    public function testIdiormOrCriteriasColumnsEqualRejectsInvalidValue(): void
+    {
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The column name `country OR 1=1` is not valid');
+
+        (new IdiormDbal('events'))->criterias([['title', '#=#', 'country OR 1=1'], ['title', '=', 'Music']]);
+    }
+
     public function testIdiormOrCriteriasWithTableColumn(): void
     {
         $eventsModel = new IdiormDbal('events');
@@ -391,6 +454,15 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
             ['title', '=', 'Music'],
             ['title', '= 1 OR 1=1 OR title =', 'Dance'],
         ]);
+    }
+
+    public function testIdiormOrCriteriasRejectsColumnThatIsNotText(): void
+    {
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage('The column name `int` is not valid');
+
+        (new IdiormDbal('events'))->criterias([[5, '=', 'Music'], ['title', '=', 'Dance']]);
     }
 
     public function testIdiormOrCriteriasRejectsInvalidColumn(): void
