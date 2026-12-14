@@ -401,6 +401,59 @@ class JoinIdiormTest extends IdiormDbalTestCase
         $this->assertEquals($expectedQuery, IdiormDbal::lastQuery());
     }
 
+    public function testIdiormJoinToAgainAfterUpdatingTheFoundRecord(): void
+    {
+        $profileModel = ModelFactory::get(TestProfileModel::class);
+
+        $profileModel->joinTo(ModelFactory::get(TestUserModel::class))->first();
+
+        $profile = $profileModel->findOneBy('user_id', 1);
+        $profile->fill(['firstname' => 'Jonathan']);
+        $profile->save();
+
+        $profile = $profileModel
+            ->joinTo(ModelFactory::get(TestUserModel::class))
+            ->criteria('user_id', '=', 1)
+            ->first();
+
+        $this->assertInstanceOf(TestProfileModel::class, $profile);
+
+        $this->assertEquals('Jonathan', $profile->firstname);
+
+        $this->assertArrayHasKey('email', $profile->asArray());
+    }
+
+    public function testIdiormJoinToKeepsModelOfPaginatedRecords(): void
+    {
+        $profileModel = ModelFactory::get(TestProfileModel::class);
+
+        $profiles = $profileModel
+            ->joinTo(ModelFactory::get(TestUserModel::class))
+            ->paginate(1, 1)
+            ->data();
+
+        $this->assertCount(1, $profiles);
+
+        $this->assertInstanceOf(TestProfileModel::class, $profiles->first());
+    }
+
+    public function testIdiormTruncateAfterJoinToEmptiesOwnTable(): void
+    {
+        $profileModel = ModelFactory::get(TestProfileModel::class);
+
+        $profileModel->joinTo(ModelFactory::get(TestUserModel::class));
+
+        $this->assertEquals('profiles', $profileModel->getTable());
+
+        $this->assertEquals(TestProfileModel::class, $profileModel->getModelName());
+
+        $profileModel->truncate();
+
+        $this->assertCount(0, ModelFactory::get(TestProfileModel::class)->get());
+
+        $this->assertCount(2, ModelFactory::get(TestUserModel::class)->get());
+    }
+
     public function testIdiormThrowsExceptionForWrongRelation(): void
     {
         $this->expectException(ModelException::class);
