@@ -498,6 +498,47 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         );
     }
 
+    public function testIdiormOrCriteriasNameTheTableInQueryWithJoin(): void
+    {
+        $events = (new IdiormDbal('events'))
+            ->join('user_events', ['user_events.event_id', '=', 'events.id'])
+            ->criterias([['id', '=', 1], ['title', '=', 'Music'], ['user_events.user_id', '=', 1]])
+            ->get();
+
+        $this->assertNotEmpty($events);
+
+        $this->assertStringEndsWith(
+            "WHERE (`events`.`id` = '1' OR `events`.`title` = 'Music' OR `user_events`.`user_id` = '1')",
+            IdiormDbal::lastQuery()
+        );
+    }
+
+    public function testIdiormOrCriteriasKeepTheConditionsBeforeThem(): void
+    {
+        $eventsModel = (new IdiormDbal('events'))->criteria('country', '=', 'Ireland');
+
+        $eventsModel->criterias([['title', '=', 'Music'], ['title', '=', 'Art']])->get();
+
+        $this->assertEquals(
+            "SELECT * FROM `events` WHERE `country` = 'Ireland' AND (`title` = 'Music' OR `title` = 'Art')",
+            IdiormDbal::lastQuery()
+        );
+    }
+
+    public function testIdiormInvalidOrCriteriasLeaveTheQueryUnchanged(): void
+    {
+        $eventsModel = (new IdiormDbal('events'))->criteria('country', '=', 'Ireland');
+
+        try {
+            $eventsModel->criterias([['title', '=', 'Music'], ['title', '~', 'Art']]);
+            $this->fail('The operator is not supported');
+        } catch (DatabaseException) {
+            $eventsModel->get();
+        }
+
+        $this->assertEquals("SELECT * FROM `events` WHERE `country` = 'Ireland'", IdiormDbal::lastQuery());
+    }
+
     public function testIdiormOrCriteriasColumnsEqualRejectsInvalidValue(): void
     {
         $this->expectException(DatabaseException::class);

@@ -158,14 +158,16 @@ trait Criteria
     }
 
     /**
-     * Adds one or more OR criteria in brackets: criteria() builds each of them in a query of their own
+     * Adds one or more OR criteria in brackets: criteria() builds each of them in a copy of the query
      * @param array<array{0: string, 1: string, 2?: mixed}> $orCriterias
      * @return void
      * @throws DatabaseException|BaseException
      */
     protected function orCriteria(array $orCriterias)
     {
-        $group = new self($this->table);
+        // a copy of this query, so a column gets the same table name in a join as outside the group
+        $group = clone $this;
+        $group->ormModel = IdiormPatch::getInstance()->use($this->getOrmModel())->withoutConditions();
 
         foreach ($orCriterias as $criteria) {
             $this->validateColumnName($criteria['column'] ?? $criteria[0] ?? null);

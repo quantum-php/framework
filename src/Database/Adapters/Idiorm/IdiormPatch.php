@@ -87,6 +87,21 @@ class IdiormPatch extends ORM
     }
 
     /**
+     * Copy the query without its conditions
+     */
+    public function withoutConditions(): ORM
+    {
+        if ($this->ormModel === null) {
+            throw new RuntimeException('ORM model is not set. Call use() method first.');
+        }
+
+        $copy = clone $this->ormModel;
+        $copy->_where_conditions = [];
+
+        return $copy;
+    }
+
+    /**
      * Add the conditions of another query as one condition in brackets, joined with OR
      */
     public function whereAnyOf(ORM $group): void
