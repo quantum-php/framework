@@ -82,6 +82,56 @@ class CriteriaIdiormTest extends IdiormDbalTestCase
         $this->assertEquals('Jane', $users[0]->prop('firstname'));
     }
 
+    #[DataProvider('notSingleValues')]
+    public function testIdiormCriteriaRejectsInItemThatIsNotASingleValue(mixed $item, string $type): void
+    {
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage("Each item of an `IN` list must be a single value, `{$type}` given");
+
+        (new IdiormDbal('profiles'))->criteria('age', 'IN', [35, $item]);
+    }
+
+    #[DataProvider('notSingleValues')]
+    public function testIdiormOrCriteriasRejectsInItemThatIsNotASingleValue(mixed $item, string $type): void
+    {
+        $this->expectException(DatabaseException::class);
+
+        $this->expectExceptionMessage("Each item of an `NOT IN` list must be a single value, `{$type}` given");
+
+        (new IdiormDbal('profiles'))->criterias([['age', 'NOT IN', [35, $item]], ['age', '=', 45]]);
+    }
+
+    public static function notSingleValues(): array
+    {
+        return [
+            'array' => [[45], 'array'],
+            'object' => [new \stdClass(), 'stdClass'],
+            'expression' => [new Expression('45'), Expression::class],
+        ];
+    }
+
+    public function testIdiormCriteriaInAcceptsSingleValues(): void
+    {
+        $stringable = new class () {
+            public function __toString(): string
+            {
+                return '45';
+            }
+        };
+
+        $users = (new IdiormDbal('profiles'))->criteria('age', 'IN', ['35', 1.5, true, null, $stringable])->get();
+
+        $this->assertCount(2, $users);
+    }
+
+    public function testIdiormCriteriaInAcceptsNamedKeys(): void
+    {
+        $users = (new IdiormDbal('profiles'))->criteria('age', 'IN', ['first' => 35, 'second' => 45])->get();
+
+        $this->assertCount(2, $users);
+    }
+
     public function testIdiormCriteriaLikeAndNotLike(): void
     {
         $userProfileModel = new IdiormDbal('profiles');

@@ -15,6 +15,7 @@ use Quantum\Database\Adapters\Idiorm\IdiormPatch;
 use Quantum\Database\Contracts\DbalInterface;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Database\Expression;
+use Stringable;
 
 /**
  * Trait Criteria
@@ -103,19 +104,29 @@ trait Criteria
             $this->getOrmModel()->where_raw($this->quoteColumnName($column) . ' ' . $operator . ' ' . $value->getExpression());
         } else {
             $this->validateArrayValue($operator, $value);
-            $this->getOrmModel()->$func($column, $value);
+            $this->getOrmModel()->$func($column, is_array($value) ? array_values($value) : $value);
         }
     }
 
     /**
-     * Checks that an array value is used only with the IN and NOT IN operators
+     * Checks that an array value is used only with the IN and NOT IN operators, and that each item is a single value
      * @param mixed $value
      * @throws DatabaseException
      */
     private function validateArrayValue(string $operator, $value): void
     {
-        if (is_array($value) && !in_array($operator, ['IN', 'NOT IN'], true)) {
+        if (!is_array($value)) {
+            return;
+        }
+
+        if (!in_array($operator, ['IN', 'NOT IN'], true)) {
             throw DatabaseException::arrayValueNotSupported($operator);
+        }
+
+        foreach ($value as $item) {
+            if ($item !== null && !is_scalar($item) && !$item instanceof Stringable) {
+                throw DatabaseException::listItemNotSupported($operator, get_debug_type($item));
+            }
         }
     }
 
