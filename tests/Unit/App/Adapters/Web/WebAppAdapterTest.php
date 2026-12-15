@@ -136,7 +136,7 @@ class WebAppAdapterTest extends AppTestCase
         ob_end_clean();
 
         $this->assertSame(0, $result);
-        $this->assertSame(StatusCode::NO_CONTENT, response()->getStatusCode());
+        $this->assertSame(StatusCode::NO_CONTENT->value, response()->getStatusCode());
         $this->assertSame('', response()->getContent());
         $this->assertSame('*', response()->getHeader('Access-Control-Allow-Origin'));
         $this->assertSame('*', response()->getHeader('Access-Control-Allow-Methods'));
@@ -179,7 +179,7 @@ class WebAppAdapterTest extends AppTestCase
         ob_end_clean();
 
         $this->assertSame(0, $result);
-        $this->assertSame(StatusCode::NOT_FOUND, response()->getStatusCode());
+        $this->assertSame(StatusCode::NOT_FOUND->value, response()->getStatusCode());
         $this->assertSame(ContentType::JSON->value, response()->getContentType());
         $this->assertStringContainsString('Page not found', response()->getContent());
         $this->assertNull(request()->getMatchedRoute());
@@ -195,7 +195,7 @@ class WebAppAdapterTest extends AppTestCase
         ob_end_clean();
 
         $this->assertSame(0, $result);
-        $this->assertSame(StatusCode::NOT_FOUND, response()->getStatusCode());
+        $this->assertSame(StatusCode::NOT_FOUND->value, response()->getStatusCode());
         $this->assertSame(ContentType::JSON->value, response()->getContentType());
         $this->assertStringContainsString('Page not found', response()->getContent());
     }
@@ -209,7 +209,7 @@ class WebAppAdapterTest extends AppTestCase
         ob_end_clean();
 
         $this->assertSame(0, $result);
-        $this->assertSame(StatusCode::NOT_FOUND, response()->getStatusCode());
+        $this->assertSame(StatusCode::NOT_FOUND->value, response()->getStatusCode());
         $this->assertSame(ContentType::HTML->value, response()->getContentType());
         $this->assertNotSame('', response()->getContent());
         $this->assertNull(request()->getMatchedRoute());
@@ -225,7 +225,7 @@ class WebAppAdapterTest extends AppTestCase
         $output = ob_get_clean();
 
         $this->assertSame(0, $result);
-        $this->assertSame(StatusCode::OK, response()->getStatusCode());
+        $this->assertSame(StatusCode::OK->value, response()->getStatusCode());
         $this->assertSame('', response()->getContent());
         $this->assertSame('', $output);
         $this->assertSame('*', response()->getHeader('Access-Control-Allow-Origin'));

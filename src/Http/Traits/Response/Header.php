@@ -15,6 +15,7 @@ use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\App\Enums\ReservedKeys;
 use Quantum\Http\Enums\ContentType;
+use Quantum\Http\Enums\StatusCode;
 use Quantum\Http\Request;
 use ReflectionException;
 
@@ -94,7 +95,7 @@ trait Header
      * Redirect
      * @return self
      */
-    public function redirect(string $url, int $code = 302): self
+    public function redirect(string $url, StatusCode|int $code = 302): self
     {
         $this->setStatusCode($code);
         $this->setHeader('Location', $url);
@@ -108,7 +109,7 @@ trait Header
      * @return self
      * @throws ConfigException|DiException|BaseException|ReflectionException
      */
-    public function back(array $data = [], int $code = 302): self
+    public function back(array $data = [], StatusCode|int $code = 302): self
     {
         if ($data !== []) {
             session()->set(ReservedKeys::PREV_REQUEST->value, $data);

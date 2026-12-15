@@ -33,7 +33,7 @@ class HandleRouteNotFoundStageTest extends AppTestCase
         (new HandleRouteNotFoundStage())->process($this->webContext);
 
         $this->assertSame(response(), $this->webContext->getResponse());
-        $this->assertSame(StatusCode::NOT_FOUND, $this->webContext->getResponse()->getStatusCode());
+        $this->assertSame(StatusCode::NOT_FOUND->value, $this->webContext->getResponse()->getStatusCode());
         $this->assertSame(ContentType::HTML->value, $this->webContext->getResponse()->getContentType());
         $this->assertTrue($this->webContext->isStopped());
     }
@@ -44,7 +44,7 @@ class HandleRouteNotFoundStageTest extends AppTestCase
 
         (new HandleRouteNotFoundStage())->process($this->webContext);
 
-        $this->assertSame(StatusCode::NOT_FOUND, $this->webContext->getResponse()->getStatusCode());
+        $this->assertSame(StatusCode::NOT_FOUND->value, $this->webContext->getResponse()->getStatusCode());
         $this->assertSame(ContentType::JSON->value, $this->webContext->getResponse()->getContentType());
         $this->assertStringContainsString('Page not found', $this->webContext->getResponse()->getContent());
         $this->assertTrue($this->webContext->isStopped());
@@ -56,7 +56,7 @@ class HandleRouteNotFoundStageTest extends AppTestCase
 
         (new HandleRouteNotFoundStage())->process($this->webContext);
 
-        $this->assertSame(StatusCode::NOT_FOUND, $this->webContext->getResponse()->getStatusCode());
+        $this->assertSame(StatusCode::NOT_FOUND->value, $this->webContext->getResponse()->getStatusCode());
         $this->assertSame(ContentType::JSON->value, $this->webContext->getResponse()->getContentType());
         $this->assertTrue($this->webContext->isStopped());
     }

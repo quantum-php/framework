@@ -3,6 +3,7 @@
 namespace Quantum\Tests\Unit\Http\Traits\Response;
 
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Http\Enums\StatusCode;
 
 class HttpResponseStatusTest extends AppTestCase
 {
@@ -39,5 +40,16 @@ class HttpResponseStatusTest extends AppTestCase
         $this->expectException(\InvalidArgumentException::class);
 
         $response->getText(888);
+    }
+
+    public function testResponseStatusTakesACaseOrANumber(): void
+    {
+        $response = response();
+
+        $response->setStatusCode(StatusCode::CREATED);
+
+        $this->assertSame(201, $response->getStatusCode());
+
+        $this->assertSame('Not Found', $response->getText(StatusCode::NOT_FOUND));
     }
 }

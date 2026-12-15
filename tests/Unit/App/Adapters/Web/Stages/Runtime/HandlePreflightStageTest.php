@@ -30,7 +30,7 @@ class HandlePreflightStageTest extends AppTestCase
         (new HandlePreflightStage())->process($this->webContext);
 
         $this->assertSame(response(), $this->webContext->getResponse());
-        $this->assertSame(StatusCode::NO_CONTENT, $this->webContext->getResponse()->getStatusCode());
+        $this->assertSame(StatusCode::NO_CONTENT->value, $this->webContext->getResponse()->getStatusCode());
         $this->assertTrue($this->webContext->isStopped());
     }
 

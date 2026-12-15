@@ -56,7 +56,7 @@ abstract class BaseMiddleware extends Middleware
     /**
      * Handles error response logic.
      */
-    protected function respondWithError(Request $request, $message, int $status = StatusCode::UNPROCESSABLE_ENTITY): Response
+    protected function respondWithError(Request $request, $message, StatusCode|int $status = StatusCode::UNPROCESSABLE_ENTITY): Response
     {
         return response()->json([
             'status' => 'error',
