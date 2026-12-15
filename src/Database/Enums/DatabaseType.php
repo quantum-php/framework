@@ -11,21 +11,16 @@ declare(strict_types=1);
 namespace Quantum\Database\Enums;
 
 /**
- * Class DatabaseType
+ * Enum DatabaseType
  * @package Quantum\Database
- * @codeCoverageIgnore
  */
-final class DatabaseType
+enum DatabaseType: string
 {
-    public const SLEEKDB = 'sleekdb';
+    case SLEEKDB = 'sleekdb';
 
-    public const MYSQL = 'mysql';
+    case MYSQL = 'mysql';
 
-    public const SQLITE = 'sqlite';
+    case SQLITE = 'sqlite';
 
-    public const PGSQL = 'pgsql';
-
-    private function __construct()
-    {
-    }
+    case PGSQL = 'pgsql';
 }
