@@ -180,7 +180,7 @@ class WebAppAdapterTest extends AppTestCase
 
         $this->assertSame(0, $result);
         $this->assertSame(StatusCode::NOT_FOUND, response()->getStatusCode());
-        $this->assertSame(ContentType::JSON, response()->getContentType());
+        $this->assertSame(ContentType::JSON->value, response()->getContentType());
         $this->assertStringContainsString('Page not found', response()->getContent());
         $this->assertNull(request()->getMatchedRoute());
         $this->assertNull(request()->getUri());
@@ -196,7 +196,7 @@ class WebAppAdapterTest extends AppTestCase
 
         $this->assertSame(0, $result);
         $this->assertSame(StatusCode::NOT_FOUND, response()->getStatusCode());
-        $this->assertSame(ContentType::JSON, response()->getContentType());
+        $this->assertSame(ContentType::JSON->value, response()->getContentType());
         $this->assertStringContainsString('Page not found', response()->getContent());
     }
 
@@ -210,7 +210,7 @@ class WebAppAdapterTest extends AppTestCase
 
         $this->assertSame(0, $result);
         $this->assertSame(StatusCode::NOT_FOUND, response()->getStatusCode());
-        $this->assertSame(ContentType::HTML, response()->getContentType());
+        $this->assertSame(ContentType::HTML->value, response()->getContentType());
         $this->assertNotSame('', response()->getContent());
         $this->assertNull(request()->getMatchedRoute());
         $this->assertNull(request()->getUri());

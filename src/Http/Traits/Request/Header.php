@@ -139,14 +139,14 @@ trait Header
         $mediaTypes = $this->getAcceptedMediaTypes();
 
         foreach ($mediaTypes as $mediaType) {
-            if ($mediaType === ContentType::JSON || str_ends_with($mediaType, '+json')) {
+            if ($mediaType === ContentType::JSON->value || str_ends_with($mediaType, '+json')) {
                 return true;
             }
         }
 
         return $this->isAjax()
             && in_array($mediaTypes[0], ['', '*/*', '*'], true)
-            && !in_array(ContentType::HTML, $mediaTypes, true);
+            && !in_array(ContentType::HTML->value, $mediaTypes, true);
     }
 
     /**

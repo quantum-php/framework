@@ -33,10 +33,10 @@ trait Body
      * @var string[]
      */
     private array $formatters = [
-        ContentType::HTML => 'formatHtml',
-        ContentType::XML => 'formatXml',
-        ContentType::JSON => 'formatJson',
-        ContentType::JSONP => 'formatJsonp',
+        ContentType::HTML->value => 'formatHtml',
+        ContentType::XML->value => 'formatXml',
+        ContentType::JSON->value => 'formatJson',
+        ContentType::JSONP->value => 'formatJsonp',
     ];
 
     /**

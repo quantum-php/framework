@@ -77,9 +77,9 @@ trait Header
     /**
      * Sets the content type
      */
-    public function setContentType(string $contentType): self
+    public function setContentType(ContentType|string $contentType): self
     {
-        return $this->setHeader('Content-Type', $contentType);
+        return $this->setHeader('Content-Type', $contentType instanceof ContentType ? $contentType->value : $contentType);
     }
 
     /**
@@ -87,7 +87,7 @@ trait Header
      */
     public function getContentType(): string
     {
-        return $this->getHeader('Content-Type') ?? ContentType::HTML;
+        return $this->getHeader('Content-Type') ?? ContentType::HTML->value;
     }
 
     /**

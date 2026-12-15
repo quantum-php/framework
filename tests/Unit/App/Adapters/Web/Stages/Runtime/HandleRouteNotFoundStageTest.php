@@ -34,7 +34,7 @@ class HandleRouteNotFoundStageTest extends AppTestCase
 
         $this->assertSame(response(), $this->webContext->getResponse());
         $this->assertSame(StatusCode::NOT_FOUND, $this->webContext->getResponse()->getStatusCode());
-        $this->assertSame(ContentType::HTML, $this->webContext->getResponse()->getContentType());
+        $this->assertSame(ContentType::HTML->value, $this->webContext->getResponse()->getContentType());
         $this->assertTrue($this->webContext->isStopped());
     }
 
@@ -45,7 +45,7 @@ class HandleRouteNotFoundStageTest extends AppTestCase
         (new HandleRouteNotFoundStage())->process($this->webContext);
 
         $this->assertSame(StatusCode::NOT_FOUND, $this->webContext->getResponse()->getStatusCode());
-        $this->assertSame(ContentType::JSON, $this->webContext->getResponse()->getContentType());
+        $this->assertSame(ContentType::JSON->value, $this->webContext->getResponse()->getContentType());
         $this->assertStringContainsString('Page not found', $this->webContext->getResponse()->getContent());
         $this->assertTrue($this->webContext->isStopped());
     }
@@ -57,7 +57,7 @@ class HandleRouteNotFoundStageTest extends AppTestCase
         (new HandleRouteNotFoundStage())->process($this->webContext);
 
         $this->assertSame(StatusCode::NOT_FOUND, $this->webContext->getResponse()->getStatusCode());
-        $this->assertSame(ContentType::JSON, $this->webContext->getResponse()->getContentType());
+        $this->assertSame(ContentType::JSON->value, $this->webContext->getResponse()->getContentType());
         $this->assertTrue($this->webContext->isStopped());
     }
 
@@ -75,7 +75,7 @@ class HandleRouteNotFoundStageTest extends AppTestCase
 
         (new HandleRouteNotFoundStage())->process($webContext);
 
-        $this->assertSame(ContentType::JSON, $webContext->getResponse()->getContentType());
+        $this->assertSame(ContentType::JSON->value, $webContext->getResponse()->getContentType());
     }
 
     public function testHandleRouteNotFoundStageIgnoresMatchedRoute(): void
