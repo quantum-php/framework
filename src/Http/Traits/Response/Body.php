@@ -13,6 +13,7 @@ namespace Quantum\Http\Traits\Response;
 use Quantum\Http\Exceptions\HttpException;
 use Quantum\App\Enums\ReservedKeys;
 use Quantum\Http\Enums\ContentType;
+use Quantum\Http\Enums\StatusCode;
 use SimpleXMLElement;
 use DOMDocument;
 use Exception;
@@ -33,10 +34,10 @@ trait Body
      * @var string[]
      */
     private array $formatters = [
-        ContentType::HTML => 'formatHtml',
-        ContentType::XML => 'formatXml',
-        ContentType::JSON => 'formatJson',
-        ContentType::JSONP => 'formatJsonp',
+        ContentType::HTML->value => 'formatHtml',
+        ContentType::XML->value => 'formatXml',
+        ContentType::JSON->value => 'formatJson',
+        ContentType::JSONP->value => 'formatJsonp',
     ];
 
     /**
@@ -89,7 +90,7 @@ trait Body
      * Prepares the JSON response
      * @param array<string, mixed>|null $data
      */
-    public function json(?array $data = null, ?int $code = null): self
+    public function json(?array $data = null, StatusCode|int|null $code = null): self
     {
         $this->setContentType(ContentType::JSON);
 
@@ -110,7 +111,7 @@ trait Body
      * @param array<string, mixed>|null $data
      * @throws HttpException
      */
-    public function jsonp(string $callback, ?array $data = null, ?int $code = null): self
+    public function jsonp(string $callback, ?array $data = null, StatusCode|int|null $code = null): self
     {
         if (!preg_match('/^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*\z/', $callback)) {
             throw HttpException::invalidJsonpCallback();
@@ -145,7 +146,7 @@ trait Body
      * @param array<string, mixed>|null $data
      * @param string $root
      */
-    public function xml(?array $data = null, $root = '<data></data>', ?int $code = null): self
+    public function xml(?array $data = null, $root = '<data></data>', StatusCode|int|null $code = null): self
     {
         $this->setContentType(ContentType::XML);
 
@@ -165,7 +166,7 @@ trait Body
     /**
      * Prepares the HTML content
      */
-    public function html(string $html, ?int $code = null): self
+    public function html(string $html, StatusCode|int|null $code = null): self
     {
         $this->setContentType(ContentType::HTML);
 

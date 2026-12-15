@@ -17,7 +17,7 @@ use Quantum\App\Exceptions\BaseException;
  * @param mixed $data
  * @throws BaseException|ReflectionException
  */
-function crypto_encode($data, string $type = CryptorType::SYMMETRIC): string
+function crypto_encode($data, CryptorType|string $type = CryptorType::SYMMETRIC): string
 {
     $serializedData = serialize($data);
 
@@ -32,7 +32,7 @@ function crypto_encode($data, string $type = CryptorType::SYMMETRIC): string
  * @return mixed|string
  * @throws BaseException|ReflectionException
  */
-function crypto_decode(string $encryptedData, string $type = CryptorType::SYMMETRIC, bool $allowObjects = true)
+function crypto_decode(string $encryptedData, CryptorType|string $type = CryptorType::SYMMETRIC, bool $allowObjects = true)
 {
     if (!valid_base64($encryptedData)) {
         return $encryptedData;
@@ -42,7 +42,7 @@ function crypto_decode(string $encryptedData, string $type = CryptorType::SYMMET
 
     $decryptedData = $cryptor->decrypt($encryptedData);
 
-    $unSerializedData = @unserialize($decryptedData, ['allowed_classes' => $allowObjects && $type === CryptorType::SYMMETRIC]);
+    $unSerializedData = @unserialize($decryptedData, ['allowed_classes' => $allowObjects && !$cryptor->isAsymmetric()]);
 
     if ($unSerializedData !== false) {
         return $unSerializedData;

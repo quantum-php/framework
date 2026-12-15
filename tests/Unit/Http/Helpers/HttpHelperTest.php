@@ -45,8 +45,8 @@ class HttpHelperTest extends AppTestCase
 
         $response = page_not_found_response();
 
-        $this->assertSame(StatusCode::NOT_FOUND, $response->getStatusCode());
-        $this->assertSame(ContentType::JSON, $response->getContentType());
+        $this->assertSame(StatusCode::NOT_FOUND->value, $response->getStatusCode());
+        $this->assertSame(ContentType::JSON->value, $response->getContentType());
         $this->assertStringContainsString('Page not found', $response->getContent());
     }
 
@@ -56,8 +56,8 @@ class HttpHelperTest extends AppTestCase
 
         $response = page_not_found_response();
 
-        $this->assertSame(StatusCode::NOT_FOUND, $response->getStatusCode());
-        $this->assertSame(ContentType::HTML, $response->getContentType());
+        $this->assertSame(StatusCode::NOT_FOUND->value, $response->getStatusCode());
+        $this->assertSame(ContentType::HTML->value, $response->getContentType());
     }
 
     public function testPageNotFoundResponseDecidesByTheGivenRequest(): void
@@ -67,7 +67,7 @@ class HttpHelperTest extends AppTestCase
         $request = new Request();
         $request->setHeader('Accept', 'application/json, text/plain, */*');
 
-        $this->assertSame(ContentType::JSON, page_not_found_response($request)->getContentType());
+        $this->assertSame(ContentType::JSON->value, page_not_found_response($request)->getContentType());
     }
 
     public function testBaseUrlWithoutModulePrefix(): void
@@ -162,6 +162,13 @@ class HttpHelperTest extends AppTestCase
         $this->assertEquals('/home', $this->response->getHeader('Location'));
     }
 
+    public function testRedirectHelpersTakeTheStatusAsACase(): void
+    {
+        $this->assertSame(301, redirect('/home', StatusCode::MOVED_PERMANENTLY)->getStatusCode());
+
+        $this->assertSame(307, redirectWith('/home', [], StatusCode::TEMPORARY_REDIRECT)->getStatusCode());
+    }
+
     public function testRedirectWithOldData(): void
     {
         $this->session = SessionFactory::get();
@@ -197,7 +204,7 @@ class HttpHelperTest extends AppTestCase
 
         $this->assertEquals($referrer, $this->response->getHeader('Location'));
 
-        $this->assertEquals(StatusCode::FOUND, $this->response->getStatusCode());
+        $this->assertEquals(StatusCode::FOUND->value, $this->response->getStatusCode());
 
         server()->flush();
     }
@@ -208,7 +215,7 @@ class HttpHelperTest extends AppTestCase
 
         $this->assertEquals(base_url(), $this->response->getHeader('Location'));
 
-        $this->assertEquals(StatusCode::MOVED_PERMANENTLY, $this->response->getStatusCode());
+        $this->assertEquals(StatusCode::MOVED_PERMANENTLY->value, $this->response->getStatusCode());
     }
 
     public function testRedirectingBackWithOldData(): void

@@ -101,11 +101,11 @@ trait Internal
     protected function detectAndSetContentType(Server $server, ?array $data = null, ?array $files = null): void
     {
         if ($files && count($files) > 0) {
-            $server->set('CONTENT_TYPE', ContentType::FORM_DATA);
+            $server->set('CONTENT_TYPE', ContentType::FORM_DATA->value);
         } elseif ($data) {
-            $server->set('CONTENT_TYPE', ContentType::URL_ENCODED);
+            $server->set('CONTENT_TYPE', ContentType::URL_ENCODED->value);
         } else {
-            $server->set('CONTENT_TYPE', ContentType::HTML);
+            $server->set('CONTENT_TYPE', ContentType::HTML->value);
         }
     }
 }

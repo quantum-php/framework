@@ -32,10 +32,10 @@ class Database
     use RelationalTrait;
 
     public const ADAPTERS = [
-        DatabaseType::SLEEKDB => SleekDbal::class,
-        DatabaseType::MYSQL => IdiormDbal::class,
-        DatabaseType::SQLITE => IdiormDbal::class,
-        DatabaseType::PGSQL => IdiormDbal::class,
+        DatabaseType::SLEEKDB->value => SleekDbal::class,
+        DatabaseType::MYSQL->value => IdiormDbal::class,
+        DatabaseType::SQLITE->value => IdiormDbal::class,
+        DatabaseType::PGSQL->value => IdiormDbal::class,
     ];
 
     /**

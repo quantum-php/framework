@@ -153,7 +153,7 @@ trait RawInput
             return 'file';
         }
 
-        if (str_contains($block, ContentType::OCTET_STREAM)) {
+        if (str_contains($block, ContentType::OCTET_STREAM->value)) {
             return 'stream';
         }
 
@@ -214,7 +214,7 @@ trait RawInput
         $parts = explode("\r\n\r\n", $block, 2);
 
         if (count($parts) < 2) {
-            return ['-unknown-', '-unknown-', ContentType::OCTET_STREAM, ''];
+            return ['-unknown-', '-unknown-', ContentType::OCTET_STREAM->value, ''];
         }
 
         [$rawHeaders, $content] = $parts;
@@ -260,7 +260,7 @@ trait RawInput
     {
         $name = '-unknown-';
         $filename = '-unknown-';
-        $contentType = ContentType::OCTET_STREAM;
+        $contentType = ContentType::OCTET_STREAM->value;
 
         $rawHeaders = preg_replace("/\r\n|\r|\n/", "\n", $rawHeaders) ?? $rawHeaders;
         $lines = explode("\n", $rawHeaders);

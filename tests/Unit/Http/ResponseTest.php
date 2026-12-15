@@ -29,11 +29,20 @@ class ResponseTest extends AppTestCase
     {
         $response = response();
 
-        $this->assertEquals(ContentType::HTML, $response->getContentType());
+        $this->assertSame('text/html', $response->getContentType());
 
         $response->setContentType(ContentType::JSON);
 
-        $this->assertEquals(ContentType::JSON, $response->getContentType());
+        $this->assertSame('application/json', $response->getContentType());
+    }
+
+    public function testResponseContentTypeTakesAnyTypeAsText(): void
+    {
+        $response = response();
+
+        $response->setContentType('text/csv');
+
+        $this->assertSame('text/csv', $response->getContentType());
     }
 
     public function testResponseRedirect(): void

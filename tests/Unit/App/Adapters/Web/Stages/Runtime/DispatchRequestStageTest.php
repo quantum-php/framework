@@ -80,7 +80,7 @@ namespace Quantum\Tests\Unit\App\Adapters\Web\Stages\Runtime {
             (new DispatchRequestStage())->process($this->webContext);
 
             $this->assertSame(response(), $this->webContext->getResponse());
-            $this->assertSame(StatusCode::OK, $this->webContext->getResponse()->getStatusCode());
+            $this->assertSame(StatusCode::OK->value, $this->webContext->getResponse()->getStatusCode());
             $this->assertSame('', $this->webContext->getResponse()->getContent());
         }
 
@@ -126,7 +126,7 @@ namespace Quantum\Tests\Unit\App\Adapters\Web\Stages\Runtime {
             (new DispatchRequestStage())->process($this->webContext);
 
             $this->assertSame(['DispatchStageMwPassThrough'], DispatchStageMwPassThrough::$calls);
-            $this->assertSame(StatusCode::OK, $this->webContext->getResponse()->getStatusCode());
+            $this->assertSame(StatusCode::OK->value, $this->webContext->getResponse()->getStatusCode());
         }
 
         public function testDispatchRequestStageLetsMiddlewareShortCircuit(): void

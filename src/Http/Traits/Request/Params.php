@@ -62,7 +62,7 @@ trait Params
     {
         if (
             !in_array($this->__method, ['PUT', 'PATCH', 'POST'], true) ||
-            $this->__contentType !== ContentType::JSON
+            $this->__contentType !== ContentType::JSON->value
         ) {
             return [];
         }
@@ -78,7 +78,7 @@ trait Params
     {
         if (
             !in_array($this->__method, ['PUT', 'PATCH', 'POST'], true) ||
-            $this->__contentType !== ContentType::URL_ENCODED
+            $this->__contentType !== ContentType::URL_ENCODED->value
         ) {
             return [];
         }
@@ -97,7 +97,7 @@ trait Params
     {
         if (
             !in_array($this->__method, ['PUT', 'PATCH', 'POST'], true) ||
-            $this->__contentType !== ContentType::FORM_DATA
+            $this->__contentType !== ContentType::FORM_DATA->value
         ) {
             return ['params' => [], 'files' => []];
         }
