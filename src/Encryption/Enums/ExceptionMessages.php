@@ -24,4 +24,6 @@ final class ExceptionMessages extends BaseExceptionMessages
 
     public const INVALID_CIPHER = 'The cipher is invalid';
 
+    public const PLAIN_TEXT_TOO_LONG = 'The plain text is too long';
+
 }
