@@ -69,7 +69,10 @@ class AsymmetricEncryptionAdapter implements EncryptionInterface
             throw CryptorException::privateKeyNotProvided();
         }
 
-        openssl_private_decrypt(base64_decode($encrypted), $decrypted, $this->privateKey);
+        if (!openssl_private_decrypt(base64_decode($encrypted), $decrypted, $this->privateKey)) {
+            throw CryptorException::invalidCipher();
+        }
+
         return $decrypted;
     }
 

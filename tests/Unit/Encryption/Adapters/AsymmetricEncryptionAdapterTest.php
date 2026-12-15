@@ -67,4 +67,12 @@ class AsymmetricEncryptionAdapterTest extends AppTestCase
 
         $adapterInstance->decrypt('Some encrypted text');
     }
+
+    public function testAsymmetricEncryptionAdapterDecryptThrowsOnInvalidCipher(): void
+    {
+        $this->expectException(CryptorException::class);
+        $this->expectExceptionMessage(ExceptionMessages::INVALID_CIPHER);
+
+        $this->adapter->decrypt(base64_encode(str_repeat("\xFF", 128)));
+    }
 }

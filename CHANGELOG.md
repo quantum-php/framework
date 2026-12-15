@@ -142,6 +142,7 @@ The format is based on Keep a Changelog.
 - A request path that starts with `//`, such as `//en`, is matched as written: it was read as a host name, so `//`, `//en` and `//anything` reached the home route and `//en/7` matched `/7`; a path the URL parser could not read, such as `/en:80`, also reached the home route. These requests now get a 404 unless a route matches them (#548)
 - `current_url()` returns the URL of a real request with one slash after the host and the query string once; it gave `http://host//en/posts?q=php?q=php` for `/en/posts?q=php` (#774)
 - Paginator links keep every query parameter of the current URL: with two or more besides `page` and `per_page`, `/en/posts?q=php&x=1&page=1` linked to `/en/posts?q=php?x=1&per_page=10&page=2`, so `x` was lost (#777)
+- `AsymmetricEncryptionAdapter::decrypt()`, and so `crypto_decode($value, CryptorType::ASYMMETRIC)`, throws `CryptorException::invalidCipher()` when OpenSSL cannot decrypt the value, as the symmetric adapter does; it stopped with a `TypeError` (#718)
 
 ## [3.1.3] - 2026-12-13
 
