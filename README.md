@@ -56,6 +56,7 @@ php qt serve
 <h2>Learn More</h2>
 
 - [Website](https://quantumphp.io/)
+- [Discord](https://discord.gg/hNQEHhyYGZ)
 
 <h2>Contributing</h2>
 
