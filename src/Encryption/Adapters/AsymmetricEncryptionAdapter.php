@@ -55,7 +55,10 @@ class AsymmetricEncryptionAdapter implements EncryptionInterface
             throw CryptorException::publicKeyNotProvided();
         }
 
-        openssl_public_encrypt($plain, $encrypted, $this->publicKey);
+        if (!openssl_public_encrypt($plain, $encrypted, $this->publicKey)) {
+            throw CryptorException::plainTextTooLong();
+        }
+
         return base64_encode($encrypted);
     }
 
@@ -69,7 +72,10 @@ class AsymmetricEncryptionAdapter implements EncryptionInterface
             throw CryptorException::privateKeyNotProvided();
         }
 
-        openssl_private_decrypt(base64_decode($encrypted), $decrypted, $this->privateKey);
+        if (!openssl_private_decrypt(base64_decode($encrypted), $decrypted, $this->privateKey)) {
+            throw CryptorException::invalidCipher();
+        }
+
         return $decrypted;
     }
 

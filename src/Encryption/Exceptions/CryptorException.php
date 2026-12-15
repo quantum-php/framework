@@ -42,4 +42,12 @@ class CryptorException extends BaseException
             E_WARNING
         );
     }
+
+    public static function plainTextTooLong(): self
+    {
+        return new self(
+            ExceptionMessages::PLAIN_TEXT_TOO_LONG,
+            E_WARNING
+        );
+    }
 }
