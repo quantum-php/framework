@@ -4,6 +4,7 @@ namespace Quantum\Tests\Unit\Http\Traits\Response;
 
 use Quantum\Http\Exceptions\HttpException;
 use Quantum\Tests\Unit\AppTestCase;
+use Quantum\Http\Enums\StatusCode;
 
 class HttpResponseBodyTest extends AppTestCase
 {
@@ -236,5 +237,18 @@ class HttpResponseBodyTest extends AppTestCase
         $this->assertEquals('<div>John Doe</div>', $response->getContent());
 
         $this->assertEquals(200, $response->getStatusCode());
+    }
+
+    public function testResponseBodyMethodsTakeTheStatusAsACase(): void
+    {
+        $response = response();
+
+        $this->assertSame(201, $response->json(['id' => 1], StatusCode::CREATED)->getStatusCode());
+
+        $this->assertSame(202, $response->jsonp('handleData', ['id' => 1], StatusCode::ACCEPTED)->getStatusCode());
+
+        $this->assertSame(400, $response->xml(['id' => 1], '<data></data>', StatusCode::BAD_REQUEST)->getStatusCode());
+
+        $this->assertSame(404, $response->html('<div>Not found</div>', StatusCode::NOT_FOUND)->getStatusCode());
     }
 }

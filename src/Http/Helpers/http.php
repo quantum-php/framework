@@ -64,7 +64,7 @@ function current_url(): string
  * Redirect
  * @throws DiException|ReflectionException
  */
-function redirect(string $url, int $code = StatusCode::FOUND): Response
+function redirect(string $url, StatusCode|int $code = StatusCode::FOUND): Response
 {
     return response()->redirect($url, $code);
 }
@@ -74,7 +74,7 @@ function redirect(string $url, int $code = StatusCode::FOUND): Response
  * @param array<string, mixed> $data
  * @throws ConfigException|DiException|BaseException|ReflectionException
  */
-function redirectWith(string $url, array $data, int $code = StatusCode::FOUND): Response
+function redirectWith(string $url, array $data, StatusCode|int $code = StatusCode::FOUND): Response
 {
     session()->set(ReservedKeys::PREV_REQUEST->value, $data);
     return response()->redirect($url, $code);
@@ -85,7 +85,7 @@ function redirectWith(string $url, array $data, int $code = StatusCode::FOUND): 
  * @param array<string, mixed> $data
  * @throws ConfigException|DiException|BaseException|ReflectionException
  */
-function back(array $data = [], int $code = StatusCode::FOUND): Response
+function back(array $data = [], StatusCode|int $code = StatusCode::FOUND): Response
 {
     return response()->back($data, $code);
 }
@@ -138,7 +138,7 @@ function page_not_found_response(?Request $request = null): Response
     }
 
     return response()->html(
-        partial('errors' . DS . StatusCode::NOT_FOUND),
+        partial('errors' . DS . StatusCode::NOT_FOUND->value),
         StatusCode::NOT_FOUND
     );
 }

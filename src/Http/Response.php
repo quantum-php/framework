@@ -43,7 +43,7 @@ class Response
      */
     public function flush(): void
     {
-        $this->__statusCode = StatusCode::OK;
+        $this->__statusCode = StatusCode::OK->value;
         $this->__headers = [];
         $this->__response = [];
         $this->xmlRoot = '<data></data>';

@@ -30,9 +30,9 @@ class TableFactory
      * The dialect that writes the table SQL of each database driver
      */
     public const DIALECTS = [
-        DatabaseType::MYSQL => MysqlDialect::class,
-        DatabaseType::SQLITE => SqliteDialect::class,
-        DatabaseType::PGSQL => PgsqlDialect::class,
+        DatabaseType::MYSQL->value => MysqlDialect::class,
+        DatabaseType::SQLITE->value => SqliteDialect::class,
+        DatabaseType::PGSQL->value => PgsqlDialect::class,
     ];
 
     /**
@@ -113,7 +113,7 @@ class TableFactory
      */
     private function createDialect(): SchemaDialectInterface
     {
-        $driver = db()->getConfigs()['driver'] ?? DatabaseType::MYSQL;
+        $driver = db()->getConfigs()['driver'] ?? DatabaseType::MYSQL->value;
 
         if (!isset(self::DIALECTS[$driver])) {
             throw DatabaseException::driverNotSupported($driver);

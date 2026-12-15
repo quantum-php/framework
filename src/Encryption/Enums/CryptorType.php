@@ -11,17 +11,12 @@ declare(strict_types=1);
 namespace Quantum\Encryption\Enums;
 
 /**
- * Class CryptorType
+ * Enum CryptorType
  * @package Quantum\Encryption
- * @codeCoverageIgnore
  */
-final class CryptorType
+enum CryptorType: string
 {
-    public const SYMMETRIC = 'symmetric';
+    case SYMMETRIC = 'symmetric';
 
-    public const ASYMMETRIC = 'asymmetric';
-
-    private function __construct()
-    {
-    }
+    case ASYMMETRIC = 'asymmetric';
 }

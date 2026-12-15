@@ -26,8 +26,8 @@ use Quantum\Di\Di;
 class CryptorFactory
 {
     public const ADAPTERS = [
-        CryptorType::SYMMETRIC => SymmetricEncryptionAdapter::class,
-        CryptorType::ASYMMETRIC => AsymmetricEncryptionAdapter::class,
+        CryptorType::SYMMETRIC->value => SymmetricEncryptionAdapter::class,
+        CryptorType::ASYMMETRIC->value => AsymmetricEncryptionAdapter::class,
     ];
 
     /**
@@ -38,7 +38,7 @@ class CryptorFactory
     /**
      * @throws BaseException|ReflectionException
      */
-    public static function get(string $type = CryptorType::SYMMETRIC): Cryptor
+    public static function get(CryptorType|string $type = CryptorType::SYMMETRIC): Cryptor
     {
         if (!Di::isRegistered(self::class)) {
             Di::register(self::class);
@@ -50,8 +50,10 @@ class CryptorFactory
     /**
      * @throws BaseException
      */
-    public function resolve(string $type = CryptorType::SYMMETRIC): Cryptor
+    public function resolve(CryptorType|string $type = CryptorType::SYMMETRIC): Cryptor
     {
+        $type = $type instanceof CryptorType ? $type->value : $type;
+
         return $this->instances[$type] ??= $this->createInstance($type);
     }
 

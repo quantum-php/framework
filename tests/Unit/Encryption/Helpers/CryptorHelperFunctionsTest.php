@@ -107,4 +107,34 @@ class CryptorHelperFunctionsTest extends AppTestCase
         $this->assertNotInstanceOf(stdClass::class, $decryptedObject);
         $this->assertInstanceOf(__PHP_Incomplete_Class::class, $decryptedObject);
     }
+
+    public function testCryptoEncodeAndDecodeTakeTheTypeAsCaseOrText(): void
+    {
+        $encryptedString = crypto_encode('simple string', CryptorType::ASYMMETRIC);
+
+        $this->assertSame('simple string', crypto_decode($encryptedString, 'asymmetric'));
+    }
+
+    public function testCryptoDecodeWithAsymmetricTypeAsTextDoesNotBuildObjects(): void
+    {
+        $objectValue = new stdClass();
+        $objectValue->key = 'value';
+
+        $encryptedObject = CryptorFactory::get('asymmetric')->encrypt(serialize($objectValue));
+
+        $decryptedObject = crypto_decode($encryptedObject, 'asymmetric');
+
+        $this->assertInstanceOf(__PHP_Incomplete_Class::class, $decryptedObject);
+    }
+
+    public function testCryptoDecodeWithSymmetricTypeAsTextBuildsObjects(): void
+    {
+        $objectValue = new stdClass();
+        $objectValue->key = 'value';
+
+        $decryptedObject = crypto_decode(crypto_encode($objectValue, 'symmetric'), 'symmetric');
+
+        $this->assertInstanceOf(stdClass::class, $decryptedObject);
+        $this->assertSame('value', $decryptedObject->key);
+    }
 }
