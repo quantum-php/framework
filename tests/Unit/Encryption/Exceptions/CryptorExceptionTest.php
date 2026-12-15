@@ -33,4 +33,13 @@ class CryptorExceptionTest extends AppTestCase
         $this->assertSame('The cipher is invalid', $exception->getMessage());
         $this->assertSame(E_WARNING, $exception->getCode());
     }
+
+    public function testPlainTextTooLong(): void
+    {
+        $exception = CryptorException::plainTextTooLong();
+
+        $this->assertInstanceOf(CryptorException::class, $exception);
+        $this->assertSame('The plain text is too long', $exception->getMessage());
+        $this->assertSame(E_WARNING, $exception->getCode());
+    }
 }

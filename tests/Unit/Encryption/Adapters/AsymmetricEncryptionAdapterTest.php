@@ -75,4 +75,12 @@ class AsymmetricEncryptionAdapterTest extends AppTestCase
 
         $this->adapter->decrypt(base64_encode(str_repeat("\xFF", 128)));
     }
+
+    public function testAsymmetricEncryptionAdapterEncryptThrowsOnTooLongPlainText(): void
+    {
+        $this->expectException(CryptorException::class);
+        $this->expectExceptionMessage(ExceptionMessages::PLAIN_TEXT_TOO_LONG);
+
+        $this->adapter->encrypt(str_repeat('a', 118));
+    }
 }
