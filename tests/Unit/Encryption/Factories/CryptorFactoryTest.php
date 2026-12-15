@@ -59,4 +59,9 @@ class CryptorFactoryTest extends AppTestCase
 
         $this->assertSame($cryptor1, $cryptor2);
     }
+
+    public function testCryptorFactoryTakesTheAdapterAsCaseOrText(): void
+    {
+        $this->assertSame(CryptorFactory::get(CryptorType::ASYMMETRIC), CryptorFactory::get('asymmetric'));
+    }
 }
