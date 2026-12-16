@@ -46,6 +46,7 @@ class MigrationMigrateCommand extends CliCommand
      */
     protected array $options = [
         ['step', 's', 'optional', 'Number of migrations to apply'],
+        ['yes', 'y', 'none', 'Acceptance of the confirmation'],
     ];
 
     /**
@@ -57,7 +58,7 @@ class MigrationMigrateCommand extends CliCommand
 
         $direction = $this->getArgument('direction') ?: MigrationManager::UPGRADE;
 
-        if ($direction == 'down' && !$this->confirm('This operation will revert all the database changes, including the data. Continue?')) {
+        if ($direction == 'down' && !$this->getOption('yes') && !$this->confirm('This operation will revert all the database changes, including the data. Continue?')) {
             $this->info('Operation was canceled!');
             return;
         }
