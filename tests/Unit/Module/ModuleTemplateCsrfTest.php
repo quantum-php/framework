@@ -11,12 +11,14 @@ class ModuleTemplateCsrfTest extends AppTestCase
 {
     public function testDemoApiWriteRoutesSwitchCsrfOff(): void
     {
-        $writeRoutes = $this->writeRoutes('DemoApi');
+        foreach (['DemoApiSingle', 'DemoApiMulti'] as $module) {
+            $writeRoutes = $this->writeRoutes($module);
 
-        $this->assertNotEmpty($writeRoutes);
+            $this->assertNotEmpty($writeRoutes, $module);
 
-        foreach ($writeRoutes as $route) {
-            $this->assertFalse($route->getCsrf(), $route->getPattern());
+            foreach ($writeRoutes as $route) {
+                $this->assertFalse($route->getCsrf(), $module . ' ' . $route->getPattern());
+            }
         }
     }
 
@@ -27,7 +29,7 @@ class ModuleTemplateCsrfTest extends AppTestCase
 
     public function testWebTemplateWriteRoutesKeepCsrfChecked(): void
     {
-        foreach (['DemoWeb', 'Toolkit'] as $module) {
+        foreach (['DemoWebSingle', 'DemoWebMulti', 'Toolkit'] as $module) {
             $writeRoutes = $this->writeRoutes($module);
 
             $this->assertNotEmpty($writeRoutes, $module);

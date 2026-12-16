@@ -69,9 +69,7 @@ class ModuleGenerateCommand extends CliCommand
                 $this->getOption('with-assets')
             );
 
-            $moduleManager->writeContents();
-
-            $moduleManager->addModuleConfig();
+            $moduleManager->create();
 
             $this->info($moduleName . ' module successfully created');
         } catch (Exception $e) {

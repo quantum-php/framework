@@ -102,8 +102,10 @@ class LangTokenTemplatesTest extends AppTestCase
     public static function templateProvider(): array
     {
         return [
-            'demo-web' => ['DemoWeb'],
-            'demo-api' => ['DemoApi'],
+            'demo-web-single' => ['DemoWebSingle'],
+            'demo-web' => ['DemoWebMulti'],
+            'demo-api-single' => ['DemoApiSingle'],
+            'demo-api' => ['DemoApiMulti'],
         ];
     }
 
