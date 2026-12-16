@@ -90,6 +90,7 @@ The format is based on Keep a Changelog.
 
 ### Removed
 - **BREAKING:** The controller property `$csrfVerification` is removed and has no effect. A module that declares `public bool $csrfVerification = false;`, such as an API module generated before 3.2.0, must add `->csrf(false)` to its routes or route groups instead, or its write requests fail the CSRF check (GHSA-m6hv-x52f-vp2m)
+- **BREAKING:** `ModuleManager::DEFAULT_TEMPLATE` is removed. It named the template whose module gets the empty prefix in `shared/config/modules.php`, `DemoWeb`, which a module generated from it still gets; it was never the default of `--template`, which is `DefaultWeb`. Code that reads the constant must use the template name itself (#812)
 
 ### Deprecated
 - `shared/config/env.php` is deprecated and will be removed in 3.3.0: set the environment with `APP_ENV` in the web server, the container or the shell, or with `--env` on `php qt` commands. It still works as the fallback after `APP_ENV`. In debug mode, while the file exists, every request and every `php qt` command logs a deprecation warning through the application's error handler; outside debug mode nothing is reported (#714)

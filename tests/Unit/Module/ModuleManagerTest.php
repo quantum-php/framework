@@ -50,6 +50,19 @@ class ModuleManagerTest extends AppTestCase
         $this->assertEquals('Api module.', $result->message);
     }
 
+    public function testModuleFromDemoWebTemplateHasNoPrefix(): void
+    {
+        $moduleManager = new ModuleManager('Web', 'DemoWeb', true);
+
+        $moduleManager->writeContents();
+
+        $moduleManager->addModuleConfig();
+
+        $modules = $this->fs->require($this->modulesConfigPath);
+
+        $this->assertSame('', $modules['Web']['prefix']);
+    }
+
     public function testAddModuleConfigWithoutModule(): void
     {
         $moduleManager = new ModuleManager('Api', 'DefaultApi', 'yes', false);
@@ -89,19 +102,21 @@ class ModuleManagerTest extends AppTestCase
     {
         $moduleConfigs = $this->fs->require($this->modulesConfigPath);
 
-        $apiModulePath = App::getBaseDir() . DS . 'modules' . DS . 'Api';
+        foreach (['Api', 'Web'] as $module) {
+            $modulePath = App::getBaseDir() . DS . 'modules' . DS . $module;
 
-        if (isset($moduleConfigs['Api'])) {
-            unset($moduleConfigs['Api']);
+            if (isset($moduleConfigs[$module])) {
+                unset($moduleConfigs[$module]);
 
-            $this->fs->put(
-                $this->modulesConfigPath,
-                "<?php\n\nreturn " . export($moduleConfigs) . ";\n"
-            );
-        }
+                $this->fs->put(
+                    $this->modulesConfigPath,
+                    "<?php\n\nreturn " . export($moduleConfigs) . ";\n"
+                );
+            }
 
-        if ($this->fs->isDirectory($apiModulePath)) {
-            deleteDirectoryWithFiles($apiModulePath);
+            if ($this->fs->isDirectory($modulePath)) {
+                deleteDirectoryWithFiles($modulePath);
+            }
         }
 
         parent::tearDown();

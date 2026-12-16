@@ -27,7 +27,10 @@ use Exception;
  */
 class ModuleManager
 {
-    public const DEFAULT_TEMPLATE = 'DemoWeb';
+    /**
+     * Templates whose module is served without a prefix
+     */
+    private const UNPREFIXED_TEMPLATES = ['DemoWeb'];
 
     protected FileSystem $fs;
 
@@ -210,7 +213,7 @@ class ModuleManager
     private function getModuleOptions(string $module): array
     {
         return [
-            'prefix' => $this->template == self::DEFAULT_TEMPLATE ? '' : strtolower($module),
+            'prefix' => in_array($this->template, self::UNPREFIXED_TEMPLATES, true) ? '' : strtolower($module),
             'enabled' => $this->optionEnabled,
         ];
     }
