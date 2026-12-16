@@ -2,6 +2,7 @@
 
 namespace Quantum\Tests\Unit\Module;
 
+use Quantum\Module\Exceptions\ModuleException;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Module\ModuleManager;
 use Quantum\App\App;
@@ -23,9 +24,7 @@ class ModuleManagerTest extends AppTestCase
     {
         $moduleManager = new ModuleManager('Api', 'DefaultApi', 'yes', false);
 
-        $moduleManager->writeContents();
-
-        $moduleManager->addModuleConfig();
+        $moduleManager->create();
 
         $modules = $this->fs->require($this->modulesConfigPath);
 
@@ -52,41 +51,121 @@ class ModuleManagerTest extends AppTestCase
 
     public function testModuleFromDemoWebTemplateHasNoPrefix(): void
     {
-        $moduleManager = new ModuleManager('Web', 'DemoWeb', true);
-
-        $moduleManager->writeContents();
-
-        $moduleManager->addModuleConfig();
+        (new ModuleManager('Web', 'DemoWeb', true))->create();
 
         $modules = $this->fs->require($this->modulesConfigPath);
 
         $this->assertSame('', $modules['Web']['prefix']);
     }
 
-    public function testAddModuleConfigWithoutModule(): void
+    public function testCreateRefusesASecondModuleWithoutPrefix(): void
     {
-        $moduleManager = new ModuleManager('Api', 'DefaultApi', 'yes', false);
+        (new ModuleManager('Web', 'DemoWeb', true))->create();
 
-        $this->expectException(Exception::class);
+        $this->expectException(ModuleException::class);
 
-        $this->expectExceptionMessage('Module directory does not exist, skipping config update.');
+        $this->expectExceptionMessage('A module or prefix named `Web` already exists');
 
-        $moduleManager->addModuleConfig();
+        (new ModuleManager('Blog', 'DemoWeb', true))->create();
     }
 
-    public function testIncompleteCopyTemplates(): void
+    public function testRefusedModuleWithoutPrefixWritesNothing(): void
     {
-        $moduleManager = Mockery::mock(ModuleManager::class, ['Api', 'DefaultApi', 'yes', false])->makePartial();
+        (new ModuleManager('Web', 'DemoWeb', true))->create();
 
-        $moduleManager->shouldAllowMockingProtectedMethods();
+        $configBefore = $this->fs->get($this->modulesConfigPath);
 
-        $moduleManager->shouldReceive('verifyModuleFilesCreated')->andReturn(false);
+        try {
+            (new ModuleManager('Blog', 'DemoWeb', true))->create();
+        } catch (ModuleException) {
+            // The refusal itself is checked by testCreateRefusesASecondModuleWithoutPrefix
+        }
 
-        $this->expectException(Exception::class);
+        $this->assertFalse($this->fs->isDirectory($this->modulePath('Blog')));
+
+        $this->assertSame($configBefore, $this->fs->get($this->modulesConfigPath));
+    }
+
+    public function testCreateRefusesAModuleWithTheSameName(): void
+    {
+        (new ModuleManager('Api', 'DefaultApi', true))->create();
+
+        $this->expectException(ModuleException::class);
+
+        $this->expectExceptionMessage('A module or prefix named `Api` already exists');
+
+        (new ModuleManager('Api', 'DefaultApi', true))->create();
+    }
+
+    public function testRefusedModuleWithTheSameNameKeepsItsFiles(): void
+    {
+        (new ModuleManager('Api', 'DefaultApi', true))->create();
+
+        $controller = $this->modulePath('Api') . DS . 'Controllers' . DS . 'MainController.php';
+
+        $this->fs->put($controller, '<?php // edited');
+
+        try {
+            (new ModuleManager('Api', 'DefaultApi', true))->create();
+        } catch (ModuleException) {
+            // The refusal itself is checked by testCreateRefusesAModuleWithTheSameName
+        }
+
+        $this->assertSame('<?php // edited', $this->fs->get($controller));
+    }
+
+    public function testCreateRefusesAnExistingFolderWithoutConfig(): void
+    {
+        $this->fs->makeDirectory($this->modulePath('Api'));
+
+        $this->expectException(ModuleException::class);
+
+        $this->expectExceptionMessage('A module or prefix named `Api` already exists');
+
+        (new ModuleManager('Api', 'DefaultApi', true))->create();
+    }
+
+    public function testRefusedExistingFolderKeepsItsFilesAndConfig(): void
+    {
+        $this->fs->makeDirectory($this->modulePath('Api'));
+
+        $this->fs->put($this->modulePath('Api') . DS . 'notes.txt', 'mine');
+
+        $configBefore = $this->fs->get($this->modulesConfigPath);
+
+        try {
+            (new ModuleManager('Api', 'DefaultApi', true))->create();
+        } catch (ModuleException) {
+            // The refusal itself is checked by testCreateRefusesAnExistingFolderWithoutConfig
+        }
+
+        $this->assertSame(['notes.txt'], array_values(array_diff(scandir($this->modulePath('Api')), ['.', '..'])));
+
+        $this->assertSame($configBefore, $this->fs->get($this->modulesConfigPath));
+    }
+
+    public function testCreateWithIncompleteCopyFails(): void
+    {
+        $this->expectException(ModuleException::class);
 
         $this->expectExceptionMessage('Module creation incomplete: missing files.');
 
-        $moduleManager->writeContents();
+        $this->incompleteCopyModuleManager()->create();
+    }
+
+    public function testCreateWithIncompleteCopyLeavesNoModule(): void
+    {
+        $configBefore = $this->fs->get($this->modulesConfigPath);
+
+        try {
+            $this->incompleteCopyModuleManager()->create();
+        } catch (ModuleException) {
+            // The failure itself is checked by testCreateWithIncompleteCopyFails
+        }
+
+        $this->assertFalse($this->fs->isDirectory($this->modulePath('Api')));
+
+        $this->assertSame($configBefore, $this->fs->get($this->modulesConfigPath));
     }
 
     public function testInvalidTemplate(): void
@@ -95,15 +174,15 @@ class ModuleManagerTest extends AppTestCase
 
         $this->expectException(Exception::class);
 
-        $moduleManager->writeContents();
+        $moduleManager->create();
     }
 
     public function tearDown(): void
     {
         $moduleConfigs = $this->fs->require($this->modulesConfigPath);
 
-        foreach (['Api', 'Web'] as $module) {
-            $modulePath = App::getBaseDir() . DS . 'modules' . DS . $module;
+        foreach (['Api', 'Web', 'Blog'] as $module) {
+            $modulePath = $this->modulePath($module);
 
             if (isset($moduleConfigs[$module])) {
                 unset($moduleConfigs[$module]);
@@ -120,5 +199,21 @@ class ModuleManagerTest extends AppTestCase
         }
 
         parent::tearDown();
+    }
+
+    private function modulePath(string $module): string
+    {
+        return App::getBaseDir() . DS . 'modules' . DS . $module;
+    }
+
+    private function incompleteCopyModuleManager(): ModuleManager
+    {
+        $moduleManager = Mockery::mock(ModuleManager::class, ['Api', 'DefaultApi', true])->makePartial();
+
+        $moduleManager->shouldAllowMockingProtectedMethods();
+
+        $moduleManager->shouldReceive('verifyModuleFilesCreated')->andReturn(false);
+
+        return $moduleManager;
     }
 }

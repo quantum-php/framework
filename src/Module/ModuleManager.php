@@ -18,7 +18,6 @@ use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\Storage\FileSystem;
 use ReflectionException;
-use Quantum\Di\Di;
 use Exception;
 
 /**
@@ -75,35 +74,38 @@ class ModuleManager
     }
 
     /**
+     * Creates the module: copies the template and adds the module to shared/config/modules.php.
+     * A module whose name, prefix or folder is already in use is refused before anything is written,
+     * and a module that fails while it is written is removed again
      * @throws ModuleException|ExceptionInterface|Exception
      */
-    public function addModuleConfig(): void
+    public function create(): void
     {
-        if (!$this->fs->isDirectory($this->modulePath)) {
-            throw ModuleException::missingModuleDirectory();
-        }
+        $moduleConfigs = $this->readModuleConfigs();
 
-        if (!Di::isRegistered(ModuleLoader::class)) {
-            Di::register(ModuleLoader::class);
-        }
+        $this->validateModuleIsNew($moduleConfigs);
 
-        $moduleConfigs = Di::get(ModuleLoader::class)->getModuleConfigs();
+        try {
+            $this->copyModuleFiles();
 
-        foreach ($moduleConfigs as $module => $options) {
-            if ($module == $this->moduleName || $options['prefix'] == strtolower($this->moduleName)) {
-                throw ModuleException::moduleAlreadyExists($this->moduleName);
+            if (!$this->fs->isDirectory($this->modulePath)) {
+                throw ModuleException::missingModuleDirectory();
             }
+
+            $moduleConfigs[$this->moduleName] = $this->getModuleOptions($this->moduleName);
+
+            $this->updateModuleConfigFile($moduleConfigs);
+        } catch (Exception $e) {
+            $this->removeModuleFiles();
+
+            throw $e;
         }
-
-        $moduleConfigs[$this->moduleName] = $this->getModuleOptions($this->moduleName);
-
-        $this->updateModuleConfigFile($moduleConfigs);
     }
 
     /**
      * @throws Exception
      */
-    public function writeContents(): void
+    private function copyModuleFiles(): void
     {
         if (!$this->fs->isDirectory(modules_dir())) {
             $this->fs->makeDirectory(modules_dir());
@@ -205,6 +207,56 @@ class ModuleManager
         ];
 
         return str_replace(array_keys($placeholders), array_values($placeholders), $content);
+    }
+
+    /**
+     * Refuses a module whose name, prefix or folder another module already uses
+     * @param array<string, array<string, mixed>> $moduleConfigs
+     * @throws ModuleException
+     */
+    private function validateModuleIsNew(array $moduleConfigs): void
+    {
+        $prefix = $this->getModuleOptions($this->moduleName)['prefix'];
+
+        foreach ($moduleConfigs as $module => $options) {
+            if ($module == $this->moduleName || $options['prefix'] == strtolower($this->moduleName)) {
+                throw ModuleException::moduleAlreadyExists($this->moduleName);
+            }
+
+            if ($options['prefix'] === $prefix) {
+                throw ModuleException::moduleAlreadyExists($module);
+            }
+        }
+
+        if ($this->fs->isDirectory($this->modulePath) || ($this->withAssets && $this->fs->isDirectory($this->assetsPath))) {
+            throw ModuleException::moduleAlreadyExists($this->moduleName);
+        }
+    }
+
+    /**
+     * Reads shared/config/modules.php from the file, which another module may have changed in this run
+     * @return array<string, array<string, mixed>>
+     * @throws ModuleException
+     */
+    private function readModuleConfigs(): array
+    {
+        if (!$this->fs->exists($this->modulesConfigPath)) {
+            throw ModuleException::moduleConfigNotFound();
+        }
+
+        return $this->fs->require($this->modulesConfigPath);
+    }
+
+    /**
+     * Removes the folders of a module that failed while it was created; validateModuleIsNew() made sure they were new
+     */
+    private function removeModuleFiles(): void
+    {
+        deleteDirectoryWithFiles($this->modulePath);
+
+        if ($this->withAssets) {
+            deleteDirectoryWithFiles($this->assetsPath);
+        }
     }
 
     /**

@@ -41,6 +41,12 @@ class DemoServicesTemplatesTest extends AppTestCase
 
     public static function tearDownAfterClass(): void
     {
+        $modulesConfigPath = PROJECT_ROOT . DS . 'shared' . DS . 'config' . DS . 'modules.php';
+
+        $moduleConfigs = array_diff_key(require $modulesConfigPath, array_flip(self::$modules));
+
+        file_put_contents($modulesConfigPath, "<?php\n\nreturn " . export($moduleConfigs) . ";\n");
+
         foreach (self::$modules as $module) {
             // No warning if Windows keeps a folder: printed here, it would stop later tests from starting a session
             @deleteDirectoryWithFiles(PROJECT_ROOT . DS . 'modules' . DS . $module);
@@ -128,7 +134,7 @@ class DemoServicesTemplatesTest extends AppTestCase
         $this->module = $template;
 
         if (!in_array($template, self::$modules, true)) {
-            (new ModuleManager($template, $template, true))->writeContents();
+            (new ModuleManager($template, $template, true))->create();
 
             self::$modules[] = $template;
         }
