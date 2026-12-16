@@ -18,6 +18,7 @@ use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\Storage\FileSystem;
 use ReflectionException;
+use Throwable;
 use Exception;
 
 /**
@@ -95,7 +96,7 @@ class ModuleManager
             $moduleConfigs[$this->moduleName] = $this->getModuleOptions($this->moduleName);
 
             $this->updateModuleConfigFile($moduleConfigs);
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->removeModuleFiles();
 
             throw $e;

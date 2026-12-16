@@ -7,6 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Module\ModuleManager;
 use Quantum\App\App;
+use TypeError;
 use Exception;
 use Mockery;
 
@@ -163,6 +164,27 @@ class ModuleManagerTest extends AppTestCase
             $this->incompleteCopyModuleManager()->create();
         } catch (ModuleException) {
             // The failure itself is checked by testCreateWithIncompleteCopyFails
+        }
+
+        $this->assertFalse($this->fs->isDirectory($this->modulePath('Api')));
+
+        $this->assertSame($configBefore, $this->fs->get($this->modulesConfigPath));
+    }
+
+    public function testCreateThatFailsWithAnErrorLeavesNoModule(): void
+    {
+        $configBefore = $this->fs->get($this->modulesConfigPath);
+
+        $moduleManager = Mockery::mock(ModuleManager::class, ['Api', 'DefaultApi', true])->makePartial();
+
+        $moduleManager->shouldAllowMockingProtectedMethods();
+
+        $moduleManager->shouldReceive('verifyModuleFilesCreated')->andThrow(new TypeError('Failed while writing'));
+
+        try {
+            $moduleManager->create();
+        } catch (TypeError) {
+            // An Error, not an Exception, must not leave the copied files behind either
         }
 
         $this->assertFalse($this->fs->isDirectory($this->modulePath('Api')));
