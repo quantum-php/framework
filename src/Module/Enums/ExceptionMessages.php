@@ -22,6 +22,8 @@ final class ExceptionMessages extends BaseExceptionMessages
 
     public const MODULE_CONFIG_NOT_FOUND = 'Config not found for a module';
 
+    public const MODULE_CONFIG_NOT_UPDATED = 'Failed to update the module config file';
+
     public const MODULE_CREATION_INCOMPLETE = 'Module creation incomplete: missing files.';
 
     public const MISSING_MODULE_TEMPLATE = 'Template `{%1}` does not exist';

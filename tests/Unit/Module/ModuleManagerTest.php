@@ -6,6 +6,7 @@ use Quantum\Module\Exceptions\ModuleException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Module\ModuleManager;
+use ReflectionProperty;
 use Quantum\App\App;
 use TypeError;
 use Exception;
@@ -192,6 +193,30 @@ class ModuleManagerTest extends AppTestCase
         $this->assertSame($configBefore, $this->fs->get($this->modulesConfigPath));
     }
 
+    public function testCreateFailsWhenTheModuleConfigCannotBeWritten(): void
+    {
+        $this->expectException(ModuleException::class);
+
+        $this->expectExceptionMessage('Failed to update the module config file');
+
+        $this->unwritableConfigModuleManager()->create();
+    }
+
+    public function testModuleWhoseConfigCannotBeWrittenIsRemoved(): void
+    {
+        $configBefore = $this->fs->get($this->modulesConfigPath);
+
+        try {
+            $this->unwritableConfigModuleManager()->create();
+        } catch (ModuleException) {
+            // The failure itself is checked by testCreateFailsWhenTheModuleConfigCannotBeWritten
+        }
+
+        $this->assertFalse($this->fs->isDirectory($this->modulePath('Api')));
+
+        $this->assertSame($configBefore, $this->fs->get($this->modulesConfigPath));
+    }
+
     public function testCreateWithIncompleteCopyLeavesNoAssets(): void
     {
         try {
@@ -271,6 +296,28 @@ class ModuleManagerTest extends AppTestCase
     private function modulePath(string $module): string
     {
         return App::getBaseDir() . DS . 'modules' . DS . $module;
+    }
+
+    /**
+     * A module manager whose file system writes every file except shared/config/modules.php
+     */
+    private function unwritableConfigModuleManager(): ModuleManager
+    {
+        $moduleManager = new ModuleManager('Api', 'DefaultApi', true);
+
+        $realFs = $this->fs;
+
+        $fs = Mockery::mock($realFs);
+
+        $fs->shouldReceive('put')->andReturnUsing(function (string $filename, $content) use ($realFs) {
+            return $filename === $this->modulesConfigPath ? false : $realFs->put($filename, $content);
+        });
+
+        $property = new ReflectionProperty(ModuleManager::class, 'fs');
+
+        $property->setValue($moduleManager, $fs);
+
+        return $moduleManager;
     }
 
     private function incompleteCopyModuleManager(string $module = 'Api', string $template = 'DefaultApi', bool $withAssets = false): ModuleManager

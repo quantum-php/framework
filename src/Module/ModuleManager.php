@@ -273,14 +273,18 @@ class ModuleManager
 
     /**
      * @param array<string, array<string, mixed>> $moduleConfigs
-     * @throws ExceptionInterface
+     * @throws ExceptionInterface|ModuleException
      */
     private function updateModuleConfigFile(array $moduleConfigs): void
     {
-        $this->fs->put(
+        $written = $this->fs->put(
             $this->modulesConfigPath,
             "<?php\n\nreturn " . export($moduleConfigs) . ";\n"
         );
+
+        if ($written === false) {
+            throw ModuleException::moduleConfigNotUpdated();
+        }
     }
 
     /**

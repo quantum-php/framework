@@ -34,6 +34,14 @@ class ModuleException extends \Exception
         );
     }
 
+    public static function moduleConfigNotUpdated(): self
+    {
+        return new self(
+            ExceptionMessages::MODULE_CONFIG_NOT_UPDATED,
+            E_ERROR
+        );
+    }
+
     public static function moduleCreationIncomplete(): self
     {
         return new self(
