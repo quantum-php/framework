@@ -21,6 +21,13 @@ class ModuleExceptionTest extends AppTestCase
         $this->assertSame(E_ERROR, $e->getCode());
     }
 
+    public function testModuleConfigNotUpdated(): void
+    {
+        $e = ModuleException::moduleConfigNotUpdated();
+        $this->assertSame('Failed to update the module config file', $e->getMessage());
+        $this->assertSame(E_ERROR, $e->getCode());
+    }
+
     public function testModuleCreationIncomplete(): void
     {
         $e = ModuleException::moduleCreationIncomplete();
