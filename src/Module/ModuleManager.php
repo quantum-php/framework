@@ -29,7 +29,7 @@ class ModuleManager
     /**
      * Templates whose module is served without a prefix
      */
-    private const UNPREFIXED_TEMPLATES = ['DemoWeb'];
+    private const UNPREFIXED_TEMPLATES = ['DemoWebMulti'];
 
     protected FileSystem $fs;
 

@@ -61,7 +61,7 @@ class PostRoutesTemplatesTest extends TestCase
 
     public function testDemoWebEditorValidatesOnlyThePostForm(): void
     {
-        $editor = (string) file_get_contents($this->templateDir('DemoWeb') . '/src/Middlewares/Editor.php.tpl');
+        $editor = (string) file_get_contents($this->templateDir('DemoWebMulti') . '/src/Middlewares/Editor.php.tpl');
 
         // The delete routes are POST too, and send no post form to validate
         $this->assertStringContainsString("in_array(current_action(), ['create', 'amend'], true)", $editor);
@@ -74,7 +74,7 @@ class PostRoutesTemplatesTest extends TestCase
     public static function postRoutesProvider(): array
     {
         return [
-            'demo-web' => ['DemoWeb', ['my-posts/delete/', 'my-posts/delete-image/', 'comments/delete/', 'signout']],
+            'demo-web' => ['DemoWebMulti', ['my-posts/delete/', 'my-posts/delete-image/', 'comments/delete/', 'signout']],
             'toolkit' => ['Toolkit', ['email/delete/', 'database/delete']],
         ];
     }

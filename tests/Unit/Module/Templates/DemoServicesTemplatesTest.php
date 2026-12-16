@@ -122,10 +122,10 @@ class DemoServicesTemplatesTest extends AppTestCase
     public static function templatesAndDatabases(): array
     {
         return [
-            'DemoWeb on SQLite' => ['DemoWeb', 'sqlite'],
-            'DemoWeb on SleekDB' => ['DemoWeb', 'sleekdb'],
-            'DemoApi on SQLite' => ['DemoApi', 'sqlite'],
-            'DemoApi on SleekDB' => ['DemoApi', 'sleekdb'],
+            'DemoWebMulti on SQLite' => ['DemoWebMulti', 'sqlite'],
+            'DemoWebMulti on SleekDB' => ['DemoWebMulti', 'sleekdb'],
+            'DemoApiMulti on SQLite' => ['DemoApiMulti', 'sqlite'],
+            'DemoApiMulti on SleekDB' => ['DemoApiMulti', 'sleekdb'],
         ];
     }
 

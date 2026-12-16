@@ -11,7 +11,7 @@ class AboutTemplateTest extends TestCase
     public function setUp(): void
     {
         $this->template = (string) file_get_contents(
-            dirname(__DIR__, 4) . '/src/Module/Templates/DemoWeb/src/Views/pages/about.php.tpl'
+            dirname(__DIR__, 4) . '/src/Module/Templates/DemoWebMulti/src/Views/pages/about.php.tpl'
         );
     }
 

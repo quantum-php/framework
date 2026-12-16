@@ -3,6 +3,7 @@
 namespace Quantum\Tests\Unit\Module;
 
 use Quantum\Module\Exceptions\ModuleException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Module\ModuleManager;
 use Quantum\App\App;
@@ -51,7 +52,7 @@ class ModuleManagerTest extends AppTestCase
 
     public function testModuleFromDemoWebTemplateHasNoPrefix(): void
     {
-        (new ModuleManager('Web', 'DemoWeb', true))->create();
+        (new ModuleManager('Web', 'DemoWebMulti', true))->create();
 
         $modules = $this->fs->require($this->modulesConfigPath);
 
@@ -60,23 +61,23 @@ class ModuleManagerTest extends AppTestCase
 
     public function testCreateRefusesASecondModuleWithoutPrefix(): void
     {
-        (new ModuleManager('Web', 'DemoWeb', true))->create();
+        (new ModuleManager('Web', 'DemoWebMulti', true))->create();
 
         $this->expectException(ModuleException::class);
 
         $this->expectExceptionMessage('A module or prefix named `Web` already exists');
 
-        (new ModuleManager('Blog', 'DemoWeb', true))->create();
+        (new ModuleManager('Blog', 'DemoWebMulti', true))->create();
     }
 
     public function testRefusedModuleWithoutPrefixWritesNothing(): void
     {
-        (new ModuleManager('Web', 'DemoWeb', true))->create();
+        (new ModuleManager('Web', 'DemoWebMulti', true))->create();
 
         $configBefore = $this->fs->get($this->modulesConfigPath);
 
         try {
-            (new ModuleManager('Blog', 'DemoWeb', true))->create();
+            (new ModuleManager('Blog', 'DemoWebMulti', true))->create();
         } catch (ModuleException) {
             // The refusal itself is checked by testCreateRefusesASecondModuleWithoutPrefix
         }
@@ -175,6 +176,24 @@ class ModuleManagerTest extends AppTestCase
         $this->expectException(Exception::class);
 
         $moduleManager->create();
+    }
+
+    #[DataProvider('renamedDemoTemplates')]
+    public function testRenamedDemoTemplateNoLongerExists(string $template): void
+    {
+        $this->expectException(ModuleException::class);
+
+        $this->expectExceptionMessage('Template `' . $template . '` does not exist');
+
+        (new ModuleManager('Api', $template, true))->create();
+    }
+
+    public static function renamedDemoTemplates(): array
+    {
+        return [
+            'DemoWeb' => ['DemoWeb'],
+            'DemoApi' => ['DemoApi'],
+        ];
     }
 
     public function tearDown(): void

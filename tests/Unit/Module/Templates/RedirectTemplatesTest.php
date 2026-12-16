@@ -43,7 +43,7 @@ class RedirectTemplatesTest extends TestCase
     public static function redirectTemplateProvider(): array
     {
         return [
-            'demo-web' => ['DemoWeb'],
+            'demo-web' => ['DemoWebMulti'],
             'toolkit' => ['Toolkit'],
         ];
     }
