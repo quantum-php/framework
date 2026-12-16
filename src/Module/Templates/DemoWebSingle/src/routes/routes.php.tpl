@@ -24,9 +24,6 @@ return function ($route) {
         $route->post('@lang?/my-posts/delete/[uuid=:any]', 'PostManagementController', 'delete')->middlewares(['Editor', 'PostOwner']);
         $route->post('@lang?/my-posts/delete-image/[uuid=:any]', 'PostManagementController', 'deleteImage')->middlewares(['Editor', 'PostOwner']);
 
-        $route->post('@lang?/comments/create/[uuid=:any]', 'CommentController', 'create')->middlewares(['Comment']);
-        $route->post('@lang?/comments/delete/[uuid=:any]', 'CommentController', 'delete')->middlewares(['CommentOwner']);
-
         $route->get('@lang?/account-settings', 'AccountController', 'form');
         $route->post('@lang?/account-settings/update', 'AccountController', 'update')->middlewares(['Update']);
         $route->post('@lang?/account-settings/update-password', 'AccountController', 'updatePassword')->middlewares(['Password']);

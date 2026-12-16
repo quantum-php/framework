@@ -34,6 +34,38 @@ class DemoTemplateVariantsTest extends TestCase
         }
     }
 
+    public function testSingleAuthorWebHasNoCommentFiles(): void
+    {
+        foreach ([
+            'src/Controllers/CommentController.php.tpl',
+            'src/Middlewares/Comment.php.tpl',
+            'src/Middlewares/CommentOwner.php.tpl',
+            'src/Models/Comment.php.tpl',
+            'src/DTOs/CommentDTO.php.tpl',
+            'src/Services/CommentService.php.tpl',
+            'src/Transformers/CommentTransformer.php.tpl',
+            'src/Views/post/comments.php.tpl',
+            'src/Views/post/partials/comment-form.php.tpl',
+            'src/Views/post/partials/comment-item.php.tpl',
+        ] as $file) {
+            $this->assertFileDoesNotExist($this->templateDir('DemoWebSingle') . '/' . $file);
+        }
+    }
+
+    public function testSingleAuthorWebHasNoCommentRoutesOrUses(): void
+    {
+        foreach ($this->templateFiles('DemoWebSingle') as $file) {
+            $content = (string) file_get_contents($this->templateDir('DemoWebSingle') . '/' . $file);
+
+            $this->assertStringNotContainsString('/comments/', $content, $file);
+            $this->assertStringNotContainsString('CommentController', $content, $file);
+            $this->assertStringNotContainsString("'Comment'", $content, $file);
+            $this->assertStringNotContainsString("'CommentOwner'", $content, $file);
+            $this->assertStringNotContainsString('CommentService', $content, $file);
+            $this->assertStringNotContainsString("partial('post/comments'", $content, $file);
+        }
+    }
+
     /**
      * @param array<int, string> $meantToDiffer
      */
@@ -58,7 +90,9 @@ class DemoTemplateVariantsTest extends TestCase
             'web' => ['DemoWebSingle', 'DemoWebMulti', [
                 'src/routes/routes.php.tpl',
                 'src/Controllers/AuthController.php.tpl',
+                'src/Controllers/PostController.php.tpl',
                 'src/Views/auth/signin.php.tpl',
+                'src/Views/post/single.php.tpl',
                 'src/Views/partials/navbar.php.tpl',
                 'src/Views/partials/sidebar.php.tpl',
             ]],

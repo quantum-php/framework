@@ -8,7 +8,6 @@
 
 namespace {{MODULE_NAMESPACE}}\Controllers;
 
-use {{MODULE_NAMESPACE}}\Services\CommentService;
 use {{MODULE_NAMESPACE}}\Services\PostService;
 use Quantum\Http\Enums\StatusCode;
 use Quantum\View\RawParam;
@@ -81,16 +80,9 @@ class PostController extends BaseController
             return response()->html(partial('errors/404'), StatusCode::NOT_FOUND);
         }
 
-        $commentService = service(CommentService::class);
-
-        $comments = $commentService->getCommentsByPost($postUuid);
-
-        $comments = $commentService->transformData($comments->all());
-
         $this->view->setParams([
             'title' => $post->title . ' | ' . config()->get('app.name'),
             'post' => new RawParam(current($this->postService->transformData([$post]))),
-            'comments' => $comments,
             'referer' => nav_ref_decode($ref),
         ]);
 

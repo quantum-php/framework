@@ -74,7 +74,7 @@ class PostRoutesTemplatesTest extends TestCase
     public static function postRoutesProvider(): array
     {
         return [
-            'demo-web-single' => ['DemoWebSingle', ['my-posts/delete/', 'my-posts/delete-image/', 'comments/delete/', 'signout']],
+            'demo-web-single' => ['DemoWebSingle', ['my-posts/delete/', 'my-posts/delete-image/', 'signout']],
             'demo-web' => ['DemoWebMulti', ['my-posts/delete/', 'my-posts/delete-image/', 'comments/delete/', 'signout']],
             'toolkit' => ['Toolkit', ['email/delete/', 'database/delete']],
         ];
