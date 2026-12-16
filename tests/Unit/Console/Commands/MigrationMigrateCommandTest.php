@@ -64,6 +64,8 @@ class MigrationMigrateCommandTest extends AppTestCase
         $this->assertFalse($definition->getArgument('direction')->isRequired());
 
         $this->assertTrue($definition->hasOption('step'));
+        $this->assertTrue($definition->hasOption('yes'));
+        $this->assertSame('y', $definition->getOption('yes')->getShortcut());
     }
 
     public function testExecCancelsDownDirectionWhenNotConfirmed(): void
@@ -77,6 +79,22 @@ class MigrationMigrateCommandTest extends AppTestCase
 
         $output = $tester->getDisplay();
         $this->assertStringContainsString('Operation was canceled!', $output);
+        $this->assertSame(Command::SUCCESS, $tester->getStatusCode());
+    }
+
+    public function testExecSkipsTheDownConfirmationWithYes(): void
+    {
+        $tester = new CommandTester($this->command);
+        $tester->execute([]);
+
+        $tester->execute([
+            'direction' => 'down',
+            '--yes' => true,
+        ]);
+
+        $output = $tester->getDisplay();
+        $this->assertStringNotContainsString('Operation was canceled!', $output);
+        $this->assertStringContainsString(ExceptionMessages::NOTHING_TO_MIGRATE, $output);
         $this->assertSame(Command::SUCCESS, $tester->getStatusCode());
     }
 
