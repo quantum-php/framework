@@ -192,6 +192,19 @@ class ModuleManagerTest extends AppTestCase
         $this->assertSame($configBefore, $this->fs->get($this->modulesConfigPath));
     }
 
+    public function testCreateWithIncompleteCopyLeavesNoAssets(): void
+    {
+        try {
+            $this->incompleteCopyModuleManager('Web', 'DefaultWeb', true)->create();
+        } catch (ModuleException) {
+            // The failure itself is checked by testCreateWithIncompleteCopyFails
+        }
+
+        $this->assertFalse($this->fs->isDirectory($this->modulePath('Web')));
+
+        $this->assertFalse($this->fs->isDirectory(assets_dir() . DS . 'Web'));
+    }
+
     public function testInvalidTemplate(): void
     {
         $moduleManager = new ModuleManager('NotExists', 'notExists', 'yes', false);
@@ -246,6 +259,10 @@ class ModuleManagerTest extends AppTestCase
             if ($this->fs->isDirectory($modulePath)) {
                 deleteDirectoryWithFiles($modulePath);
             }
+
+            if ($this->fs->isDirectory(assets_dir() . DS . $module)) {
+                deleteDirectoryWithFiles(assets_dir() . DS . $module);
+            }
         }
 
         parent::tearDown();
@@ -256,9 +273,9 @@ class ModuleManagerTest extends AppTestCase
         return App::getBaseDir() . DS . 'modules' . DS . $module;
     }
 
-    private function incompleteCopyModuleManager(): ModuleManager
+    private function incompleteCopyModuleManager(string $module = 'Api', string $template = 'DefaultApi', bool $withAssets = false): ModuleManager
     {
-        $moduleManager = Mockery::mock(ModuleManager::class, ['Api', 'DefaultApi', true])->makePartial();
+        $moduleManager = Mockery::mock(ModuleManager::class, [$module, $template, true, $withAssets])->makePartial();
 
         $moduleManager->shouldAllowMockingProtectedMethods();
 
