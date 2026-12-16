@@ -78,6 +78,7 @@ class OpenApiTemplatesTest extends TestCase
     {
         return [
             'default-api' => ['DefaultApi'],
+            'demo-api-single' => ['DemoApiSingle'],
             'demo-api' => ['DemoApiMulti'],
         ];
     }

@@ -104,6 +104,7 @@ class LangTokenTemplatesTest extends AppTestCase
         return [
             'demo-web-single' => ['DemoWebSingle'],
             'demo-web' => ['DemoWebMulti'],
+            'demo-api-single' => ['DemoApiSingle'],
             'demo-api' => ['DemoApiMulti'],
         ];
     }

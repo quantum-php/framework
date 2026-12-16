@@ -9,29 +9,54 @@ use RecursiveIteratorIterator;
 
 class DemoTemplateVariantsTest extends TestCase
 {
-    public function testSingleAuthorWebHasNoSignupOrActivationFiles(): void
+    /**
+     * @param array<int, string> $signupFiles
+     */
+    #[DataProvider('signupProvider')]
+    public function testSingleAuthorTemplateHasNoSignupOrActivationFiles(string $template, array $signupFiles): void
     {
-        foreach ([
-            'src/Middlewares/Signup.php.tpl',
-            'src/Middlewares/Activate.php.tpl',
-            'src/Views/auth/signup.php.tpl',
-            'src/DTOs/UserDTO.php.tpl',
-            'src/Enums/Role.php.tpl',
-        ] as $file) {
-            $this->assertFileDoesNotExist($this->templateDir('DemoWebSingle') . '/' . $file);
+        foreach ($signupFiles as $file) {
+            $this->assertFileExists($this->templateDir(str_replace('Single', 'Multi', $template)) . '/' . $file);
+            $this->assertFileDoesNotExist($this->templateDir($template) . '/' . $file);
         }
     }
 
-    public function testSingleAuthorWebHasNoSignupOrActivationRoutesOrLinks(): void
+    #[DataProvider('signupProvider')]
+    public function testSingleAuthorTemplateHasNoSignupOrActivationRoutesOrLinks(string $template): void
     {
-        foreach ($this->templateFiles('DemoWebSingle') as $file) {
-            $content = (string) file_get_contents($this->templateDir('DemoWebSingle') . '/' . $file);
+        foreach ($this->templateFiles($template) as $file) {
+            $content = (string) file_get_contents($this->templateDir($template) . '/' . $file);
 
             $this->assertStringNotContainsString('/signup', $content, $file);
             $this->assertStringNotContainsString('auth.signup', $content, $file);
+            $this->assertStringNotContainsString('->signup(', $content, $file);
+            $this->assertStringNotContainsString('function signup(', $content, $file);
             $this->assertStringNotContainsString('/activate', $content, $file);
             $this->assertStringNotContainsString('->activate(', $content, $file);
+            $this->assertStringNotContainsString('function activate(', $content, $file);
         }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: array<int, string>}>
+     */
+    public static function signupProvider(): array
+    {
+        return [
+            'web' => ['DemoWebSingle', [
+                'src/Middlewares/Signup.php.tpl',
+                'src/Middlewares/Activate.php.tpl',
+                'src/Views/auth/signup.php.tpl',
+                'src/DTOs/UserDTO.php.tpl',
+                'src/Enums/Role.php.tpl',
+            ]],
+            'api' => ['DemoApiSingle', [
+                'src/Middlewares/Signup.php.tpl',
+                'src/Middlewares/Activate.php.tpl',
+                'src/DTOs/UserDTO.php.tpl',
+                'src/Enums/Role.php.tpl',
+            ]],
+        ];
     }
 
     public function testSingleAuthorWebHasNoCommentFiles(): void
@@ -95,6 +120,11 @@ class DemoTemplateVariantsTest extends TestCase
                 'src/Views/post/single.php.tpl',
                 'src/Views/partials/navbar.php.tpl',
                 'src/Views/partials/sidebar.php.tpl',
+            ]],
+            'api' => ['DemoApiSingle', 'DemoApiMulti', [
+                'src/routes/routes.php.tpl',
+                'src/Controllers/AuthController.php.tpl',
+                'src/Controllers/OpenApi/OpenApiAuthController.php.tpl',
             ]],
         ];
     }
