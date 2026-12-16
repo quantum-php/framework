@@ -1,0 +1,91 @@
+<?php
+
+namespace Quantum\Tests\Unit\Module\Templates;
+
+use PHPUnit\Framework\Attributes\DataProvider;
+use RecursiveDirectoryIterator;
+use PHPUnit\Framework\TestCase;
+use RecursiveIteratorIterator;
+
+class DemoTemplateVariantsTest extends TestCase
+{
+    public function testSingleAuthorWebHasNoSignupOrActivationFiles(): void
+    {
+        foreach ([
+            'src/Middlewares/Signup.php.tpl',
+            'src/Middlewares/Activate.php.tpl',
+            'src/Views/auth/signup.php.tpl',
+            'src/DTOs/UserDTO.php.tpl',
+            'src/Enums/Role.php.tpl',
+        ] as $file) {
+            $this->assertFileDoesNotExist($this->templateDir('DemoWebSingle') . '/' . $file);
+        }
+    }
+
+    public function testSingleAuthorWebHasNoSignupOrActivationRoutesOrLinks(): void
+    {
+        foreach ($this->templateFiles('DemoWebSingle') as $file) {
+            $content = (string) file_get_contents($this->templateDir('DemoWebSingle') . '/' . $file);
+
+            $this->assertStringNotContainsString('/signup', $content, $file);
+            $this->assertStringNotContainsString('auth.signup', $content, $file);
+            $this->assertStringNotContainsString('/activate', $content, $file);
+            $this->assertStringNotContainsString('->activate(', $content, $file);
+        }
+    }
+
+    /**
+     * @param array<int, string> $meantToDiffer
+     */
+    #[DataProvider('variantProvider')]
+    public function testFilesOfBothVariantsAreTheSameUnlessMeantToDiffer(string $single, string $multi, array $meantToDiffer): void
+    {
+        $shared = array_intersect($this->templateFiles($single), $this->templateFiles($multi));
+
+        $this->assertNotEmpty($shared);
+
+        foreach (array_diff($shared, $meantToDiffer) as $file) {
+            $this->assertFileEquals($this->templateDir($multi) . '/' . $file, $this->templateDir($single) . '/' . $file, $file);
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string, 2: array<int, string>}>
+     */
+    public static function variantProvider(): array
+    {
+        return [
+            'web' => ['DemoWebSingle', 'DemoWebMulti', [
+                'src/routes/routes.php.tpl',
+                'src/Controllers/AuthController.php.tpl',
+                'src/Views/auth/signin.php.tpl',
+                'src/Views/partials/navbar.php.tpl',
+                'src/Views/partials/sidebar.php.tpl',
+            ]],
+        ];
+    }
+
+    private function templateDir(string $template): string
+    {
+        return dirname(__DIR__, 4) . '/src/Module/Templates/' . $template;
+    }
+
+    /**
+     * The files of a template, as paths relative to its folder
+     * @return array<int, string>
+     */
+    private function templateFiles(string $template): array
+    {
+        $files = [];
+
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($this->templateDir($template), RecursiveDirectoryIterator::SKIP_DOTS)
+        );
+
+        foreach ($iterator as $file) {
+            $files[] = str_replace('\\', '/', substr($file->getPathname(), strlen($this->templateDir($template)) + 1));
+        }
+
+        return $files;
+    }
+}

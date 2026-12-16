@@ -27,7 +27,7 @@ class ModuleTemplateCsrfTest extends AppTestCase
 
     public function testWebTemplateWriteRoutesKeepCsrfChecked(): void
     {
-        foreach (['DemoWebMulti', 'Toolkit'] as $module) {
+        foreach (['DemoWebSingle', 'DemoWebMulti', 'Toolkit'] as $module) {
             $writeRoutes = $this->writeRoutes($module);
 
             $this->assertNotEmpty($writeRoutes, $module);

@@ -50,9 +50,10 @@ class ModuleManagerTest extends AppTestCase
         $this->assertEquals('Api module.', $result->message);
     }
 
-    public function testModuleFromDemoWebTemplateHasNoPrefix(): void
+    #[DataProvider('webDemoTemplates')]
+    public function testModuleFromDemoWebTemplateHasNoPrefix(string $template): void
     {
-        (new ModuleManager('Web', 'DemoWebMulti', true))->create();
+        (new ModuleManager('Web', $template, true))->create();
 
         $modules = $this->fs->require($this->modulesConfigPath);
 
@@ -186,6 +187,14 @@ class ModuleManagerTest extends AppTestCase
         $this->expectExceptionMessage('Template `' . $template . '` does not exist');
 
         (new ModuleManager('Api', $template, true))->create();
+    }
+
+    public static function webDemoTemplates(): array
+    {
+        return [
+            'DemoWebSingle' => ['DemoWebSingle'],
+            'DemoWebMulti' => ['DemoWebMulti'],
+        ];
     }
 
     public static function renamedDemoTemplates(): array
