@@ -103,18 +103,6 @@ abstract class OpenApiPostController extends OpenApiController
                             'image' => '5d8f.../post-image.jpg',
                             'date' => '2026/05/14 10:30',
                             'author' => 'Jon Smit',
-                            'comments' => [
-                                [
-                                    'uuid' => '40f0e8a0-bcd6-11ee-9c66-9f57d21b5b9f',
-                                    'author' => [
-                                        'firstname' => 'Jane',
-                                        'lastname' => 'Doe',
-                                        'image' => 'e31a.../avatar.png',
-                                    ],
-                                    'content' => 'Great post',
-                                    'date' => '2026-05-14 10:35',
-                                ],
-                            ],
                         ],
                     ]
                 )

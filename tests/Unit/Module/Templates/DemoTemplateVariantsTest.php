@@ -59,28 +59,23 @@ class DemoTemplateVariantsTest extends TestCase
         ];
     }
 
-    public function testSingleAuthorWebHasNoCommentFiles(): void
+    /**
+     * @param array<int, string> $commentFiles
+     */
+    #[DataProvider('commentProvider')]
+    public function testSingleAuthorTemplateHasNoCommentFiles(string $template, array $commentFiles): void
     {
-        foreach ([
-            'src/Controllers/CommentController.php.tpl',
-            'src/Middlewares/Comment.php.tpl',
-            'src/Middlewares/CommentOwner.php.tpl',
-            'src/Models/Comment.php.tpl',
-            'src/DTOs/CommentDTO.php.tpl',
-            'src/Services/CommentService.php.tpl',
-            'src/Transformers/CommentTransformer.php.tpl',
-            'src/Views/post/comments.php.tpl',
-            'src/Views/post/partials/comment-form.php.tpl',
-            'src/Views/post/partials/comment-item.php.tpl',
-        ] as $file) {
-            $this->assertFileDoesNotExist($this->templateDir('DemoWebSingle') . '/' . $file);
+        foreach ($commentFiles as $file) {
+            $this->assertFileExists($this->templateDir(str_replace('Single', 'Multi', $template)) . '/' . $file);
+            $this->assertFileDoesNotExist($this->templateDir($template) . '/' . $file);
         }
     }
 
-    public function testSingleAuthorWebHasNoCommentRoutesOrUses(): void
+    #[DataProvider('commentProvider')]
+    public function testSingleAuthorTemplateHasNoCommentRoutesOrUses(string $template): void
     {
-        foreach ($this->templateFiles('DemoWebSingle') as $file) {
-            $content = (string) file_get_contents($this->templateDir('DemoWebSingle') . '/' . $file);
+        foreach ($this->templateFiles($template) as $file) {
+            $content = (string) file_get_contents($this->templateDir($template) . '/' . $file);
 
             $this->assertStringNotContainsString('/comments/', $content, $file);
             $this->assertStringNotContainsString('CommentController', $content, $file);
@@ -88,7 +83,35 @@ class DemoTemplateVariantsTest extends TestCase
             $this->assertStringNotContainsString("'CommentOwner'", $content, $file);
             $this->assertStringNotContainsString('CommentService', $content, $file);
             $this->assertStringNotContainsString("partial('post/comments'", $content, $file);
+            $this->assertStringNotContainsString("'comments'", $content, $file);
         }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: array<int, string>}>
+     */
+    public static function commentProvider(): array
+    {
+        $commentFiles = [
+            'src/Controllers/CommentController.php.tpl',
+            'src/Middlewares/Comment.php.tpl',
+            'src/Middlewares/CommentOwner.php.tpl',
+            'src/Models/Comment.php.tpl',
+            'src/DTOs/CommentDTO.php.tpl',
+            'src/Services/CommentService.php.tpl',
+            'src/Transformers/CommentTransformer.php.tpl',
+        ];
+
+        return [
+            'web' => ['DemoWebSingle', array_merge($commentFiles, [
+                'src/Views/post/comments.php.tpl',
+                'src/Views/post/partials/comment-form.php.tpl',
+                'src/Views/post/partials/comment-item.php.tpl',
+            ])],
+            'api' => ['DemoApiSingle', array_merge($commentFiles, [
+                'src/Controllers/OpenApi/OpenApiCommentController.php.tpl',
+            ])],
+        ];
     }
 
     /**
@@ -124,7 +147,9 @@ class DemoTemplateVariantsTest extends TestCase
             'api' => ['DemoApiSingle', 'DemoApiMulti', [
                 'src/routes/routes.php.tpl',
                 'src/Controllers/AuthController.php.tpl',
+                'src/Controllers/PostController.php.tpl',
                 'src/Controllers/OpenApi/OpenApiAuthController.php.tpl',
+                'src/Controllers/OpenApi/OpenApiPostController.php.tpl',
             ]],
         ];
     }

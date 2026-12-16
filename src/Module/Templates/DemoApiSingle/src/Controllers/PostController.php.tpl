@@ -12,7 +12,6 @@ use Quantum\Service\Exceptions\ServiceException;
 use Quantum\App\Exceptions\BaseException;
 use Quantum\Di\Exceptions\DiException;
 use Quantum\Http\Enums\StatusCode;
-use {{MODULE_NAMESPACE}}\Services\CommentService;
 use {{MODULE_NAMESPACE}}\Services\PostService;
 use Quantum\Http\Response;
 use Quantum\Http\Request;
@@ -80,19 +79,9 @@ class PostController extends BaseController
             ], StatusCode::NOT_FOUND);
         }
 
-        $postData = current($this->postService->transformData([$post]));
-
-        $commentService = service(CommentService::class);
-
-        $comments = $commentService->getCommentsByPost($postUuid);
-
-        $commentsData = $commentService->transformData($comments->all());
-
-        $postData['comments'] = $commentsData;
-
         return response()->json([
             'status' => 'success',
-            'data' => $postData,
+            'data' => current($this->postService->transformData([$post])),
         ]);
     }
 }
