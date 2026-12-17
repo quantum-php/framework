@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog.
 
-## [Unreleased]
+## [3.2.0] - 2026-12-17
 
 ### Added
 - `Quantum\Config\ConfigSection`, a read-only slice of the config, and `Config::section($key)`, which returns it: `config()->section('cache.redis')`. A section has `get()`, `has()`, `getBool()`, `getInt()`, `all()` and `section()`, and nothing that loads or changes values. It keeps the values it was created with; a key that is missing or not an array gives an empty section. `Config` and `ConfigSection` read with the same code, the new `ReadTrait` and `TypedValuesTrait`, so `Config` can cut out a section as well. `ConfigInterface` declares `section()`, so a class of your own that implements it must add the method (#672)
