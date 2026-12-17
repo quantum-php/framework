@@ -124,9 +124,20 @@ class ModuleManagerTest extends AppTestCase
 
         $this->expectException(ModuleException::class);
 
-        $this->expectExceptionMessage('A module or prefix named `Api` already exists');
+        $this->expectExceptionMessage('The directory `' . $this->modulePath('Api') . '` already exists');
 
         (new ModuleManager('Api', 'DefaultApi', true))->create();
+    }
+
+    public function testCreateRefusesAnExistingAssetsFolderWithoutModule(): void
+    {
+        $this->fs->makeDirectory(assets_dir() . DS . 'Web');
+
+        $this->expectException(ModuleException::class);
+
+        $this->expectExceptionMessage('The directory `' . assets_dir() . DS . 'Web` already exists');
+
+        (new ModuleManager('Web', 'DefaultWeb', true, true))->create();
     }
 
     public function testRefusedExistingFolderKeepsItsFilesAndConfig(): void

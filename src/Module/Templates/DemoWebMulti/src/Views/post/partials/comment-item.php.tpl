@@ -5,7 +5,7 @@
                 <?php if (!empty($comment['author']['image'])): ?>
                     <img
                             src="<?php echo base_url() . '/uploads/' . $comment['author']['image'] ?>"
-                            alt="<?php echo htmlspecialchars($comment['author']['firstname']) ?>"
+                            alt="<?php echo $comment['author']['firstname'] ?>"
                             class="circle responsive-img">
                 <?php else: ?>
                     <i class="material-icons large left grey-text text-darken-2">person</i>

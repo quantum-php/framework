@@ -16,7 +16,7 @@
 
         <?php echo partial('post/comments', [
             'post' => $post,
-            'comments' => $comments
+            'comments' => raw_param($comments)
         ]) ?>
     </div>
 </div>

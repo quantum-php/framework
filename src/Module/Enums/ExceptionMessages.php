@@ -32,5 +32,7 @@ final class ExceptionMessages extends BaseExceptionMessages
 
     public const MODULE_ALREADY_EXISTS = 'A module or prefix named `{%1}` already exists';
 
+    public const MODULE_DIRECTORY_EXISTS = 'The directory `{%1}` already exists';
+
     public const DIRECTORY_LISTING_FAILED = 'Failed to list directory `{%1}`';
 }
