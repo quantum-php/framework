@@ -4,7 +4,7 @@
         <?php if (count($posts)): ?>
             <ul class="collection">
                 <?php foreach ($posts as $post): ?>
-                    <?php echo partial('post/partials/my-post-item', ['post' => $post]) ?>
+                    <?php echo partial('post/partials/my-post-item', ['post' => raw_param($post)]) ?>
                 <?php endforeach; ?>
             </ul>
         </div>

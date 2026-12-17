@@ -23,7 +23,7 @@
                     <?php echo $post['title'] ?>
                 </a>
             </span>
-            <p class="truncate"><?php echo $post['content'] ?></p>
+            <p class="truncate"><?php echo $post['excerpt'] ?></p>
         </div>
     </div>
 </div>
