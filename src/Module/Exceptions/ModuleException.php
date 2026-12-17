@@ -74,6 +74,14 @@ class ModuleException extends \Exception
         );
     }
 
+    public static function moduleDirectoryExists(string $path): self
+    {
+        return new self(
+            _message(ExceptionMessages::MODULE_DIRECTORY_EXISTS, [$path]),
+            E_ERROR
+        );
+    }
+
     public static function directoryListingFailed(string $directory): self
     {
         return new self(

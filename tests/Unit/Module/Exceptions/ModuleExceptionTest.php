@@ -56,6 +56,13 @@ class ModuleExceptionTest extends AppTestCase
         $this->assertSame(E_ERROR, $e->getCode());
     }
 
+    public function testModuleDirectoryExists(): void
+    {
+        $e = ModuleException::moduleDirectoryExists('/app/modules/Admin');
+        $this->assertSame('The directory `/app/modules/Admin` already exists', $e->getMessage());
+        $this->assertSame(E_ERROR, $e->getCode());
+    }
+
     public function testDirectoryListingFailed(): void
     {
         $e = ModuleException::directoryListingFailed('/tmp/src');

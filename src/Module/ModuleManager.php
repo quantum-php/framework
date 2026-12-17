@@ -229,8 +229,12 @@ class ModuleManager
             }
         }
 
-        if ($this->fs->isDirectory($this->modulePath) || ($this->withAssets && $this->fs->isDirectory($this->assetsPath))) {
-            throw ModuleException::moduleAlreadyExists($this->moduleName);
+        if ($this->fs->isDirectory($this->modulePath)) {
+            throw ModuleException::moduleDirectoryExists($this->modulePath);
+        }
+
+        if ($this->withAssets && $this->fs->isDirectory($this->assetsPath)) {
+            throw ModuleException::moduleDirectoryExists($this->assetsPath);
         }
     }
 
