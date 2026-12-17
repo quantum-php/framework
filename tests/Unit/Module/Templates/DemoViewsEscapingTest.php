@@ -106,6 +106,10 @@ class DemoViewsEscapingTest extends AppTestCase
         $this->assertSame(160, mb_strlen($excerpt));
         $this->assertStringStartsWith('Tea and cake. Tea and cake.', $excerpt);
         $this->assertStringEndsWith('…', $excerpt);
+
+        $excerpt = $this->transformPost($template, 'Tea', str_repeat('日本語のテキスト。', 30))['excerpt'];
+
+        $this->assertSame(160, mb_strlen($excerpt));
     }
 
     private function assertMyPostsShowsTheTitleEscapedOnce(string $template): void

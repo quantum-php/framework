@@ -46,7 +46,11 @@ class PostTransformer implements TransformerInterface
 
         $text = trim(html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
-        return mb_strimwidth($text, 0, self::EXCERPT_LENGTH, '…');
+        if (mb_strlen($text) <= self::EXCERPT_LENGTH) {
+            return $text;
+        }
+
+        return mb_substr($text, 0, self::EXCERPT_LENGTH - 1) . '…';
     }
 }
 
