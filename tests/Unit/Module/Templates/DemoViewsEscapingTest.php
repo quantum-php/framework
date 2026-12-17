@@ -62,17 +62,19 @@ class DemoViewsEscapingTest extends AppTestCase
         $this->assertPostCardTextIsCut('DemoWebMulti');
     }
 
-    public function testMultiAuthorCommentShowsItsTextAndAuthorEscapedOnce(): void
+    public function testMultiAuthorSinglePostShowsItsCommentsEscapedOnce(): void
     {
         $this->generateModule('DemoWebMulti');
 
-        $html = view()->renderPartial('post/comments', [
+        // the params PostController::post() gives the single post page
+        $html = view()->renderPartial('post/single', [
+            'post' => raw_param($this->transformPost('DemoWebMulti', 'Tea', 'Tea')),
             'comments' => [[
                 'content' => "Don't stop",
                 'date' => '2026/12/17 10:00',
                 'author' => ['firstname' => "O'Hara", 'lastname' => 'Doe', 'image' => 'user-1/avatar.jpg'],
             ]],
-            'post' => ['uuid' => 'post-1'],
+            'referer' => null,
         ]);
 
         $this->assertStringContainsString('Don&#039;t stop', $html);
