@@ -13,7 +13,7 @@
     </div>
     <div class="modal-footer">
         <?php foreach ($footerButtons as $button): ?>
-            <?php echo $button; ?>
+            <?= $button ?>
         <?php endforeach; ?>
     </div>
 </div>

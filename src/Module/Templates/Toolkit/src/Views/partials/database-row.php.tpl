@@ -7,7 +7,7 @@
             <i class="material-icons">edit</i>
         </button>
         <button class="btn-floating waves-effect waves-light red delete-trigger"
-            data-delete-url="<?php echo base_url(true) . '/database/delete?id=' . $row->id . '&tableName=' . $tableName ?>"
+            data-delete-url="<?= base_url(true) . '/database/delete?id=' . $row->id . '&tableName=' . $tableName ?>"
             data-modal-id="rowDelete"
             data-confirm-id="modal-confirm"
             data-modal-title="Deleting row">

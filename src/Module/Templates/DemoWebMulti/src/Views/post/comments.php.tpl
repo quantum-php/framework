@@ -4,7 +4,7 @@
     <?php if (!empty($comments)): ?>
         <ul class="comments-list">
             <?php foreach ($comments as $comment): ?>
-                <?php echo partial('post/partials/comment-item', ['comment' => raw_param($comment)]) ?>
+                <?= partial('post/partials/comment-item', ['comment' => raw_param($comment)]) ?>
             <?php endforeach; ?>
         </ul>
     <?php else: ?>
@@ -12,7 +12,7 @@
     <?php endif; ?>
 
     <?php if (auth()->check()): ?>
-        <?php echo partial('post/partials/comment-form', ['post' => raw_param($post)]) ?>
+        <?= partial('post/partials/comment-form', ['post' => raw_param($post)]) ?>
     <?php else: ?>
         <div class="alert card">
             <div class="card-content comment-info">
