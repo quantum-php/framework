@@ -89,7 +89,7 @@ function back(array $data = [], int $code = StatusCode::FOUND): Response
 }
 
 /**
- * Gets old input values after redirect
+ * Gets an old input value after redirect, escaped for HTML: it holds what the visitor typed
  * @return mixed|null
  * @throws ConfigException|DiException|BaseException|ReflectionException
  */
@@ -110,7 +110,16 @@ function old(string $key)
 
     session()->set(ReservedKeys::PREV_REQUEST->value, $prevRequest);
 
-    return $value;
+    // Wrapped in an array, so a single value and the values of an array field are escaped the same way
+    $values = [$value];
+
+    array_walk_recursive($values, function (&$item): void {
+        if (is_string($item)) {
+            $item = htmlspecialchars($item, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+    });
+
+    return $values[0];
 }
 
 /**

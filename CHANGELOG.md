@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 The format is based on Keep a Changelog.
 
+## [Unreleased]
+
+### Changed
+- **BREAKING:** `old()` returns its value escaped for HTML, also inside an array. A view that escapes it itself, or prints it in Twig with `autoescape` on, escapes it twice: remove the extra escaping there (GHSA-qjxr-4mpw-fvfw)
+
+### Fixed
+- **Security:** `old()` returned what the visitor typed without escaping it, and the forms of the `DemoWeb` module template print it. Another website could submit the sign-up form with a script in a field, and the script ran on the page the visitor was sent back to (GHSA-qjxr-4mpw-fvfw)
+- **Security:** The single post page of the `DemoWeb` module template escapes the post title and the author name; only the post content is printed as HTML. A script in a title ran for everyone who opened the post. Modules generated before keep the old code: in `PostController::post()`, wrap only `content` in `RawParam`, not the whole post (GHSA-qjxr-4mpw-fvfw)
+
 ## [3.1.3] - 2026-12-13
 
 ### Added
