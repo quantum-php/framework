@@ -5,12 +5,12 @@
                 <h1><?php _t('auth.signin') ?></h1>
 
                 <?php if (session()->has('error')): ?>
-                    <?php echo partial('partials/messages/error') ?>
+                    <?= partial('partials/messages/error') ?>
                 <?php endif; ?>
 
                 <div class="card teal accent-4">
                     <div class="card-content">
-                        <form method="post" class="signup-form" action="<?php echo base_url(true) . '/' . current_lang() ?>/signin">
+                        <form method="post" class="signup-form" action="<?= base_url(true) . '/' . current_lang() ?>/signin">
                             <div class="row">
                                 <div class="input-field col s12">
                                     <label for="email"><?php _t('common.email') ?></label>
@@ -29,7 +29,7 @@
                                 <div class="col s12 l6">
                                     <div class="row">
                                         <div class="col s12 left-align">
-                                            <a href="<?php echo base_url(true) . '/' . current_lang() ?>/forget"
+                                            <a href="<?= base_url(true) . '/' . current_lang() ?>/forget"
                                                class="white-text"><?php _t('auth.forget_password') ?></a>
                                         </div>
                                     </div>
@@ -43,7 +43,7 @@
                                 </div>
                             </div>
                             <div class="row">
-                                <input type="hidden" name="csrf-token" value="<?php echo csrf_token() ?>"/>
+                                <input type="hidden" name="csrf-token" value="<?= csrf_token() ?>"/>
                                 <button class="btn btn-large waves-effect waves-light" type="submit">
                                     <?php _t('auth.signin') ?>
                                 </button>

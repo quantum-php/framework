@@ -5,12 +5,12 @@
             <ul class="left-align">
                 <?php foreach ($error as $field => $messages): ?> 
                     <?php foreach ($messages as $message): ?>
-                        <li><?php echo $message ?></li>
+                        <li><?= $message ?></li>
                     <?php endforeach; ?>
                 <?php endforeach; ?>
             </ul>
         <?php else: ?>
-            <?php echo $error ?>
+            <?= $error ?>
         <?php endif; ?>
     <?php endif; ?>
 </div>

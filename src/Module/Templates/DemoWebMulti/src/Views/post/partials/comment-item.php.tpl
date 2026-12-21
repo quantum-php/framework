@@ -4,22 +4,22 @@
             <div class="comment-box-header">
                 <?php if (!empty($comment['author']['image'])): ?>
                     <img
-                            src="<?php echo base_url() . '/uploads/' . $comment['author']['image'] ?>"
-                            alt="<?php echo $comment['author']['firstname'] ?>"
+                            src="<?= base_url() . '/uploads/' . $comment['author']['image'] ?>"
+                            alt="<?= $comment['author']['firstname'] ?>"
                             class="circle responsive-img">
                 <?php else: ?>
                     <i class="material-icons large left grey-text text-darken-2">person</i>
                 <?php endif; ?>
                 <span class="black-text">
-                    <strong><?php echo $comment['author']['firstname'] . ' ' . $comment['author']['lastname'] ?></strong>
+                    <strong><?= $comment['author']['firstname'] . ' ' . $comment['author']['lastname'] ?></strong>
                 </span>
             </div>
             <p class="grey-text text-darken-2">
-                <?php echo nl2br($comment['content']) ?>
+                <?= nl2br($comment['content']) ?>
             </p>
             <p class="grey-text text-darken-1 comment-date-time">
                 <i class="material-icons tiny">access_time</i>
-                <small><?php echo $comment['date'] ?></small>
+                <small><?= $comment['date'] ?></small>
             </p>
         </div>
     </div>

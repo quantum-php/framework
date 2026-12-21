@@ -5,20 +5,20 @@
                 <h1><?php _t('auth.signup'); ?></h1>
 
                 <?php if (session()->has('error')) : ?>
-                    <?php echo partial('partials/messages/error') ?>
+                    <?= partial('partials/messages/error') ?>
                 <?php endif; ?>
 
                 <?php if (session()->has('success')): ?>
-                    <?php echo partial('partials/messages/success') ?>
+                    <?= partial('partials/messages/success') ?>
                 <?php endif; ?>
                 
                 <div class="card teal accent-4">
                     <div class="card-content">
-                        <form method="post" action="<?php echo base_url(true) . '/' . current_lang() ?>/signup">
+                        <form method="post" action="<?= base_url(true) . '/' . current_lang() ?>/signup">
                             <div class="row">
                                 <div class="input-field col s12">
                                     <label class="auth-form-label"><?php _t('common.email'); ?></label>
-                                    <input type="text" name="email" autocomplete="off" value="<?php echo old('username') ?>" />
+                                    <input type="text" name="email" autocomplete="off" value="<?= old('username') ?>" />
                                 </div>
                             </div>
                             <div class="row p-rel">
@@ -32,13 +32,13 @@
                             <div class="row">
                                 <div class="input-field col s12">
                                     <label class="auth-form-label"><?php _t('common.firstname'); ?></label>
-                                    <input type="text" name="firstname" value="<?php echo old('firstname') ?>" />
+                                    <input type="text" name="firstname" value="<?= old('firstname') ?>" />
                                 </div>
                             </div>
                             <div class="row">
                                 <div class="input-field col s12">
                                     <label class="auth-form-label"><?php _t('common.lastname'); ?></label>
-                                    <input type="text" name="lastname" value="<?php echo old('lastname') ?>" />
+                                    <input type="text" name="lastname" value="<?= old('lastname') ?>" />
                                 </div>
                             </div>
                              <div class="row">
@@ -46,11 +46,11 @@
                             </div>
                             <div class="row">
                                 <div class="col s12 right-align">
-                                    <a href="<?php echo base_url(true) . '/' . current_lang() ?>/signin" class="white-text"><?php _t('auth.signin') ?></a>
+                                    <a href="<?= base_url(true) . '/' . current_lang() ?>/signin" class="white-text"><?php _t('auth.signin') ?></a>
                                 </div>
                             </div>
                             <div>
-                                <input type="hidden" name="csrf-token" value="<?php echo csrf_token() ?>" />
+                                <input type="hidden" name="csrf-token" value="<?= csrf_token() ?>" />
                                 <button class="btn btn-large waves-effect waves-light" type="submit">
                                     <?php _t('actions.send') ?>
                                 </button>

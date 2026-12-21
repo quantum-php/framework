@@ -3,11 +3,11 @@
         <h1 class="center-align teal-text"><?php _t('account.account_settings'); ?></h1>    
 
         <?php if (session()->has('error')) : ?>
-            <?php echo partial('partials/messages/error') ?>
+            <?= partial('partials/messages/error') ?>
         <?php endif; ?>
 
         <?php if (session()->has('success')): ?>
-            <?php echo partial('partials/messages/success') ?>
+            <?= partial('partials/messages/success') ?>
         <?php endif; ?>
 
         <div class="row card teal accent-4">
@@ -26,8 +26,8 @@
                 </ul>
             </div>
             
-            <?php echo partial('account/partials/account') ?>
-            <?php echo partial('account/partials/password') ?>
+            <?= partial('account/partials/account') ?>
+            <?= partial('account/partials/password') ?>
         </div>
     </div>
 </div>

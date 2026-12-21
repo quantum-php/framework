@@ -16,17 +16,17 @@
                         </i>
                     </div>
                     <div class="col s3 valign-wrapper <?= getLevelClass($log['level']) ?>">
-                        <?php echo $log['level'] ? htmlspecialchars($log['level']) : "Unknown"; ?>
+                        <?= $log['level'] ? htmlspecialchars($log['level']) : "Unknown" ?>
                     </div>
                     <div class="col s2">
-                        <?php echo htmlspecialchars($log['date']); ?>
+                        <?= htmlspecialchars($log['date']) ?>
                     </div>
                     <div class="col s6 truncate">
-                        <?php echo html_entity_decode(htmlspecialchars($log['message'])); ?>
+                        <?= html_entity_decode(htmlspecialchars($log['message'])) ?>
                     </div>
                 </div>
                 <div class="collapsible-body">
-                    <code><?php echo html_entity_decode(nl2br(htmlspecialchars($log['message']))); ?></code>
+                    <code><?= html_entity_decode(nl2br(htmlspecialchars($log['message']))) ?></code>
                 </div>
             </li>
         <?php endforeach; ?>
@@ -37,5 +37,5 @@
 <?php endif ?>
 
 <footer class="row s12 container center fixed">
-    <?php echo $pagination->getPagination(true, 5) ?>
+    <?= $pagination->getPagination(true, 5) ?>
 </footer>
