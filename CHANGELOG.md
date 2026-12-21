@@ -13,6 +13,7 @@ The format is based on Keep a Changelog.
 ### Fixed
 - **Security:** `old()` returned what the visitor typed without escaping it, and the forms of the `DemoWebSingle` and `DemoWebMulti` module templates print it. Another website could submit the sign-up form with a script in a field, and the script ran on the page the visitor was sent back to (GHSA-qjxr-4mpw-fvfw)
 - **Security:** The single post page of the `DemoWebSingle` and `DemoWebMulti` module templates escapes the post title and the author name; only the post content is printed as HTML. A script in a title ran for everyone who opened the post. Modules generated before keep the old code: in `PostController::post()`, wrap only `content` in `RawParam`, not the whole post (GHSA-qjxr-4mpw-fvfw)
+- **Security:** The database page of the `Toolkit` module template escapes the values of the table rows. A script saved in a row, such as a post title, ran in the browser of whoever opened that table. Modules generated before keep the old code: in `partials/database-row.php`, print the cells with `htmlspecialchars((string) $row->$column)` and the id in the delete URL with `rawurlencode((string) $row->id)` (GHSA-qjxr-4mpw-fvfw)
 
 ## [3.2.0] - 2026-12-17
 
