@@ -2,10 +2,13 @@
 
 namespace Quantum\Tests\Unit\Module\Templates;
 
+use Quantum\Database\Adapters\Idiorm\IdiormDbal;
+use Quantum\View\Factories\ViewFactory;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Module\ModuleManager;
 use Quantum\Router\MatchedRoute;
 use Quantum\Router\Route;
+use Mockery;
 
 /**
  * The Web templates have no prefix, so only one of them can be in the module config at a time:
@@ -21,6 +24,10 @@ class DemoViewsEscapingTest extends AppTestCase
         'DemoWebSingle' => 'EscapingSingle',
         'DemoWebMulti' => 'EscapingMulti',
     ];
+
+    private const SCRIPT = '"><script>alert(1)</script>';
+
+    private const ESCAPED_SCRIPT = '&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;';
 
     /**
      * The module generated last, kept while the tests use the same template
@@ -47,6 +54,16 @@ class DemoViewsEscapingTest extends AppTestCase
         $this->assertPostCardTextIsCut('DemoWebSingle');
     }
 
+    public function testSingleAuthorSinglePostEscapesAllButTheContent(): void
+    {
+        $this->assertSinglePostEscapesAllButTheContent('DemoWebSingle');
+    }
+
+    public function testSingleAuthorPostFormEscapesTheOldInput(): void
+    {
+        $this->assertFormEscapesTheOldInput('DemoWebSingle', 'post/form', ['title', 'content'], ['referer' => '/posts']);
+    }
+
     public function testMultiAuthorPostCardShowsTheTitleAndTextEscapedOnce(): void
     {
         $this->assertPostCardShowsTheTitleAndTextEscapedOnce('DemoWebMulti');
@@ -66,9 +83,8 @@ class DemoViewsEscapingTest extends AppTestCase
     {
         $this->generateModule('DemoWebMulti');
 
-        // the params PostController::post() gives the single post page
         $html = view()->renderPartial('post/single', [
-            'post' => raw_param($this->transformPost('DemoWebMulti', 'Tea', 'Tea')),
+            'post' => $this->transformPost('DemoWebMulti', 'Tea', 'Tea'),
             'comments' => [[
                 'content' => "Don't stop",
                 'date' => '2026/12/17 10:00',
@@ -81,6 +97,94 @@ class DemoViewsEscapingTest extends AppTestCase
         $this->assertStringContainsString('alt="O&#039;Hara"', $html);
         $this->assertStringContainsString('<strong>O&#039;Hara Doe</strong>', $html);
         $this->assertStringNotContainsString('&amp;', $html);
+    }
+
+    public function testMultiAuthorSinglePostEscapesAllButTheContent(): void
+    {
+        $this->assertSinglePostEscapesAllButTheContent('DemoWebMulti');
+    }
+
+    public function testMultiAuthorFormsEscapeTheOldInput(): void
+    {
+        $this->assertFormEscapesTheOldInput('DemoWebMulti', 'post/form', ['title', 'content'], ['referer' => '/posts']);
+        $this->assertFormEscapesTheOldInput('DemoWebMulti', 'auth/signup', ['username', 'firstname', 'lastname']);
+        $this->assertFormEscapesTheOldInput('DemoWebMulti', 'post/partials/comment-form', ['content'], ['post' => ['uuid' => 'post-1']]);
+    }
+
+    private function assertSinglePostEscapesAllButTheContent(string $template): void
+    {
+        $html = $this->singlePostPage($template, 'Tea ' . self::SCRIPT, '**Green** tea <script>alert(1)</script>', 'Doe ' . self::SCRIPT);
+
+        $this->assertStringContainsString('<h1 class="single-blog-title">Tea ' . self::ESCAPED_SCRIPT . '</h1>', $html);
+        $this->assertStringContainsString('John Doe ' . self::ESCAPED_SCRIPT, $html);
+        $this->assertStringContainsString('<strong>Green</strong> tea', $html);
+        $this->assertStringNotContainsString('<script>alert(1)', $html);
+    }
+
+    /**
+     * @param array<string> $fields
+     * @param array<string, mixed> $params
+     */
+    private function assertFormEscapesTheOldInput(string $template, string $view, array $fields, array $params = []): void
+    {
+        $this->generateModule($template);
+
+        redirectWith('/', array_fill_keys($fields, self::SCRIPT));
+
+        $html = view()->renderPartial($view, $params);
+
+        $this->assertSame(count($fields), substr_count($html, self::ESCAPED_SCRIPT), $view);
+        $this->assertStringNotContainsString('<script>alert(1)', $html, $view);
+    }
+
+    /**
+     * Runs PostController::post(), which decides what the page gets unescaped
+     */
+    private function singlePostPage(string $template, string $title, string $content, string $lastname): string
+    {
+        $this->generateModule($template);
+
+        $namespace = 'Quantum\\Tests\\_root\\modules\\' . self::MODULES[$template];
+
+        IdiormDbal::connect(['driver' => 'sqlite', 'database' => ':memory:']);
+        IdiormDbal::execute('CREATE TABLE users (id INTEGER PRIMARY KEY, uuid TEXT, firstname TEXT, lastname TEXT, image TEXT)');
+        IdiormDbal::execute('CREATE TABLE comments (id INTEGER PRIMARY KEY, uuid TEXT, post_uuid TEXT, user_uuid TEXT, content TEXT, created_at TEXT)');
+
+        $post = model($namespace . '\\Models\\Post')->create();
+
+        foreach ([
+            'uuid' => 'post-1',
+            'title' => $title,
+            'content' => $content,
+            'image' => null,
+            'updated_at' => '2026-12-17 10:00:00',
+            'firstname' => 'John',
+            'lastname' => $lastname,
+        ] as $field => $value) {
+            $post->$field = $value;
+        }
+
+        $transformer = $namespace . '\\Transformers\\PostTransformer';
+
+        $postService = Mockery::mock($namespace . '\\Services\\PostService');
+        $postService->shouldReceive('getPost')->with('post-1')->andReturn($post);
+        $postService->shouldReceive('transformData')->andReturnUsing(fn (array $posts): array => transform($posts, new $transformer()));
+
+        $view = ViewFactory::get();
+        $view->setLayout('post/partials/back');
+
+        $controllerClass = $namespace . '\\Controllers\\PostController';
+
+        $controller = new $controllerClass();
+        $controller->postService = $postService;
+        $this->setPrivateProperty($controller, 'view', $view);
+
+        $controller->post(request(), 'post-1');
+
+        IdiormDbal::execute('DROP TABLE users');
+        IdiormDbal::execute('DROP TABLE comments');
+
+        return $view->getContent();
     }
 
     private function assertPostCardShowsTheTitleAndTextEscapedOnce(string $template): void

@@ -8,6 +8,11 @@ The format is based on Keep a Changelog.
 
 ### Changed
 - The views of the module templates print values with `<?=` instead of `<?php echo`; the rendered pages stay the same (#828)
+- **BREAKING:** `old()` returns its value escaped for HTML, also inside an array. A view that escapes it itself, or prints it in Twig with `autoescape` on, escapes it twice: remove the extra escaping there (GHSA-qjxr-4mpw-fvfw)
+
+### Fixed
+- **Security:** `old()` returned what the visitor typed without escaping it, and the forms of the `DemoWebSingle` and `DemoWebMulti` module templates print it. Another website could submit the sign-up form with a script in a field, and the script ran on the page the visitor was sent back to (GHSA-qjxr-4mpw-fvfw)
+- **Security:** The single post page of the `DemoWebSingle` and `DemoWebMulti` module templates escapes the post title and the author name; only the post content is printed as HTML. A script in a title ran for everyone who opened the post. Modules generated before keep the old code: in `PostController::post()`, wrap only `content` in `RawParam`, not the whole post (GHSA-qjxr-4mpw-fvfw)
 
 ## [3.2.0] - 2026-12-17
 
