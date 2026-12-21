@@ -9,10 +9,10 @@
                 <div class="col s1"></div>
             </li>
             <?php foreach ($emails as $i => $email): ?>
-                <?php echo partial('partials/email-item', [
+                <?= partial('partials/email-item', [
                     'email' => $email,
                     'index' => $i
-                ]); ?>
+                ]) ?>
             <?php endforeach; ?>
         </ul>
     <?php else: ?>
@@ -21,12 +21,10 @@
 </div>
 
 <footer class="row s12 container center fixed">
-    <?php echo $pagination->getPagination(true, 5) ?>
+    <?= $pagination->getPagination(true, 5) ?>
 </footer>
 
-<?php
-echo partial('partials/delete-modal', [
+<?= partial('partials/delete-modal', [
     'modalTitle' => 'Deleting Email',
     'message' => 'Are you sure you want to delete this email?',
-]);
-?>
+]) ?>

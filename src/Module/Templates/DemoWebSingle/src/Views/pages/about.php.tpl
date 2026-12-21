@@ -21,12 +21,12 @@
                     <?php foreach ($commands as $command): ?>
                         <div class="cli-item">
                             <div class="cli-desc white-text">
-                                <?php echo $command['description'] ?>
+                                <?= $command['description'] ?>
                             </div>
 
                             <div class="cli-command">
-                                <code>php qt <?php echo $command['name'] ?></code>
-                                <button class="copy-btn tooltipped" title="Copy" data-command="php qt <?php echo $command['name'] ?>">
+                                <code>php qt <?= $command['name'] ?></code>
+                                <button class="copy-btn tooltipped" title="Copy" data-command="php qt <?= $command['name'] ?>">
                                     <i class="material-icons copy-content">content_copy</i>
                                     <i class="material-icons done-icon" style="display:none;">done</i>
                                 </button>
@@ -39,4 +39,4 @@
         </div>
     </div>
 </div>
-<?php echo partial('partials/bubbles') ?>
+<?= partial('partials/bubbles') ?>

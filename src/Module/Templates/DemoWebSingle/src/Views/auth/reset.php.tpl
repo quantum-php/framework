@@ -5,16 +5,16 @@
                 <h1><?php _t('common.reset_password'); ?></h1>
 
                 <?php if (session()->has('error')): ?>
-                    <?php echo partial('partials/messages/error') ?>
+                    <?= partial('partials/messages/error') ?>
                 <?php endif; ?>
 
                 <?php if (session()->has('success')): ?>
-                    <?php echo partial('partials/messages/success') ?>
+                    <?= partial('partials/messages/success') ?>
                 <?php endif; ?>
 
                 <div class="card teal accent-4">
                     <div class="card-content">
-                        <form method="post" action="<?php echo base_url(true) . '/' . current_lang() . '/reset/' . $reset_token ?>">
+                        <form method="post" action="<?= base_url(true) . '/' . current_lang() . '/reset/' . $reset_token ?>">
                             <div class="form-container">
                                 <div class="input-field">
                                     <label class="auth-form-label"><?php _t('common.new_password'); ?></label>
@@ -29,7 +29,7 @@
                                     <i class="material-icons visibility-icon off">visibility_off</i>
                                 </div>
                                 <div>
-                                    <input type="hidden" name="csrf-token" value="<?php echo csrf_token() ?>"/>
+                                    <input type="hidden" name="csrf-token" value="<?= csrf_token() ?>"/>
                                     <button class="btn btn-large waves-effect waves-light" type="submit">
                                         <?php _t('actions.send') ?>
                                     </button>

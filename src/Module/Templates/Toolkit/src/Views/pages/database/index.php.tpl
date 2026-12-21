@@ -2,7 +2,7 @@
     <div class="row">
 
         <?php if (session()->has('error')): ?>
-            <?php echo partial('partials/messages/error') ?>
+            <?= partial('partials/messages/error') ?>
         <?php endif; ?>
 
         <div class="tables col s2">
@@ -20,14 +20,13 @@
         <div class="col s10">
             <iframe class="table-iframe" src=""></iframe>
         </div>
-        <?php
-        echo partial('partials/jsoneditor-modal', [
+        <?= partial('partials/jsoneditor-modal', [
             'modalId' => 'createTableModal',
             'inputField' => raw_param('Table Name: <input id="tableName" class="title" type="text">'),
             'footerButtons' => [
                 raw_param('<a href="#" class="modal-close waves-effect waves-green btn-flat">Cancel</a>'),
                 raw_param('<button class="waves-effect waves-red btn-flat submit-table">Create</button>')
             ]
-        ]); ?>
+        ]) ?>
     </div>
 </div>

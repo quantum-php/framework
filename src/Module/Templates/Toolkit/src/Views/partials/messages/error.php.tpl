@@ -5,11 +5,11 @@
             <?php if (is_array($error)): ?>
                 <?php foreach ($error as $field => $messages): ?>
                     <?php foreach ($messages as $message): ?>
-                        M.toast({html: "<?php echo addslashes($message); ?>", classes: 'red toast-left'});
+                        M.toast({html: "<?= addslashes($message) ?>", classes: 'red toast-left'});
                     <?php endforeach; ?>
                 <?php endforeach; ?>
             <?php else: ?>
-                M.toast({html: "<?php echo addslashes($error); ?>", classes: 'red toast-left'});
+                M.toast({html: "<?= addslashes($error) ?>", classes: 'red toast-left'});
             <?php endif; ?>
         });
     </script>

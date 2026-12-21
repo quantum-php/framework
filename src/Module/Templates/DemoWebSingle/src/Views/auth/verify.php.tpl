@@ -5,23 +5,23 @@
                 <h1><?php _t('auth.two_fa'); ?></h1>
 
                 <?php if (session()->has('error')): ?>
-                    <?php echo partial('partials/messages/error') ?>
+                    <?= partial('partials/messages/error') ?>
                 <?php endif; ?>
 
                 <?php if (session()->has('success')): ?>
-                    <?php echo partial('partials/messages/success') ?>
+                    <?= partial('partials/messages/success') ?>
                 <?php endif; ?>
 
                 <div class="card teal accent-4">
                     <div class="card-content">
-                        <form method="post" action="<?php echo base_url(true) . '/' . current_lang() . '/verify' ?>">
+                        <form method="post" action="<?= base_url(true) . '/' . current_lang() . '/verify' ?>">
                             <div class="form-container">
                                 <div class="input-field">
                                     <label class="auth-form-label"><?php _t('common.otp'); ?></label>
                                     <input type="text" name="otp"/>
-                                    <input type="hidden" name="code" value="<?php echo $code; ?>"/>
+                                    <input type="hidden" name="code" value="<?= $code ?>"/>
                                     <a style="color: white; font-size: 14px"
-                                       href="<?php echo base_url(true) . '/' . current_lang() . '/resend/' . $code ?>">
+                                       href="<?= base_url(true) . '/' . current_lang() . '/resend/' . $code ?>">
                                            <?php _t('auth.resend_otp') ?>
                                     </a>
                                 </div>
@@ -30,7 +30,7 @@
 
                                 </div>
                                 <div>
-                                    <input type="hidden" name="csrf-token" value="<?php echo csrf_token() ?>"/>
+                                    <input type="hidden" name="csrf-token" value="<?= csrf_token() ?>"/>
                                     <button class="btn btn-large waves-effect waves-light" type="submit">
                                         <?php _t('actions.send') ?>
                                     </button>
