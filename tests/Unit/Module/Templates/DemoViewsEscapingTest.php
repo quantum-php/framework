@@ -68,26 +68,27 @@ class DemoViewsEscapingTest extends AppTestCase
     /**
      * @dataProvider formProvider
      * @param array<string> $fields
+     * @param array<string, mixed> $params
      */
-    public function testFormsEscapeTheOldInput(string $view, array $fields): void
+    public function testFormsEscapeTheOldInput(string $view, array $fields, array $params): void
     {
         redirectWith('/', array_fill_keys($fields, self::SCRIPT));
 
-        $html = view()->renderPartial($view, ['post' => null]);
+        $html = view()->renderPartial($view, $params);
 
         $this->assertSame(count($fields), substr_count($html, self::ESCAPED_SCRIPT));
         $this->assertStringNotContainsString('<script>alert(1)', $html);
     }
 
     /**
-     * @return array<string, array{0: string, 1: array<string>}>
+     * @return array<string, array{0: string, 1: array<string>, 2: array<string, mixed>}>
      */
-    public function formProvider(): array
+    public static function formProvider(): array
     {
         return [
-            'sign-up' => ['auth/signup', ['username', 'firstname', 'lastname']],
-            'post' => ['post/form', ['title', 'content']],
-            'comment' => ['post/partials/comment-form', ['content']],
+            'sign-up' => ['auth/signup', ['username', 'firstname', 'lastname'], []],
+            'post' => ['post/form', ['title', 'content'], ['referer' => '/posts']],
+            'comment' => ['post/partials/comment-form', ['content'], ['post' => ['uuid' => 'post-1']]],
         ];
     }
 
@@ -95,6 +96,7 @@ class DemoViewsEscapingTest extends AppTestCase
     {
         $html = view()->renderPartial('post/form', [
             'post' => ['uuid' => 'post-1', 'title' => "Alice's tea", 'content' => 'Tea & cake', 'image' => null],
+            'referer' => '/posts',
         ]);
 
         $this->assertStringContainsString('value="Alice&#039;s tea"', $html);
