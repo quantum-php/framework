@@ -85,6 +85,7 @@ Anything other than a clear yes is a no. A yes covers the step that was asked ab
 Multi-step workflows are in `.agents/skills/`. Read the one that fits before you start:
 
 - `.agents/skills/quantum-ticket/SKILL.md`: start, plan or work on an issue, or make any code change.
+- `.agents/skills/quantum-pull-request/SKILL.md`: push a branch, open or update a pull request, answer a review.
 
 ## This file
 
