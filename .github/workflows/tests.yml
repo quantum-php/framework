@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  tests:
 
     strategy:
       matrix:
@@ -21,7 +21,9 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Start Memcached
         uses: niden/actions-memcached@v7
@@ -38,34 +40,22 @@ jobs:
           extensions: redis, memcached
           ini-values: phar.readonly=0, error_reporting=E_ALL
 
-      - name: Validate composer.json and composer.lock
-        run: composer validate --strict
-
       - name: Cache Composer packages
-        id: composer-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: vendor
-          key: ${{ runner.os }}-php-${{ hashFiles('**/composer.lock') }}
+          key: ${{ runner.os }}-php-${{ matrix.php-versions }}-${{ hashFiles('composer.json') }}
           restore-keys: |
-            ${{ runner.os }}-php-
+            ${{ runner.os }}-php-${{ matrix.php-versions }}-
 
       - name: Install dependencies
         run: composer update --prefer-dist --no-progress --no-interaction
-
-      - name: Run PHP-CS-Fixer
-        run: composer cs:check
-
-      - name: Run PHPStan
-        run: composer phpstan
-
-      - name: Run Rector
-        run: composer rector:check
 
       - name: Run tests
         run: composer test -- --fail-on-warning --fail-on-risky
 
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
+        if: matrix.php-versions == '8.2'
+        uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
