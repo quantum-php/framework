@@ -6,8 +6,8 @@ Thanks for your interest in contributing to Quantum PHP Framework 💡 Whether y
 
 ## Before You Start
 
-- Familiarize yourself with the codebase: Quantum PHP Framework is modular — most features live under `/src` (core logic) and `/modules` (demo templates and optional components). 
-- Start by reviewing the `Router`, `Controller`, and `Model` classes to understand the framework flow. 
+- Familiarize yourself with the codebase: the framework core is one Composer package, `quantum/framework`, organized by feature under `/src` (for example `src/Cache`, `src/Router`). Application modules are not part of it: they live in apps built from the starter project, and `src/Module/Templates` holds the templates the module generator creates them from.
+- Start with `src/App` (how an app boots and handles a request, as pipelines of stages), then `src/Router` and `src/Model`, to understand the framework flow. 
 - Check existing issues and milestones: look for tickets labeled `good first issue`, `help wanted`, or assigned to an upcoming version. 
 - Don’t hesitate to open a new issue if you find something worth improving.
 
@@ -26,9 +26,12 @@ If your goal is to contribute to the core framework (e.g., routing, DI, ORM, vie
 ```bash
 git clone https://github.com/your-username/framework.git
 cd framework
+git remote add upstream https://github.com/quantum-php/framework.git
 composer install
-vendor/bin/phpunit --stderr
+vendor/bin/phpunit
 ```
+
+The Redis and Memcached adapter tests need those PHP extensions and running services; without them, only those tests fail.
 
 🚀 2. `project` **(Starter Project)**
 
@@ -47,10 +50,11 @@ You should see the demo project running on `http://127.0.0.1:8000`.
 
 ## Development Workflow
 
-1. Create a new branch in your fork:
+1. Pick the base branch from the issue's milestone: a milestone `X.Y.Z` goes into its release line `X.Y.x` (for example `3.2.x`), the next minor goes into `master`. Then create a branch for the issue:
 
 ```bash
-git checkout -b feature/your-feature-name
+git fetch upstream
+git checkout -b issue/123-short-name upstream/3.2.x
 ```
 
 2. Make your changes — keep code style consistent (PSR-12, no unnecessary dependencies), prefer anonymous functions when working with callbacks to preserve `$this` context, and add or update unit tests if your change affects logic.
@@ -83,7 +87,7 @@ composer rector:check
 
 ```bash
 git commit -m "[#123] Add SoftDeletes trait for models"
-git push origin feature/your-feature-name
+git push origin issue/123-short-name
 ```
 
 ### Commit Message Style
@@ -104,7 +108,7 @@ Notes:
 
 - If your change affects behavior, public APIs, or compatibility (especially breaking changes), update `CHANGELOG.md` in the same branch/PR.
 
-7. Open a Pull Request from your fork → `quantum-php/framework`. Describe **what** you changed, **why**, and **how** to test it. Reference any related issues. Always work in a branch, never directly on `main` of your fork.
+8. Open a Pull Request from your fork into the same base branch of `quantum-php/framework`. Start the description with `Closes #<issue>` (always `Closes`, not `Fixes` or `Resolves`), then describe **what** you changed, **why**, the changed paths, and **how** it was tested. Always work in a branch, never directly on `master` of your fork.
 
 ---
 
@@ -117,7 +121,7 @@ All contributions must also pass **PHPStan** (static analysis), **PHP-CS-Fixer**
 
 ## Code Guidelines
 
-- PHP 8.2+ compatibility is required.  
+- Code must run on the minimum PHP version of its branch: 8.2 on `3.2.x` and `master`, 8.1 on `3.1.x`, 8.0 on `3.0.x`.  
 - Keep class responsibilities clear — avoid bloated classes.  
 - Follow the existing directory structure
 - Always document public methods.  
@@ -127,7 +131,15 @@ All contributions must also pass **PHPStan** (static analysis), **PHP-CS-Fixer**
 
 ## Modules & Components
 
-Modules in Quantum are self-contained MVC units. When building or modifying modules, keep reusable logic in `/src/Core`, use CLI commands (`DemoCommand`, `CreateUserCommand`, `CreatePostCommand`, etc.) for setup, and test module installation flow end-to-end before submitting.
+Modules in Quantum are self-contained MVC units, generated from the templates in `src/Module/Templates`. When changing a template, keep shared logic in the framework under `/src`, and test the generated module end-to-end in the starter project (its demo commands, such as `php qt install:demo`, set one up) before submitting.
+
+---
+
+## Working with AI Coding Agents
+
+If you use a coding agent (Claude Code, Codex, Copilot, Cursor, Gemini CLI or another), point it at [`AGENTS.md`](AGENTS.md): it holds the commands, branch rules, coding style and boundaries for this repository, and the step-by-step workflows are in `.agents/skills/`. Claude Code loads them through `CLAUDE.md`. Personal instructions belong in `CLAUDE.local.md` or `AGENTS.override.md`, which Git ignores.
+
+Any tool is welcome, but the pull request is yours: read and test what the agent wrote, and be ready to explain every line of it. A change you cannot explain is not ready for review.
 
 ---
 
