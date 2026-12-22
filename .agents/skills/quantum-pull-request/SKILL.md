@@ -70,7 +70,7 @@ The problem it solves.
 
 - **What** describes the result, not the history of how you got there.
 - **Testing** lists only what CI cannot show: which tests are new or changed, which of them fail without the change, manual or end-to-end checks with their before and after, and any gap with its reason. Do not paste test counts or the four check commands; CI runs them on the pull request.
-- No tool or agent attribution, no local paths, no links to local notes or plans.
+- No tool or agent attribution, even when your tool adds a line like that by default; no local paths, no links to local notes or plans.
 - A release-line issue (`X.Y.x`) closes only when the change reaches `master`, so its `Closes` line also goes into the merge-up (see `.agents/skills/quantum-merge-up/SKILL.md`). Keep it here too: it links the issue.
 
 ## 4. Open the pull request

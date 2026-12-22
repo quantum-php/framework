@@ -51,6 +51,8 @@ git checkout -b issue/<n>-<slug> upstream/<base>
 git branch --unset-upstream
 ```
 
+If there is no `upstream` remote, add it first: `git remote add upstream https://github.com/quantum-php/framework.git`.
+
 One issue, one branch, one bounded change. If the working tree is not clean, stop and say what is in it; do not stash, move or commit someone else's changes.
 
 ## 4. Write the plan
