@@ -29,3 +29,9 @@ Thumbs.db
 /.phpunit.result.cache
 /.phpunit.cache
 /.cache/
+
+# =========================
+# Personal coding agent instructions
+# =========================
+CLAUDE.local.md
+AGENTS.override.md
