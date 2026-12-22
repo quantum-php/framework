@@ -31,9 +31,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: vendor
-          key: ${{ runner.os }}-php-8.2-${{ hashFiles('composer.json') }}
+          key: ${{ runner.os }}-static-analysis-php-8.2-${{ hashFiles('composer.json') }}
           restore-keys: |
-            ${{ runner.os }}-php-8.2-
+            ${{ runner.os }}-static-analysis-php-8.2-
 
       - name: Install dependencies
         run: composer update --prefer-dist --no-progress --no-interaction
