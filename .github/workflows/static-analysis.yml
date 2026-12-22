@@ -1,0 +1,50 @@
+name: Static analysis
+
+on:
+  push:
+    branches: [ "master", "*.x" ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static-analysis:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: redis, memcached
+          ini-values: phar.readonly=0, error_reporting=E_ALL
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Cache Composer packages
+        uses: actions/cache@v6
+        with:
+          path: vendor
+          key: ${{ runner.os }}-static-analysis-php-8.2-${{ hashFiles('composer.json') }}
+          restore-keys: |
+            ${{ runner.os }}-static-analysis-php-8.2-
+
+      - name: Install dependencies
+        run: composer update --prefer-dist --no-progress --no-interaction
+
+      - name: Run PHP-CS-Fixer
+        run: composer cs:check
+
+      - name: Run PHPStan
+        run: composer phpstan
+
+      - name: Run Rector
+        run: composer rector:check
