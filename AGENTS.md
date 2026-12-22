@@ -86,6 +86,7 @@ Multi-step workflows are in `.agents/skills/`. Read the one that fits before you
 
 - `.agents/skills/quantum-ticket/SKILL.md`: start, plan or work on an issue, or make any code change.
 - `.agents/skills/quantum-pull-request/SKILL.md`: push a branch, open or update a pull request, answer a review.
+- `.agents/skills/quantum-merge-up/SKILL.md`: maintainers; bring a release line into the next one, up to `master`.
 
 ## This file
 
