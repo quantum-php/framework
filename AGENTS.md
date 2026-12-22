@@ -80,6 +80,12 @@ Anything other than a clear yes is a no. A yes covers the step that was asked ab
 - The pull request body starts with `Closes #<n>`, then What, Why, Changed paths and Testing. Testing lists only what CI cannot show: the new tests (and that they fail without the change), manual checks with before and after, and known gaps.
 - The person who opens a pull request owns it and can explain every line of it, whatever tools wrote it.
 
+## Skills
+
+Multi-step workflows are in `.agents/skills/`. Read the one that fits before you start:
+
+- `.agents/skills/quantum-ticket/SKILL.md`: start, plan or work on an issue, or make any code change.
+
 ## This file
 
 Change this file and the skills only when the maintainer asks. They state the current rules: no history, status notes, local paths, names or lessons from a single ticket. Personal instructions go in `CLAUDE.local.md` or `AGENTS.override.md`, which Git ignores.
