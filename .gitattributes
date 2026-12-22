@@ -27,4 +27,3 @@ phpunit.xml export-ignore
 rector.php export-ignore
 .scrutinizer.yml export-ignore
 composer.lock export-ignore
-_config.yml export-ignore
