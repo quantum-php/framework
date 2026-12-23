@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [3.1.4] - 2026-12-24
+
 ### Changed
 - **BREAKING:** `old()` returns its value escaped for HTML, also inside an array. A view that escapes it itself, or prints it in Twig with `autoescape` on, escapes it twice: remove the extra escaping there (GHSA-qjxr-4mpw-fvfw)
 
