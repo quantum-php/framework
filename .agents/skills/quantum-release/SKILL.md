@@ -55,8 +55,9 @@ Every change users can see has an entry; a breaking change has a `BREAKING` entr
 ## 2. Set the release date in the framework
 
 - Branch `release/<X.Y.Z>-date` from `upstream/<X.Y>.x`.
-- In `CHANGELOG.md`, `## [Unreleased]` becomes `## [X.Y.Z] - <YYYY-MM-DD>`. Nothing else changes.
+- In `CHANGELOG.md`, `## [Unreleased]` becomes `## [X.Y.Z] - <YYYY-MM-DD>`, with a new empty `## [Unreleased]` above it. Nothing else changes.
 - Pull request into `<X.Y>.x`, then its merge-ups up to `master`.
+- Before each merge-up, compare `## [Unreleased]` on the next line with this line's. If the next line has entries this one lacks, stop and tell the maintainer: a clean merge can still put them under the release heading.
 - A change that touches no code may skip CI with `[skip ci]` in the commit message and the pull request titles, if the maintainer agrees.
 
 ## 3. Add the upgrade guide to the docs
