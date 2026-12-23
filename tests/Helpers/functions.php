@@ -19,3 +19,13 @@ function removeEnvFile(): void
         unlink(PROJECT_ROOT . DS . '.env.testing');
     }
 }
+
+if (!function_exists('nav_ref_decode')) {
+    /**
+     * Stands in for the starter project's helper, which the demo module templates call
+     */
+    function nav_ref_decode(?string $ref): string
+    {
+        return '/' . $ref;
+    }
+}
