@@ -39,10 +39,12 @@ Use the maintained lines that exist (`git branch -r --list 'upstream/*.x'`). Wor
 List the pull requests the step brings in:
 
 ```sh
-git log --merges --first-parent --format='%s' upstream/<next>..upstream/<line>
+git log --merges --format='%s' upstream/<next>..upstream/<line> | grep '^Merge pull request #'
 ```
 
-For each pull request, note its number, its title and the issue from the `Closes #<n>` line of its body (`gh pr view <n> --json title,body`). GitHub links closing issues only for pull requests into `master`, so do not rely on its `closingIssuesReferences` for a release line. A merge-up from an older line brings in the earlier merge-ups too; list only the pull requests with a change, not other merge-ups.
+Without `--first-parent`, the log also shows the pull requests that earlier merge-ups brought in from older lines. Keep only the `Merge pull request #<n>` lines, then skip the ones that are merge-ups themselves.
+
+For each pull request, note its number, its title and the issue from the `Closes #<n>` line of its body (`gh pr view <n> --json title,body`). GitHub links closing issues only for pull requests into `master`, so do not rely on its `closingIssuesReferences` for a release line.
 
 ## 3. Open one merge-up pull request
 
