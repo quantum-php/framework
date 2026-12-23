@@ -15,7 +15,7 @@ Rules for coding agents working on the Quantum PHP Framework core (`quantum/fram
 
 - Every minor version has a release line, a branch named `X.Y.x` (`3.2.x`), which carries all its tags (`3.2.0`, `3.2.1`, ...). `master` is the next minor after the newest line.
 - The issue's milestone picks the base branch: a milestone `X.Y.Z` goes into `X.Y.x`; the minor after the newest line goes into `master`. No milestone: ask.
-- A fix goes to the oldest maintained line that has the bug. Newer lines get it through merge-ups; never write the same fix twice.
+- A fix goes to the newest release line, and `master` gets it through a merge-up; never write the same fix twice. Older release lines take security fixes only: each gets its own fix through the security advisory, and they are never merged up.
 - A patch milestone (`X.Y.1` and later) must not break anything: no removed or renamed public name, no signature change that breaks a caller or a subclass. If the right fix breaks, say so and ask. Deprecate before removing.
 - Code must run on its line's minimum PHP: 8.0 on `3.0.x`, 8.1 on `3.1.x`, 8.2 on `3.2.x` and `master`.
 
@@ -86,7 +86,7 @@ Multi-step workflows are in `.agents/skills/`. Read the one that fits before you
 
 - `.agents/skills/quantum-ticket/SKILL.md`: start, plan or work on an issue, or make any code change.
 - `.agents/skills/quantum-pull-request/SKILL.md`: push a branch, open or update a pull request, answer a review.
-- `.agents/skills/quantum-merge-up/SKILL.md`: maintainers; bring a release line into the next one, up to `master`.
+- `.agents/skills/quantum-merge-up/SKILL.md`: maintainers; bring the newest release line into `master`.
 - `.agents/skills/quantum-release/SKILL.md`: maintainers; prepare a release and clean up after it.
 
 ## This file

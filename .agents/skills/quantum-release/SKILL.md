@@ -36,7 +36,9 @@ git rev-list --count upstream/master..upstream/<X.Y>.x
 ```
 
 - Every issue of the milestone is merged or moved to another milestone by the maintainer.
-- Every merge-up is done (see `.agents/skills/quantum-merge-up/SKILL.md`): the counts are 0.
+- The merge-up is done (see `.agents/skills/quantum-merge-up/SKILL.md`): the count is 0.
+
+This count is for the newest release line. An older line takes security fixes only and has no merge-up, so it skips this check.
 
 If one of these does not hold, say which one and stop. Do not move issues or open merge-ups to make it hold.
 
@@ -48,7 +50,7 @@ List what the line got since the last tag, and compare it with `## [Unreleased]`
 git log --merges --format='%s' <last tag>..upstream/<X.Y>.x | grep -E '^Merge (pull request #|commit from fork)'
 ```
 
-Without `--first-parent`, the log also shows what merge-ups brought in from older lines. Skip the merge-ups themselves; a `Merge commit from fork` is a security fix and needs its entry too.
+Without `--first-parent`, the log also shows what older merge-ups brought in. Skip the merge-ups themselves; a `Merge commit from fork` is a security fix and needs its entry too.
 
 Every change users can see has an entry; a breaking change has a `BREAKING` entry with its migration note. Report missing entries; adding them is a normal pull request with a yes.
 
@@ -56,8 +58,8 @@ Every change users can see has an entry; a breaking change has a `BREAKING` entr
 
 - Branch `release/<X.Y.Z>-date` from `upstream/<X.Y>.x`.
 - In `CHANGELOG.md`, `## [Unreleased]` becomes `## [X.Y.Z] - <YYYY-MM-DD>`, with a new empty `## [Unreleased]` above it. Nothing else changes.
-- Pull request into `<X.Y>.x`, then its merge-ups up to `master`.
-- Before each merge-up, compare `## [Unreleased]` on the next line with this line's. If the next line has entries this one lacks, stop and tell the maintainer: a clean merge can still put them under the release heading.
+- Pull request into `<X.Y>.x`, then, on the newest line, its merge-up into `master`.
+- Before the merge-up, compare `## [Unreleased]` on `master` with this line's. If `master` has entries this line lacks, stop and tell the maintainer: a clean merge can still put them under the release heading.
 - A change that touches no code may skip CI with `[skip ci]` in the commit message and the pull request titles, if the maintainer agrees.
 
 ## 3. Add the upgrade guide to the docs
