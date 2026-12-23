@@ -27,3 +27,8 @@ phpunit.xml export-ignore
 rector.php export-ignore
 .scrutinizer.yml export-ignore
 composer.lock export-ignore
+
+# Export ignore - instructions for coding agents that work on this repository
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/.agents/ export-ignore
