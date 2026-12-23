@@ -31,7 +31,7 @@ composer install
 vendor/bin/phpunit
 ```
 
-The Redis and Memcached adapter tests need those PHP extensions and running services; without them, only those tests fail.
+The Redis and Memcached adapter tests need those PHP extensions and running services; without them, only those tests fail. They empty the local Redis database 0 and the whole local Memcached after each test, so run them only against services that hold no data you need.
 
 🚀 2. `project` **(Starter Project)**
 

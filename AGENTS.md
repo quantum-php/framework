@@ -5,8 +5,8 @@ Rules for coding agents working on the Quantum PHP Framework core (`quantum/fram
 ## Commands
 
 - `composer install`: install dependencies.
-- `vendor/bin/phpunit tests/Unit/Cache/Adapters/RedisAdapterTest.php`: one test file; add `--filter testMethodName` for one test.
-- `vendor/bin/phpunit`: the whole suite. `composer test` runs it with coverage, as CI does. The Redis and Memcached adapter tests need those PHP extensions and running services.
+- `vendor/bin/phpunit tests/Unit/Router/RouteTest.php`: one test file; add `--filter testMethodName` for one test.
+- `vendor/bin/phpunit`: the whole suite. `composer test` runs it with coverage, as CI does. The Redis and Memcached adapter tests need those PHP extensions and running services. They empty the local Redis database 0 and the whole local Memcached after each test, so run them only against services that hold no data you need.
 - `composer cs:check` / `composer cs:fix`: PHP-CS-Fixer.
 - `composer phpstan`: PHPStan, level 8, on `src/`.
 - `composer rector:check` / `composer rector:fix`: Rector.
