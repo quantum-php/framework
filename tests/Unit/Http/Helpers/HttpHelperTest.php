@@ -123,4 +123,22 @@ class HttpHelperTest extends AppTestCase
 
         $this->session->flush();
     }
+
+    public function testOldEscapesTheValuesForHtml(): void
+    {
+        redirectWith('/signup', [
+            'firstname' => '"><script>alert(1)</script>',
+            'lastname' => "O'Hara & Doe",
+            'tags' => ['<b>tea</b>', ['<i>cake</i>']],
+            'age' => 30,
+        ]);
+
+        $this->assertSame('&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;', old('firstname'));
+        $this->assertSame('O&#039;Hara &amp; Doe', old('lastname'));
+        $this->assertSame(['&lt;b&gt;tea&lt;/b&gt;', ['&lt;i&gt;cake&lt;/i&gt;']], old('tags'));
+        $this->assertSame(30, old('age'));
+        $this->assertNull(old('email'));
+
+        SessionFactory::get()->flush();
+    }
 }
