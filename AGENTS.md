@@ -15,7 +15,7 @@ Rules for coding agents working on the Quantum PHP Framework core (`quantum/fram
 
 - Every minor version has a release line, a branch named `X.Y.x` (`3.2.x`), which carries all its tags (`3.2.0`, `3.2.1`, ...). `master` is the next minor after the newest line.
 - The issue's milestone picks the base branch: a milestone `X.Y.Z` goes into `X.Y.x`; the minor after the newest line goes into `master`. No milestone: ask.
-- A fix goes to the newest release line, and `master` gets it through a merge-up; never write the same fix twice. Older release lines take security fixes only: each gets its own fix through the security advisory, and they are never merged up.
+- A fix made on the newest release line reaches `master` through a merge-up; never write the same fix twice. Older release lines take security fixes only: each gets its own fix through the security advisory, and they are never merged up.
 - A patch milestone (`X.Y.1` and later) must not break anything: no removed or renamed public name, no signature change that breaks a caller or a subclass. If the right fix breaks, say so and ask. Deprecate before removing.
 - Code must run on its line's minimum PHP: 8.0 on `3.0.x`, 8.1 on `3.1.x`, 8.2 on `3.2.x` and `master`.
 

@@ -59,7 +59,7 @@ Every change users can see has an entry; a breaking change has a `BREAKING` entr
 - Branch `release/<X.Y.Z>-date` from `upstream/<X.Y>.x`.
 - In `CHANGELOG.md`, `## [Unreleased]` becomes `## [X.Y.Z] - <YYYY-MM-DD>`, with a new empty `## [Unreleased]` above it. Nothing else changes.
 - Pull request into `<X.Y>.x`, then, on the newest line, its merge-up into `master`.
-- Before the merge-up, compare `## [Unreleased]` on `master` with this line's. If `master` has entries this line lacks, stop and tell the maintainer: a clean merge can still put them under the release heading.
+- Before the merge-up, compare `## [Unreleased]` on `master` with this line's new `## [X.Y.Z]` section. If `master` has entries that section lacks, stop and tell the maintainer: a clean merge can still put them under the release heading.
 - A change that touches no code may skip CI with `[skip ci]` in the commit message and the pull request titles, if the maintainer agrees.
 
 ## 3. Add the upgrade guide to the docs

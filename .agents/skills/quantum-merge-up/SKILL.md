@@ -13,7 +13,7 @@ description: >
 
 The rules in `AGENTS.md` apply; when this skill and `AGENTS.md` disagree, `AGENTS.md` wins.
 
-A fix is written once, on the newest release line. A merge-up carries it to `master`. It is a normal pull request from the release line itself, so nothing is merged locally and nothing is pushed by hand.
+A fix for the newest release line is written once, on that line. A merge-up carries it to `master`. It is a normal pull request from the release line itself, so nothing is merged locally and nothing is pushed by hand.
 
 ## Checklist
 
