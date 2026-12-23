@@ -87,9 +87,14 @@ class PostController extends BaseController
 
         $comments = $commentService->transformData($comments->all());
 
+        $postData = current($this->postService->transformData([$post]));
+
+        // Only the content is HTML, the other values are escaped
+        $postData['content'] = new RawParam($postData['content']);
+
         $this->view->setParams([
             'title' => $post->title . ' | ' . config()->get('app.name'),
-            'post' => new RawParam(current($this->postService->transformData([$post]))),
+            'post' => $postData,
             'comments' => $comments,
             'referer' => nav_ref_decode($ref),
         ]);
