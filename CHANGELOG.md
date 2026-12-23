@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-24
+
 ### Changed
 - The views of the module templates print values with `<?=` instead of `<?php echo`; the rendered pages stay the same (#828)
 - **BREAKING:** `old()` returns its value escaped for HTML, also inside an array. A view that escapes it itself, or prints it in Twig with `autoescape` on, escapes it twice: remove the extra escaping there (GHSA-qjxr-4mpw-fvfw)
