@@ -45,8 +45,10 @@ If one of these does not hold, say which one and stop. Do not move issues or ope
 List what the line got since the last tag, and compare it with `## [Unreleased]` in `CHANGELOG.md`:
 
 ```sh
-git log --merges --first-parent --format='%s' <last tag>..upstream/<X.Y>.x
+git log --merges --format='%s' <last tag>..upstream/<X.Y>.x | grep -E '^Merge (pull request #|commit from fork)'
 ```
+
+Without `--first-parent`, the log also shows what merge-ups brought in from older lines. Skip the merge-ups themselves; a `Merge commit from fork` is a security fix and needs its entry too.
 
 Every change users can see has an entry; a breaking change has a `BREAKING` entry with its migration note. Report missing entries; adding them is a normal pull request with a yes.
 
