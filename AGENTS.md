@@ -25,7 +25,7 @@ Rules for coding agents working on the Quantum PHP Framework core (`quantum/fram
 - A stage implements `Quantum\App\Contracts\StageInterface` and names its context in the class docblock (`@implements StageInterface<WebContext>`). PHPStan fails if it is missing or wrong.
 - Shared boot stages live in `src/App/Stages/Boot`; a stage only one adapter runs lives in `src/App/Adapters/<Web|Console>/Stages/<Boot|Runtime>`.
 - Only runtime stages declare `BEFORE`/`AFTER` event constants. Boot stages declare none (a test guards this).
-- A stage that calls `$context->stop()` ends the run: no later stage runs.
+- A stage that calls `$context->stop()` skips the remaining stages. A pipeline's closing stage still runs, but not after a stage throws: in the web runtime that is `SendResponseStage`, which sends the response.
 - Services resolve through the current `AppContext` and its container, via the `Di` facade. Resolve paths from `App::getBaseDir()`, never from the working directory.
 - A package follows the same shape: `Factories/XFactory` maps an `Enums/XType` case to an adapter in `ADAPTERS`; a global helper in `Helpers/` (`cache()`, `config()`, ...) calls the factory. Copy that shape for a new adapter or package.
 - A new helper file needs an entry in `composer.json` `autoload.files`, then `composer dump-autoload` (a test fails otherwise).
