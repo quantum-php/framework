@@ -80,9 +80,14 @@ class PostController extends BaseController
             return response()->html(partial('errors/404'), StatusCode::NOT_FOUND);
         }
 
+        $postData = current($this->postService->transformData([$post]));
+
+        // Only the content is HTML, the other values are escaped
+        $postData['content'] = new RawParam($postData['content']);
+
         $this->view->setParams([
             'title' => $post->title . ' | ' . config()->get('app.name'),
-            'post' => new RawParam(current($this->postService->transformData([$post]))),
+            'post' => $postData,
             'referer' => nav_ref_decode($ref),
         ]);
 
