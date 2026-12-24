@@ -273,7 +273,7 @@ class View
                 return $params;
             }
 
-            $seen->attach($params);
+            $seen[$params] = true;
 
             foreach (get_object_vars($params) as $property => $value) {
                 $filtered = $this->xssFilter($value, $seen);
