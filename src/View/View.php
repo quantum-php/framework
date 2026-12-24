@@ -61,6 +61,13 @@ class View
      */
     private array $params = [];
 
+    /**
+     * Strings this view produced by escaping, so a value passed on to a partial
+     * or rendered again is not escaped a second time
+     * @var array<string, true>
+     */
+    private array $escaped = [];
+
     public function __construct(
         Renderer $renderer,
         AssetManager $assetManager,
@@ -150,6 +157,7 @@ class View
     public function flushParams(): void
     {
         $this->params = [];
+        $this->escaped = [];
     }
 
     /**
@@ -268,8 +276,22 @@ class View
         return $params;
     }
 
+    /**
+     * Escapes the value, unless this view produced it by escaping: such a string has no raw
+     * <, >, " or ', so it is safe to print as it is
+     */
     private function sanitizeHtml(string $value): string
     {
-        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        if (isset($this->escaped[$value])) {
+            return $value;
+        }
+
+        $escaped = htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        if ($escaped !== $value) {
+            $this->escaped[$escaped] = true;
+        }
+
+        return $escaped;
     }
 }

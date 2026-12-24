@@ -184,6 +184,70 @@ class ViewTest extends AppTestCase
         $this->assertEquals('<p>Hello Tester, this is rendered partial html view</p>', $this->view->renderPartial('partial', ['name' => 'Tester']));
     }
 
+    public function testRenderPartialDoesNotEscapeAgainAStringTheViewEscaped(): void
+    {
+        $this->view->setLayout('layout');
+
+        $this->view->render('index', ['name' => "I'm"]);
+
+        $this->assertEquals('<p>Hello I&#039;m, this is rendered html view</p>', $this->view->getContent());
+
+        $this->assertEquals(
+            '<p>Hello I&#039;m, this is rendered partial html view</p>',
+            $this->view->renderPartial('partial', ['name' => 'I&#039;m'])
+        );
+    }
+
+    public function testRenderEscapesAnObjectParamOnceInEveryRender(): void
+    {
+        $this->view->setLayout('layout');
+
+        $this->view->render('index', ['name' => $this->stringable("I'm")]);
+
+        $this->assertEquals('<p>Hello I&#039;m, this is rendered html view</p>', $this->view->getContent());
+
+        $this->assertEquals('<p>Hello I&#039;m, this is rendered partial html view</p>', $this->view->renderPartial('partial'));
+    }
+
+    public function testRenderEscapesAPropertyHoldingAReferenceOnceInEveryRender(): void
+    {
+        $text = "I'm";
+
+        $param = $this->stringable('');
+        $param->name = &$text;
+
+        $this->view->setParam('name', $param);
+
+        $this->view->renderPartial('partial');
+
+        $this->assertEquals('<p>Hello I&#039;m, this is rendered partial html view</p>', $this->view->renderPartial('partial'));
+    }
+
+    public function testRenderPartialEscapesRawTextPutIntoAnObjectAfterARender(): void
+    {
+        $param = $this->stringable("I'm");
+
+        $this->view->setParam('name', $param);
+
+        $this->view->renderPartial('partial');
+
+        $param->name = '<b>';
+
+        $this->assertEquals('<p>Hello &lt;b&gt;, this is rendered partial html view</p>', $this->view->renderPartial('partial'));
+    }
+
+    public function testFlushParamsForgetsTheEscapedStrings(): void
+    {
+        $this->view->renderPartial('partial', ['name' => "I'm"]);
+
+        $this->view->flushParams();
+
+        $this->assertEquals(
+            '<p>Hello I&amp;#039;m, this is rendered partial html view</p>',
+            $this->view->renderPartial('partial', ['name' => 'I&#039;m'])
+        );
+    }
+
     public function testRenderViewWithTwig(): void
     {
         $factory = Di::get(ViewFactory::class);
@@ -203,5 +267,22 @@ class ViewTest extends AppTestCase
         $renderedView = str_replace("\n", PHP_EOL, $renderedView);
 
         $this->assertEquals('<html>' . PHP_EOL . '<head></head>' . PHP_EOL . '<body>' . PHP_EOL . '<p>Hello Tester, this is rendered twig view</p>' . PHP_EOL . '</body>' . PHP_EOL . '</html>' . PHP_EOL, $renderedView);
+    }
+
+    private function stringable(string $name): object
+    {
+        return new class ($name) {
+            public string $name;
+
+            public function __construct(string $name)
+            {
+                $this->name = $name;
+            }
+
+            public function __toString(): string
+            {
+                return $this->name;
+            }
+        };
     }
 }
