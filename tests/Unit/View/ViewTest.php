@@ -309,15 +309,17 @@ class ViewTest extends AppTestCase
         );
     }
 
-    public function testFlushParamsForgetsTheEscapedStrings(): void
+    public function testRenderPartialEscapesAnObjectParamOnceAfterFlushParams(): void
     {
-        $this->view->renderPartial('partial', ['name' => "I'm"]);
+        $param = $this->stringable("I'm");
+
+        $this->view->renderPartial('partial', ['name' => $param]);
 
         $this->view->flushParams();
 
         $this->assertEquals(
-            '<p>Hello I&amp;#039;m, this is rendered partial html view</p>',
-            $this->view->renderPartial('partial', ['name' => 'I&#039;m'])
+            '<p>Hello I&#039;m, this is rendered partial html view</p>',
+            $this->view->renderPartial('partial', ['name' => $param])
         );
     }
 

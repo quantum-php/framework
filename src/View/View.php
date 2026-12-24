@@ -64,7 +64,8 @@ class View
 
     /**
      * Strings this view produced by escaping, so a value passed on to a partial
-     * or rendered again is not escaped a second time
+     * or rendered again is not escaped a second time. Kept by flushParams(), like the
+     * values of the objects escaped in place
      * @var array<string, true>
      */
     private array $escaped = [];
@@ -158,7 +159,6 @@ class View
     public function flushParams(): void
     {
         $this->params = [];
-        $this->escaped = [];
     }
 
     /**
