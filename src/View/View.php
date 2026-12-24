@@ -21,6 +21,7 @@ use Quantum\ResourceCache\ViewCache;
 use Quantum\Asset\AssetManager;
 use Quantum\Renderer\Renderer;
 use ReflectionException;
+use SplObjectStorage;
 
 /**
  * Class View
@@ -60,6 +61,14 @@ class View
      * @var array<string, mixed>
      */
     private array $params = [];
+
+    /**
+     * Strings this view produced by escaping, so a value passed on to a partial
+     * or rendered again is not escaped a second time. Kept by flushParams(), like the
+     * values of the objects escaped in place
+     * @var array<string, true>
+     */
+    private array $escaped = [];
 
     public function __construct(
         Renderer $renderer,
@@ -229,7 +238,7 @@ class View
      */
     private function renderFile(string $viewFile): string
     {
-        $filteredParams = $this->xssFilter($this->params);
+        $filteredParams = $this->xssFilter($this->params, new SplObjectStorage());
 
         return $this->renderer->render($viewFile, $filteredParams);
     }
@@ -237,9 +246,11 @@ class View
     /**
      * XSS Filter
      * @param mixed $params
+     * @param SplObjectStorage<object, mixed> $seen objects already filtered in this render, so an object
+     * that refers to itself is filtered once
      * @return mixed
      */
-    private function xssFilter($params)
+    private function xssFilter($params, SplObjectStorage $seen)
     {
         if ($params instanceof RawParam) {
             return $params->getValue();
@@ -251,15 +262,25 @@ class View
 
         if (is_array($params)) {
             foreach ($params as $key => $value) {
-                $params[$key] = $this->xssFilter($value);
+                $params[$key] = $this->xssFilter($value, $seen);
             }
 
             return $params;
         }
 
         if (is_object($params)) {
+            if (isset($seen[$params])) {
+                return $params;
+            }
+
+            $seen[$params] = true;
+
             foreach (get_object_vars($params) as $property => $value) {
-                $params->$property = $this->xssFilter($value);
+                $filtered = $this->xssFilter($value, $seen);
+
+                if ($filtered !== $value) {
+                    $params->$property = $filtered;
+                }
             }
 
             return $params;
@@ -268,8 +289,22 @@ class View
         return $params;
     }
 
+    /**
+     * Escapes the value, unless this view produced it by escaping: such a string has no raw
+     * <, >, " or ', so it is safe to print as it is
+     */
     private function sanitizeHtml(string $value): string
     {
-        return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        if (isset($this->escaped[$value])) {
+            return $value;
+        }
+
+        $escaped = htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        if ($escaped !== $value) {
+            $this->escaped[$escaped] = true;
+        }
+
+        return $escaped;
     }
 }

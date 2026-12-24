@@ -3,7 +3,7 @@
     <div class="row post_container">
         <?php if (count($posts)): ?>
             <?php foreach ($posts as $post): ?>
-                <?= partial('post/partials/post-item', ['post' => raw_param($post)]) ?>
+                <?= partial('post/partials/post-item', ['post' => $post]) ?>
             <?php endforeach; ?>
         <?php endif; ?>
     </div>
