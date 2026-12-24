@@ -8,6 +8,7 @@ The format is based on Keep a Changelog.
 
 ### Fixed
 - `View` escapes each value once. It escaped every param again before each render, including text it had already escaped, so a value a view passed on to a partial was escaped twice (`I'm` showed as `I&#039;m`), and an object param was escaped again in the layout and in every partial. `View` now keeps the strings it produced by escaping and does not escape them again; any other string is escaped as before. Wrapping an already escaped value in `raw_param()` for a partial still works but is no longer needed. A partial that decodes a value by hand, for example with `htmlspecialchars_decode()`, to undo the double escaping now prints it unescaped: remove the decoding (#845)
+- An object view param is escaped in place as before, but only properties whose value changes are written, and each object once per render. An object with a readonly property that needs no escaping, such as an `int`, and an enum case such as `draft`, no longer stop the render with "Cannot modify readonly property". An object whose property refers back to it no longer runs PHP out of memory (#845)
 
 ## [3.2.1] - 2026-12-24
 

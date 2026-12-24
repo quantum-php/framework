@@ -11,6 +11,11 @@ use Quantum\Router\Route;
 use Quantum\View\View;
 use Quantum\Di\Di;
 
+enum ViewTestStatus: string
+{
+    case Draft = 'draft';
+}
+
 class ViewTest extends AppTestCase
 {
     private View $view;
@@ -236,6 +241,74 @@ class ViewTest extends AppTestCase
         $this->assertEquals('<p>Hello &lt;b&gt;, this is rendered partial html view</p>', $this->view->renderPartial('partial'));
     }
 
+    public function testRenderPartialAcceptsAnObjectWithAReadonlyPropertyThatNeedsNoEscaping(): void
+    {
+        $param = new class ("I'm", 7) {
+            public string $name;
+
+            public readonly int $id;
+
+            public function __construct(string $name, int $id)
+            {
+                $this->name = $name;
+                $this->id = $id;
+            }
+
+            public function __toString(): string
+            {
+                return $this->name . ' #' . $this->id;
+            }
+        };
+
+        $this->assertEquals(
+            '<p>Hello I&#039;m #7, this is rendered partial html view</p>',
+            $this->view->renderPartial('partial', ['name' => $param])
+        );
+    }
+
+    public function testRenderPartialAcceptsAnEnumCaseThatNeedsNoEscaping(): void
+    {
+        $this->assertEquals(
+            '<p>Hello World, this is rendered partial html view</p>',
+            $this->view->renderPartial('partial', ['status' => ViewTestStatus::Draft])
+        );
+    }
+
+    public function testRenderPartialEscapesAnObjectThatRefersToItself(): void
+    {
+        $param = $this->stringable("I'm");
+        $param->self = $param;
+
+        $this->assertEquals(
+            '<p>Hello I&#039;m, this is rendered partial html view</p>',
+            $this->view->renderPartial('partial', ['name' => $param])
+        );
+    }
+
+    public function testRenderPartialEscapesTextReachedThroughAMethodOfAnObjectParam(): void
+    {
+        $author = $this->stringable('<b>');
+
+        $post = new class ($author) {
+            private object $author;
+
+            public function __construct(object $author)
+            {
+                $this->author = $author;
+            }
+
+            public function __toString(): string
+            {
+                return $this->author->name;
+            }
+        };
+
+        $this->assertEquals(
+            '<p>Hello &lt;b&gt;, this is rendered partial html view</p>',
+            $this->view->renderPartial('partial', ['author' => $author, 'name' => $post])
+        );
+    }
+
     public function testFlushParamsForgetsTheEscapedStrings(): void
     {
         $this->view->renderPartial('partial', ['name' => "I'm"]);
@@ -273,6 +346,8 @@ class ViewTest extends AppTestCase
     {
         return new class ($name) {
             public string $name;
+
+            public ?object $self = null;
 
             public function __construct(string $name)
             {

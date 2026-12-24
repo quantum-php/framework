@@ -21,6 +21,7 @@ use Quantum\ResourceCache\ViewCache;
 use Quantum\Asset\AssetManager;
 use Quantum\Renderer\Renderer;
 use ReflectionException;
+use SplObjectStorage;
 
 /**
  * Class View
@@ -237,7 +238,7 @@ class View
      */
     private function renderFile(string $viewFile): string
     {
-        $filteredParams = $this->xssFilter($this->params);
+        $filteredParams = $this->xssFilter($this->params, new SplObjectStorage());
 
         return $this->renderer->render($viewFile, $filteredParams);
     }
@@ -245,9 +246,11 @@ class View
     /**
      * XSS Filter
      * @param mixed $params
+     * @param SplObjectStorage<object, mixed> $seen objects already filtered in this render, so an object
+     * that refers to itself is filtered once
      * @return mixed
      */
-    private function xssFilter($params)
+    private function xssFilter($params, SplObjectStorage $seen)
     {
         if ($params instanceof RawParam) {
             return $params->getValue();
@@ -259,15 +262,25 @@ class View
 
         if (is_array($params)) {
             foreach ($params as $key => $value) {
-                $params[$key] = $this->xssFilter($value);
+                $params[$key] = $this->xssFilter($value, $seen);
             }
 
             return $params;
         }
 
         if (is_object($params)) {
+            if (isset($seen[$params])) {
+                return $params;
+            }
+
+            $seen->attach($params);
+
             foreach (get_object_vars($params) as $property => $value) {
-                $params->$property = $this->xssFilter($value);
+                $filtered = $this->xssFilter($value, $seen);
+
+                if ($filtered !== $value) {
+                    $params->$property = $filtered;
+                }
             }
 
             return $params;
