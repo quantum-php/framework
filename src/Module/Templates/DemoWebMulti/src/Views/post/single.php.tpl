@@ -16,7 +16,7 @@
 
         <?= partial('post/comments', [
             'post' => $post,
-            'comments' => raw_param($comments)
+            'comments' => $comments
         ]) ?>
     </div>
 </div>
