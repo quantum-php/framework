@@ -88,7 +88,7 @@ An issue goes through these steps in order. Read each step's skill when the step
 2. Push, open the pull request, answer the review: `.agents/skills/quantum-pull-request/SKILL.md`.
 3. Issue on the newest release line, after the merge: the merge-up into `master`, where the issue closes (maintainers): `.agents/skills/quantum-merge-up/SKILL.md`. Every merge-up, also a release's, follows that skill.
 4. The follow-ups the plan found, the starter project and then the docs; they do not wait for the merge-up and start as "Follow-up tickets" in `quantum-ticket` says.
-5. The issue's branches stay until the release: the cleanup after it deletes them. Preparing a release and the cleanup (maintainers): `.agents/skills/quantum-release/SKILL.md`.
+5. The issue's branches stay until its milestone is released: the cleanup after that release deletes them. Preparing a release and the cleanup (maintainers): `.agents/skills/quantum-release/SKILL.md`.
 
 ## This file
 
