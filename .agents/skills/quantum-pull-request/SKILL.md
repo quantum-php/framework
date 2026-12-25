@@ -32,7 +32,7 @@ git diff upstream/<base>...HEAD
 ```
 
 - Every commit has a `[#<n>]` subject that matches its diff, and the branch holds only this issue's change.
-- The checks in `AGENTS.md` pass on the last commit. A test for a bug fails without the fix.
+- The checks pass on the last commit: the tests of the changed files, the whole suite when the change is broad, `composer cs:check`, `composer phpstan` and `composer rector:check`. A test for a bug fails without the fix.
 - `CHANGELOG.md` has the entry under `## [Unreleased]`, if users can see the change.
 - No file that belongs to someone else, no debug output, no personal file.
 
