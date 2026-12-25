@@ -98,7 +98,7 @@ Redis and Memcached adapter tests need running services; if they fail for that r
 
 After the last checkpoint is committed, ask the maintainer to run a code review of the branch (in Claude Code: `/code-review`). Report each finding with a short opinion. Fix only the findings the maintainer picks, as a new checkpoint with a test that fails without the fix.
 
-A finding about a bug the branch did not add is not fixed on the branch and is not part of the plan: propose a separate issue for it, and create it only after a yes.
+A finding about an existing bug the issue does not cover is not fixed on the branch and is not part of the plan: propose a separate issue for it, and create it only after a yes.
 
 ## Follow-up tickets
 
