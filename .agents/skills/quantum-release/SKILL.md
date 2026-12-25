@@ -36,7 +36,7 @@ git rev-list --count upstream/master..upstream/<X.Y>.x
 ```
 
 - Every issue of the milestone is merged or moved to another milestone by the maintainer.
-- The merge-up is done (see `.agents/skills/quantum-merge-up/SKILL.md`): the count is 0.
+- The merge-up is done: the count is 0.
 
 This count is for the newest release line. An older line takes security fixes only and has no merge-up, so it skips this check.
 
@@ -93,7 +93,7 @@ Draft a short post about what users get; the maintainer edits and posts it.
 Each part needs its own yes:
 
 1. In each clone, switch to `master` and fast-forward it from `upstream` (docs: `origin`). Leave uncommitted files as they are.
-2. List the local branches with their state: merged, or commits not in `master`. Delete the merged ones. Show branches with unmerged work, and every stash, to the maintainer, who decides.
+2. List the local branches with their state: merged, or commits not in `master`. Delete the merged ones whose issue's milestone is this release or an earlier one; keep the branches of a later milestone. Show branches with unmerged work, and every stash, to the maintainer, who decides.
 3. List the merged branches on the forks and in `quantum-php/docs`; the maintainer deletes them, or asks an agent to.
 4. Docs `staging` is now behind `master` by the release merge: the maintainer syncs it with a pull request from `master` into `staging`.
 
