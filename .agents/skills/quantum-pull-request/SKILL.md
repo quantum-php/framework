@@ -10,7 +10,7 @@ description: >
 
 # Pull requests
 
-The rules in `AGENTS.md` apply; when this skill and `AGENTS.md` disagree, `AGENTS.md` wins. The work before this point is in `.agents/skills/quantum-ticket/SKILL.md`.
+The rules in `AGENTS.md` apply; when this skill and `AGENTS.md` disagree, `AGENTS.md` wins.
 
 ## Checklist
 
@@ -32,7 +32,7 @@ git diff upstream/<base>...HEAD
 ```
 
 - Every commit has a `[#<n>]` subject that matches its diff, and the branch holds only this issue's change.
-- The checks of the ticket skill pass on the last commit. A test for a bug fails without the fix.
+- The checks in `AGENTS.md` pass on the last commit. A test for a bug fails without the fix.
 - `CHANGELOG.md` has the entry under `## [Unreleased]`, if users can see the change.
 - No file that belongs to someone else, no debug output, no personal file.
 
@@ -71,7 +71,7 @@ The problem it solves.
 - **What** describes the result, not the history of how you got there.
 - **Testing** lists only what CI cannot show: which tests are new or changed, which of them fail without the change, manual or end-to-end checks with their before and after, and any gap with its reason. Do not paste test counts or the four check commands; CI runs them on the pull request.
 - No tool or agent attribution, even when your tool adds a line like that by default; no local paths, no links to local notes or plans.
-- A release-line issue (`X.Y.x`) closes only when the change reaches `master`, so its `Closes` line also goes into the merge-up (see `.agents/skills/quantum-merge-up/SKILL.md`). Keep it here too: it links the issue.
+- A release-line issue (`X.Y.x`) closes only when the change reaches `master`, so its `Closes` line also goes into the merge-up. Keep it here too: it links the issue.
 
 ## 4. Open the pull request
 
@@ -91,5 +91,3 @@ Write the body to a temporary file outside the repository, so it can never be co
 - Read each review comment against the code before answering it. Agree when the reviewer is right and fix it with a new commit; explain with evidence (the code, a test) when not. Do not resolve a thread you did not fix.
 - Show every reply before posting it, and post only after a yes.
 - Never force-push a branch after a review started, unless the maintainer asks for it.
-
-After the merge into a release line, the maintainer brings it to `master` with a merge-up.
