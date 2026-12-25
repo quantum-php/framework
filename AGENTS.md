@@ -80,14 +80,15 @@ Anything other than a clear yes is a no. A yes covers the step that was asked ab
 - The pull request body starts with `Closes #<n>`, then What, Why, Changed paths and Testing. Testing lists only what CI cannot show: the new tests (and that they fail without the change), manual checks with before and after, and known gaps.
 - The person who opens a pull request owns it and can explain every line of it, whatever tools wrote it.
 
-## Skills
+## Flow and skills
 
-Multi-step workflows are in `.agents/skills/`. Read the one that fits before you start:
+An issue goes through these steps in order. Read each step's skill when the step starts:
 
-- `.agents/skills/quantum-ticket/SKILL.md`: start, plan or work on an issue, or make any code change.
-- `.agents/skills/quantum-pull-request/SKILL.md`: push a branch, open or update a pull request, answer a review.
-- `.agents/skills/quantum-merge-up/SKILL.md`: maintainers; bring the newest release line into `master`.
-- `.agents/skills/quantum-release/SKILL.md`: maintainers; prepare a release and clean up after it.
+1. Plan, change, check and ask for a code review: `.agents/skills/quantum-ticket/SKILL.md`, also for any code change.
+2. Push, open the pull request, answer the review: `.agents/skills/quantum-pull-request/SKILL.md`.
+3. Issue on a release line, after the merge: the merge-up into `master`, where the issue closes (maintainers): `.agents/skills/quantum-merge-up/SKILL.md`.
+4. The follow-ups the plan found, the starter project and then the docs, as "Follow-up tickets" in `quantum-ticket` says.
+5. The issue's branches stay until the release: the cleanup after it deletes them. Preparing a release and the cleanup (maintainers): `.agents/skills/quantum-release/SKILL.md`.
 
 ## This file
 
