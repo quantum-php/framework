@@ -36,7 +36,7 @@ git rev-list --count upstream/master..upstream/<X.Y>.x
 ```
 
 - Every issue of the milestone is merged or moved to another milestone by the maintainer.
-- The merge-up is done (see `.agents/skills/quantum-merge-up/SKILL.md`): the count is 0.
+- The merge-up is done: the count is 0.
 
 This count is for the newest release line. An older line takes security fixes only and has no merge-up, so it skips this check.
 

@@ -11,7 +11,7 @@ description: >
 
 # Working on a ticket
 
-The rules in `AGENTS.md` apply at every step; when this skill and `AGENTS.md` disagree, `AGENTS.md` wins. Pull requests are covered by `.agents/skills/quantum-pull-request/SKILL.md`.
+The rules in `AGENTS.md` apply at every step; when this skill and `AGENTS.md` disagree, `AGENTS.md` wins.
 
 ## Checklist
 
@@ -22,7 +22,6 @@ The rules in `AGENTS.md` apply at every step; when this skill and `AGENTS.md` di
 - [ ] 5. Work one checkpoint at a time, tests first
 - [ ] 6. Run the checks
 - [ ] 7. Ask for a code review
-- [ ] 8. Push and open the pull request
 
 Whenever a step says **wait**, only a clear yes for that step lets you go on. Anything else is a no: stop and ask.
 
@@ -99,9 +98,7 @@ Redis and Memcached adapter tests need running services; if they fail for that r
 
 After the last checkpoint is committed, ask the maintainer to run a code review of the branch (in Claude Code: `/code-review`). Report each finding with a short opinion. Fix only the findings the maintainer picks, as a new checkpoint with a test that fails without the fix.
 
-## 8. Push and open the pull request
-
-Push and the pull request each need their own yes. Follow `.agents/skills/quantum-pull-request/SKILL.md`.
+A finding about an existing bug the issue does not cover is not fixed on the branch and is not part of the plan: propose a separate issue for it, and create it only after a yes.
 
 ## Follow-up tickets
 
