@@ -42,6 +42,8 @@ class SmtpAdapter implements MailerInterface
 
         $this->mailer->CharSet = 'UTF-8';
 
+        $this->mailer->isHTML(true);
+
         $this->setupSmtp($config);
 
         if (is_debug_mode()) {

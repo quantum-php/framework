@@ -9,7 +9,9 @@ use PHPMailer\PHPMailer\Exception;
 use PHPMailer\PHPMailer\PHPMailer;
 use Quantum\Config\ConfigSection;
 use PHPMailer\PHPMailer\SMTP;
+use Quantum\Mailer\MailTrap;
 use Quantum\Config\Setup;
+use Quantum\Di\Di;
 
 class SmtpAdapterTest extends MailerTestCase
 {
@@ -241,6 +243,20 @@ class SmtpAdapterTest extends MailerTestCase
         $this->adapter->setBody('Lorem ipsum dolor sit amet');
 
         $this->assertTrue($this->adapter->send());
+    }
+
+    public function testSmtpAdapterSendsTheBodyAsHtml(): void
+    {
+        $this->adapter->setFrom('john@hotmail.com', 'John Doe');
+        $this->adapter->setAddress('benny@gmail.com', 'Benny');
+        $this->adapter->setSubject('Lorem');
+        $this->adapter->setBody('<p>Lorem ipsum dolor sit amet</p>');
+
+        $this->assertTrue($this->adapter->send());
+
+        $message = Di::get(MailTrap::class)->parseMessage($this->adapter->getMessageId());
+
+        $this->assertSame('text/html', $message->getParsedContentType());
     }
 
     public function testSmtpAdapterUsesPort25WhenThePortIsMissingOrEmpty(): void
