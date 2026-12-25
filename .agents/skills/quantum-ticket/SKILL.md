@@ -99,6 +99,8 @@ Redis and Memcached adapter tests need running services; if they fail for that r
 
 After the last checkpoint is committed, ask the maintainer to run a code review of the branch (in Claude Code: `/code-review`). Report each finding with a short opinion. Fix only the findings the maintainer picks, as a new checkpoint with a test that fails without the fix.
 
+A finding about a bug the branch did not add is not fixed on the branch and is not part of the plan: propose a separate issue for it, and create it only after a yes.
+
 ## 8. Push and open the pull request
 
 Push and the pull request each need their own yes. Follow `.agents/skills/quantum-pull-request/SKILL.md`.
