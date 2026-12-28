@@ -42,6 +42,7 @@ class CreateTable extends BaseMiddleware
         $this->validator->setRules([
             'table' => [
                 Rule::required(),
+                Rule::validTableName(),
                 Rule::uniqueTableName($originalTableName)
             ],
             'data' => [
@@ -66,6 +67,10 @@ class CreateTable extends BaseMiddleware
      */
     private function registerCustomRules(): void
     {
+        $this->validator->addRule('validTableName', function ($value) {
+            return preg_match('/^[A-Za-z0-9_]+$/', (string) $value) === 1;
+        });
+
         $this->validator->addRule('uniqueTableName', function ($value, $except = null) {
             $databaseService = ServiceFactory::get(DatabaseService::class);
             return !$databaseService->tableExists($value, $except);
