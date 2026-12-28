@@ -68,7 +68,7 @@ class CreateTable extends BaseMiddleware
     private function registerCustomRules(): void
     {
         $this->validator->addRule('validTableName', function ($value) {
-            return preg_match('/^[A-Za-z0-9_]+$/', (string) $value) === 1;
+            return preg_match('/^[A-Za-z0-9_]+\z/', (string) $value) === 1;
         });
 
         $this->validator->addRule('uniqueTableName', function ($value, $except = null) {

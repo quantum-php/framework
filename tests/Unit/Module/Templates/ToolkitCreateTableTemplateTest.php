@@ -43,6 +43,7 @@ class ToolkitCreateTableTemplateTest extends AppTestCase
             'hash' => ['a#b'],
             'space' => ['a b'],
             'parent folder' => ['../x'],
+            'newline at the end' => ["posts\n"],
         ];
     }
 
