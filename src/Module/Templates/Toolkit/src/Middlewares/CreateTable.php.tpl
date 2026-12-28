@@ -39,10 +39,12 @@ class CreateTable extends BaseMiddleware
 
         $originalTableName = $request->get('originalName');
 
+        $databaseService = ServiceFactory::get(DatabaseService::class);
+
         $tableRules = [Rule::required()];
 
-        // Add row sends the table it adds to as originalName: only a new table needs a valid name
-        if ($originalTableName === null) {
+        // A save into a table that is not in the store yet creates it: only then the name must be valid
+        if (!in_array((string) $request->get('table'), $databaseService->getTables(), true)) {
             $tableRules[] = Rule::validTableName();
         }
 

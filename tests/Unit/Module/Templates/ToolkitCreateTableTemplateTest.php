@@ -10,6 +10,11 @@ use Quantum\Http\Request;
 
 class ToolkitCreateTableTemplateTest extends AppTestCase
 {
+    /**
+     * A table already in the store, with a name a new table may not have
+     */
+    private string $existingTable = 'toolkit-template-test';
+
     public function setUp(): void
     {
         parent::setUp();
@@ -19,6 +24,17 @@ class ToolkitCreateTableTemplateTest extends AppTestCase
         require_once dirname(__DIR__, 4) . '/src/Module/Templates/Toolkit/src/Services/DatabaseService.php.tpl';
         require_once $middlewares . 'BaseMiddleware.php.tpl';
         require_once $middlewares . 'CreateTable.php.tpl';
+
+        if (!is_dir($this->existingTablePath())) {
+            mkdir($this->existingTablePath());
+        }
+    }
+
+    public function tearDown(): void
+    {
+        rmdir($this->existingTablePath());
+
+        parent::tearDown();
     }
 
     #[DataProvider('invalidTableNameProvider')]
@@ -33,9 +49,26 @@ class ToolkitCreateTableTemplateTest extends AppTestCase
         $this->assertTrue($this->passes($tableName));
     }
 
-    public function testCreateTableAcceptsARowForATableWithAnyName(): void
+    public function testCreateTableAcceptsARowForATableInTheStoreWithAnyName(): void
     {
-        $this->assertTrue($this->passes('user-logs', 'user-logs'));
+        $this->assertTrue($this->passes($this->existingTable, $this->existingTable));
+    }
+
+    #[DataProvider('handBuiltRowProvider')]
+    public function testCreateTableRefusesARowForATableNotInTheStore(string $tableName): void
+    {
+        $this->assertFalse($this->passes($tableName, $tableName));
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function handBuiltRowProvider(): array
+    {
+        return [
+            'new table' => ['a#b'],
+            'parent of the store' => ['..'],
+        ];
     }
 
     /**
@@ -87,5 +120,10 @@ class ToolkitCreateTableTemplateTest extends AppTestCase
         });
 
         return $passed;
+    }
+
+    private function existingTablePath(): string
+    {
+        return base_dir() . DS . 'shared' . DS . 'store' . DS . $this->existingTable;
     }
 }
