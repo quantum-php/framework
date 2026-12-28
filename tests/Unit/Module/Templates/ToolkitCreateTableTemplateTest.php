@@ -33,12 +33,18 @@ class ToolkitCreateTableTemplateTest extends AppTestCase
         $this->assertTrue($this->passes($tableName));
     }
 
+    public function testCreateTableAcceptsARowForATableWithAnyName(): void
+    {
+        $this->assertTrue($this->passes('user-logs', 'user-logs'));
+    }
+
     /**
      * @return array<string, array{0: string}>
      */
     public static function invalidTableNameProvider(): array
     {
         return [
+            'hyphen' => ['user-logs'],
             'ampersand' => ['a&b'],
             'hash' => ['a#b'],
             'space' => ['a b'],
@@ -58,12 +64,19 @@ class ToolkitCreateTableTemplateTest extends AppTestCase
         ];
     }
 
-    private function passes(string $tableName): bool
+    private function passes(string $tableName, ?string $originalName = null): bool
     {
-        request()->create('POST', '/toolkit/database/create', [
+        $params = [
             'table' => $tableName,
             'data' => '{"title":"Hello"}',
-        ]);
+        ];
+
+        // Add row sends the table it adds to as originalName, Create table does not
+        if ($originalName !== null) {
+            $params['originalName'] = $originalName;
+        }
+
+        request()->create('POST', '/toolkit/database/create', $params);
 
         $passed = false;
 

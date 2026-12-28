@@ -39,12 +39,17 @@ class CreateTable extends BaseMiddleware
 
         $originalTableName = $request->get('originalName');
 
+        $tableRules = [Rule::required()];
+
+        // Add row sends the table it adds to as originalName: only a new table needs a valid name
+        if ($originalTableName === null) {
+            $tableRules[] = Rule::validTableName();
+        }
+
+        $tableRules[] = Rule::uniqueTableName($originalTableName);
+
         $this->validator->setRules([
-            'table' => [
-                Rule::required(),
-                Rule::validTableName(),
-                Rule::uniqueTableName($originalTableName)
-            ],
+            'table' => $tableRules,
             'data' => [
                 Rule::required(),
                 Rule::jsonString(),
