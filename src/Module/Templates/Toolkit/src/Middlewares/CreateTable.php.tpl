@@ -39,11 +39,19 @@ class CreateTable extends BaseMiddleware
 
         $originalTableName = $request->get('originalName');
 
+        $databaseService = ServiceFactory::get(DatabaseService::class);
+
+        $tableRules = [Rule::required()];
+
+        // A save into a table that is not in the store yet creates it: only then the name must be valid
+        if (!in_array((string) $request->get('table'), $databaseService->getTables(), true)) {
+            $tableRules[] = Rule::validTableName();
+        }
+
+        $tableRules[] = Rule::uniqueTableName($originalTableName);
+
         $this->validator->setRules([
-            'table' => [
-                Rule::required(),
-                Rule::uniqueTableName($originalTableName)
-            ],
+            'table' => $tableRules,
             'data' => [
                 Rule::required(),
                 Rule::jsonString(),
@@ -66,6 +74,10 @@ class CreateTable extends BaseMiddleware
      */
     private function registerCustomRules(): void
     {
+        $this->validator->addRule('validTableName', function ($value) {
+            return preg_match('/^[A-Za-z0-9_]+\z/', (string) $value) === 1;
+        });
+
         $this->validator->addRule('uniqueTableName', function ($value, $except = null) {
             $databaseService = ServiceFactory::get(DatabaseService::class);
             return !$databaseService->tableExists($value, $except);
