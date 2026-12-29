@@ -13,7 +13,7 @@ class ToolkitCreateTableTemplateTest extends AppTestCase
     /**
      * A table already in the store, with a name a new table may not have
      */
-    private string $existingTable = 'toolkit-template-test';
+    private string $existingTable = 'toolkit-template.test';
 
     public function setUp(): void
     {
@@ -52,6 +52,11 @@ class ToolkitCreateTableTemplateTest extends AppTestCase
     public function testCreateTableAcceptsARowForATableInTheStoreWithAnyName(): void
     {
         $this->assertTrue($this->passes($this->existingTable, $this->existingTable));
+    }
+
+    public function testCreateTableRefusesARowForATableNamedLikeAStoreFolderWithoutItsDot(): void
+    {
+        $this->assertFalse($this->passes('toolkit-template', 'toolkit-template'));
     }
 
     #[DataProvider('handBuiltRowProvider')]

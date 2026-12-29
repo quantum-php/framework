@@ -43,7 +43,7 @@ class DatabaseService extends Service
         foreach ($databaseFolder as $item) {
             try {
                 if (fs()->isDirectory($item)) {
-                    $tables[] = fs()->fileName($item);
+                    $tables[] = fs()->fileNameWithExtension($item);
                 }
             } catch (FileSystemException $e) {
                 continue;
