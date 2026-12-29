@@ -83,7 +83,7 @@ trait Params
             return [];
         }
 
-        parse_str(urldecode($this->getRawInput()), $result);
+        parse_str($this->getRawInput(), $result);
 
         return $result; /** @phpstan-ignore return.type */
     }
