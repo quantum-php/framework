@@ -47,6 +47,22 @@ namespace Quantum\Tests\_root\modules\Test\Middlewares {
     }
 }
 
+namespace Quantum\Tests\_root\modules\Test\Middlewares\V1 {
+    use Quantum\Tests\_root\modules\Test\Middlewares\TestMwOne;
+
+    class Auth extends TestMwOne
+    {
+    }
+}
+
+namespace Quantum\Tests\_root\modules\Test\Middlewares\Admin {
+    use Quantum\Tests\_root\modules\Test\Middlewares\TestMwTwo;
+
+    class Audit extends TestMwTwo
+    {
+    }
+}
+
 namespace Quantum\Tests\Unit\Middleware {
 
     use Quantum\Tests\Unit\AppTestCase;
@@ -85,6 +101,20 @@ namespace Quantum\Tests\Unit\Middleware {
             $this->assertEquals(['TestMwOne', 'TestMwTwo'], TestMwOne::$calls);
             $this->assertEquals('Passed', $result->getHeader('X-Test'));
             $this->assertEquals('{"status":"terminal"}', $result->getContent());
+        }
+
+        public function testMiddlewareManagerResolvesNestedMiddlewareInTheRouteModule(): void
+        {
+            TestMwOne::$calls = [];
+
+            $route = new Route(['GET'], '/test-route', 'TestController', 'index');
+            $route->module('Test');
+            $route->addMiddlewares(['V1\Auth', 'Admin\Audit', 'TestMwBlocker']);
+
+            $manager = new MiddlewareManager(new MatchedRoute($route, []));
+            $manager->applyMiddlewares(request(), fn (Request $request): Response => response());
+
+            $this->assertSame(['TestMwOne', 'TestMwTwo', 'TestMwBlocker'], TestMwOne::$calls);
         }
 
         public function testMiddlewareManagerCanShortCircuit(): void
