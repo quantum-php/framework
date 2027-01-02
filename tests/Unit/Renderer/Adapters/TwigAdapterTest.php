@@ -40,6 +40,22 @@ class TwigAdapterTest extends AppTestCase
         $this->assertSame('<p>Hello Tester, this is rendered twig view</p>', $output);
     }
 
+    public function testTwigAdapterPrintsPartialAsHtml(): void
+    {
+        $template = PROJECT_ROOT . DS . 'modules' . DS . 'Test' . DS . 'Views' . DS . 'partial_probe.twig.php';
+        $this->assertFileDoesNotExist($template);
+
+        try {
+            $this->createFile($template, "{{ partial('partial') }}|{{ partial('partial')|raw }}");
+
+            $html = '<p>Hello World, this is rendered partial html view</p>';
+
+            $this->assertSame($html . '|' . $html, (new TwigAdapter())->render('partial_probe.twig'));
+        } finally {
+            $this->removeFile($template);
+        }
+    }
+
     public function testTwigAdapterPassesItsConfigToTwig(): void
     {
         $template = PROJECT_ROOT . DS . 'modules' . DS . 'Test' . DS . 'Views' . DS . 'strict_probe.twig.php';
