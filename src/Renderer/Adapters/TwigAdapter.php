@@ -35,7 +35,7 @@ class TwigAdapter implements TemplateRendererInterface
     /**
      * Framework helpers that return HTML already built or escaped, so Twig prints them as they are
      */
-    private const SAFE_HTML_FUNCTIONS = ['partial'];
+    private const SAFE_HTML_FUNCTIONS = ['partial', 'old'];
 
     protected FileSystem $fs;
 

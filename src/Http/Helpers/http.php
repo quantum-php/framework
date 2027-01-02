@@ -116,8 +116,8 @@ function old(string $key)
     $values = [$value];
 
     array_walk_recursive($values, function (&$item): void {
-        if (is_string($item)) {
-            $item = htmlspecialchars($item, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        if (is_string($item) || $item instanceof Stringable) {
+            $item = htmlspecialchars((string) $item, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         }
     });
 

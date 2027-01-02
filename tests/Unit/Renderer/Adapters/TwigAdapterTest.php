@@ -2,12 +2,21 @@
 
 namespace Quantum\Tests\Unit\Renderer\Adapters;
 
+use Quantum\Session\Factories\SessionFactory;
 use Quantum\Renderer\Adapters\TwigAdapter;
 use Quantum\Tests\Unit\AppTestCase;
 use Quantum\Config\ConfigSection;
 use Quantum\Router\MatchedRoute;
 use Twig\Error\RuntimeError;
 use Quantum\Router\Route;
+
+class TwigAdapterTestStringable
+{
+    public function __toString(): string
+    {
+        return '<script>alert(1)</script>';
+    }
+}
 
 class TwigAdapterTest extends AppTestCase
 {
@@ -53,6 +62,27 @@ class TwigAdapterTest extends AppTestCase
             $this->assertSame($html . '|' . $html, (new TwigAdapter())->render('partial_probe.twig'));
         } finally {
             $this->removeFile($template);
+        }
+    }
+
+    public function testTwigAdapterPrintsOldInputEscapedOnce(): void
+    {
+        $template = PROJECT_ROOT . DS . 'modules' . DS . 'Test' . DS . 'Views' . DS . 'old_probe.twig.php';
+        $this->assertFileDoesNotExist($template);
+
+        try {
+            $this->createFile($template, "{{ old('name') }}|{{ old('nickname')|raw }}|{{ old('object') }}");
+
+            redirectWith('/signup', ['name' => 'Tom & Jerry', 'nickname' => 'Tom & Jerry', 'object' => new TwigAdapterTestStringable()]);
+
+            $this->assertSame(
+                'Tom &amp; Jerry|Tom &amp; Jerry|&lt;script&gt;alert(1)&lt;/script&gt;',
+                (new TwigAdapter())->render('old_probe.twig')
+            );
+        } finally {
+            $this->removeFile($template);
+
+            SessionFactory::get()->flush();
         }
     }
 
