@@ -13,6 +13,14 @@ use Quantum\Http\Enums\StatusCode;
 use Quantum\Http\Response;
 use Quantum\Http\Request;
 
+class HttpHelperTestStringable
+{
+    public function __toString(): string
+    {
+        return '<script>alert(1)</script>';
+    }
+}
+
 class HttpHelperTest extends AppTestCase
 {
     public $session;
@@ -245,6 +253,18 @@ class HttpHelperTest extends AppTestCase
         $this->assertSame(['&lt;b&gt;tea&lt;/b&gt;', ['&lt;i&gt;cake&lt;/i&gt;']], old('tags'));
         $this->assertSame(30, old('age'));
         $this->assertNull(old('email'));
+
+        SessionFactory::get()->flush();
+    }
+
+    public function testOldEscapesStringableValuesForHtml(): void
+    {
+        $stringable = new HttpHelperTestStringable();
+
+        redirectWith('/signup', ['name' => $stringable, 'tags' => [$stringable]]);
+
+        $this->assertSame('&lt;script&gt;alert(1)&lt;/script&gt;', old('name'));
+        $this->assertSame(['&lt;script&gt;alert(1)&lt;/script&gt;'], old('tags'));
 
         SessionFactory::get()->flush();
     }

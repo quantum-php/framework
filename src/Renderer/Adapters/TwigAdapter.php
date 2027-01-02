@@ -32,6 +32,11 @@ use Twig\Environment;
  */
 class TwigAdapter implements TemplateRendererInterface
 {
+    /**
+     * Framework helpers that return HTML already built or escaped, so Twig prints them as they are
+     */
+    private const SAFE_HTML_FUNCTIONS = ['partial', 'old'];
+
     protected FileSystem $fs;
 
     protected ConfigSection $config;
@@ -88,7 +93,9 @@ class TwigAdapter implements TemplateRendererInterface
 
         foreach ($allDefinedFunctions as $function) {
             if (function_exists($function)) {
-                $twig->addFunction(new TwigFunction($function, $function));
+                $options = in_array($function, self::SAFE_HTML_FUNCTIONS, true) ? ['is_safe' => ['html']] : [];
+
+                $twig->addFunction(new TwigFunction($function, $function, $options));
             }
         }
     }
